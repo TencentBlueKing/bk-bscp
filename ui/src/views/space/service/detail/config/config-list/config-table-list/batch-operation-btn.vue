@@ -17,7 +17,8 @@
     <template #content>
       <div
         v-if="isFileType"
-        :class="['operation-item', { disabled: selectedExistCount === 0 }]"
+        v-cursor="{ active: !hasEditServicePerm }"
+        :class="['operation-item', { disabled: selectedExistCount === 0 || !hasEditServicePerm }]"
         @click="handleBatchOperation('edit')">
         {{ t('批量修改权限') }}
       </div>
@@ -209,6 +210,11 @@
       isBatchDeleteDialogShow.value = true;
     } else if (type === 'edit') {
       if (props.selectedExistCount === 0) return;
+      // 与批量删除一致：无服务 update 权限时先收起下拉，再弹权限申请弹窗
+      if (!checkPermBeforeOperate('update')) {
+        buttonRef.value.hide();
+        return;
+      }
       isBatchEditPermDialogShow.value = true;
     } else if (type === 'undelete') {
       if (props.selectedDeleteCount === 0) return;
