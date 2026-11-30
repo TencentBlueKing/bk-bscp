@@ -61,8 +61,7 @@ type FeatureFlags struct {
 	// EnableMultiTenantMode 内部字段，由 trySetDefault 根据 EnableTenantMode 自动推导，不对外暴露
 	EnableMultiTenantMode bool `json:"-" yaml:"-"`
 	// UseLegacyUsername 为 true 时把登录名直接当作 bk_username，不查询用户管理。
-	// 仅蓝鲸 7.2 单租户需要打开；蓝鲸 7.3 的单租户和多租户都保持 false，通过虚拟用户 lookup 解析真实 bk_username。
-	// 多租户打开会在校验阶段失败。
+	// 为 false 时按登录名查询虚拟用户，使用返回的 bk_username。多租户不允许打开。
 	UseLegacyUsername bool `json:"useLegacyUsername" yaml:"useLegacyUsername"`
 	// BizView 业务白名单
 	BizView FeatureBizView `json:"biz_view" yaml:"BIZ_VIEW"`

@@ -138,7 +138,7 @@ featureFlags:
   # 租户模式，可选值 single/multi，默认 single
   tenantMode: single
   # 为 true 时把登录名直接当作 bk_username，不查询用户管理。
-  # 仅蓝鲸 7.2 单租户设置为 true；蓝鲸 7.3 保持 false。多租户不允许打开。
+  # 为 false 时查询虚拟用户并使用返回的 bk_username。多租户不允许打开。
   useLegacyUsername: false
   # 业务展示白名单
   BIZ_VIEW:

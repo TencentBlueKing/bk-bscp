@@ -83,7 +83,7 @@ func (bkcmdb *CMDBService) doRequest(ctx context.Context, method HTTPMethod, url
 
 func (bkcmdb *CMDBService) doRequestWithClient(ctx context.Context, cli *resty.Client, method HTTPMethod,
 	url string, body any, result any) error {
-	// 组装网关认证信息。蓝鲸 7.3 默认把登录名解析成虚拟用户的真实 bk_username。
+	// 组装网关认证信息。默认把登录名解析成虚拟用户的真实 bk_username。
 	loginName := bkuser.VirtualUserLoginName(bkcmdb.BkUserName)
 	bkUsername, err := bkuser.ResolveVirtualBKUsername(ctx, loginName)
 	if err != nil {
