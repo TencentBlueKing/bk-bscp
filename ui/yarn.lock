@@ -460,6 +460,14 @@
     "@babel/helper-string-parser" "^7.27.1"
     "@babel/helper-validator-identifier" "^7.28.5"
 
+"@blueking/bk-org-selector@0.5.8":
+  version "0.5.8"
+  resolved "https://registry.npmjs.org/@blueking/bk-org-selector/-/bk-org-selector-0.5.8.tgz"
+  integrity sha512-rEGYJmRLrZhuVmPd0AjO8eqaQII5RJTL36AJCJBFj0aM5u3rhP6VGxRRdLItyddOWLtqfAZf4L9CaM5a7dcGnQ==
+  dependencies:
+    js-cookie "^3.0.5"
+    lodash "^4.17.23"
+
 "@blueking/bk-user-display-name@^1.0.2":
   version "1.0.2"
   resolved "https://registry.npmjs.org/@blueking/bk-user-display-name/-/bk-user-display-name-1.0.2.tgz"
@@ -473,6 +481,13 @@
     bkui-vue "2.0.2-beta.63"
     lodash "^4.17.23"
     sortablejs "^1.15.6"
+
+"@blueking/date-picker@4.0.2":
+  version "4.0.2"
+  resolved "https://registry.npmjs.org/@blueking/date-picker/-/date-picker-4.0.2.tgz#a2265103e9c9ddc01afd3cc24c48e9716d260002"
+  integrity sha512-xX2RKyjGXuUed02CuMHfpFW6A+gOHxX4ugnRQYlYAl1qANMOKW2unXrDgp1Si9W02kCchZU+c2Lq51MAvY7q9Q==
+  dependencies:
+    vue-tippy "v6"
 
 "@blueking/eslint-config@^1.0.6":
   version "1.0.6"
@@ -5645,6 +5660,13 @@ vue-template-compiler@^2.7.14:
   dependencies:
     de-indent "^1.0.2"
     he "^1.2.0"
+
+vue-tippy@v6:
+  version "6.8.0"
+  resolved "https://registry.npmjs.org/vue-tippy/-/vue-tippy-6.8.0.tgz#9ef8b0f9ec5b3b46083cc69641f2cf474f11b4e2"
+  integrity sha512-NiWpwncli2vXpestHyvuFPDgQ51qLbBKpZQj7FeSOm1mFbPhzMeaRxWBQQEhl/FqGRXasfGvETgAUW4md6SAbA==
+  dependencies:
+    tippy.js "^6.3.7"
 
 vue-tsc@2.0.7:
   version "2.0.7"

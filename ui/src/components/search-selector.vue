@@ -27,6 +27,8 @@
       name: string;
       id: string;
     }[];
+    // 有选项时是否允许多选，默认多选；传 false 则该字段只能选中一个值
+    multiple?: boolean;
   }
 
   interface ISearchMenuItem {
@@ -77,7 +79,7 @@
           children: item.children,
           placeholder: t('请选择/请输入'),
           async: false,
-          multiple: item.children && item.children.length > 0,
+          multiple: (item.children?.length ?? 0) > 0 && item.multiple !== false,
         };
       });
     },
