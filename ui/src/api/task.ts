@@ -1,4 +1,10 @@
 import http from '../request';
+import type {
+  IFailureTasksQuery,
+  IFailureTasksResult,
+  ITaskBatchStatistics,
+  ITaskBatchStatisticsQuery,
+} from '../types/process-operation-statistics';
 
 /**
  * 获取任务历史列表
@@ -34,3 +40,17 @@ export const retryTask = (biz_id: string, taskId: number, task_action: string) =
  */
 export const taskCompare = (biz_id: string, taskId: string) =>
   http.get(`/config/biz_id/${biz_id}/config_instances/diff/${taskId}`).then((res) => res.data);
+
+/**
+ * 获取进程操作统计数据（概览卡片与三张饼图同源）
+ * @param query 查询参数（时间范围、执行者）
+ */
+export const getTaskBatchStatistics = (query: ITaskBatchStatisticsQuery) =>
+  http.post('/config/task_batch/statistics', query).then((res) => res.data as ITaskBatchStatistics);
+
+/**
+ * 获取进程操作失败任务明细（与概览同口径，服务端分页）
+ * @param query 查询参数（时间范围、执行者、分页）
+ */
+export const getFailureTasks = (query: IFailureTasksQuery) =>
+  http.post('/config/task_batch/statistics/failure_tasks', query).then((res) => res.data as IFailureTasksResult);
