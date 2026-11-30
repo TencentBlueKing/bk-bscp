@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/components"
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
@@ -25,9 +26,14 @@ import (
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 )
 
+const (
+	// BKAdminLoginName 多租户虚拟管理员的登录名。真实 bk_username 由用户管理 lookup 返回。
+	BKAdminLoginName = "bk_admin"
+)
+
 var (
-	// tenantAdminCache 缓存多租户下的 bk_admin 用户信息
-	tenantAdminCache = map[string]*UserInfo{}
+	virtualUserMu    sync.Mutex
+	virtualUserCache = map[string]*UserInfo{}
 )
 
 // UserInfo 用户信息
@@ -44,24 +50,123 @@ type TenantInfo struct {
 	Status string `json:"status"`
 }
 
+// VirtualUserLoginName 返回当前模式下要解析的虚拟用户登录名。
+// 开启租户模式时固定为 bk_admin，否则使用调用方配置的登录名。
+func VirtualUserLoginName(configured string) string {
+	if cc.G().FeatureFlags.EnableMultiTenantMode {
+		return BKAdminLoginName
+	}
+	return configured
+}
+
+// ResolveVirtualBKUsername 把登录名解析成网关调用使用的 bk_username。
+// useLegacyUsername 为 true 时直接返回登录名；否则按当前租户查询用户管理虚拟用户。
+func ResolveVirtualBKUsername(ctx context.Context, loginName string) (string, error) {
+	if cc.G().FeatureFlags.UseLegacyUsername {
+		return loginName, nil
+	}
+	if loginName == "" {
+		return "", fmt.Errorf("login name is empty")
+	}
+
+	tenantID, err := requestTenantID(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	info, err := lookupCachedVirtualUser(ctx, tenantID, loginName)
+	if err != nil {
+		return "", err
+	}
+	return info.BkUsername, nil
+}
+
 // GetVirtualUsers 根据用户名列表获取虚拟用户信息
 func GetVirtualUsers(ctx context.Context, usernames []string) ([]UserInfo, error) {
-	url := fmt.Sprintf("%s/api/bk-user/prod/api/v3/open/tenant/virtual-users/-/lookup/", cc.G().Esb.APIGWHost())
+	kt := kit.MustGetKit(ctx)
+	return listVirtualUsers(ctx, kt.TenantID, usernames)
+}
 
-	kit := kit.MustGetKit(ctx)
-	authHeader := components.MakeBKAPIGWAuthHeader(cc.G().Esb.AppCode, cc.G().Esb.AppSecret)
-	resp, err := components.GetClient().R().
-		SetContext(ctx).
-		SetHeader("X-Bkapi-Authorization", authHeader).
-		SetHeader("X-Bk-Tenant-Id", kit.TenantID).
-		SetQueryParam("lookup_field", "login_name").
-		SetQueryParam("lookups", strings.Join(usernames, ",")).
-		Get(url)
+// GetTenantBKAdmin 获取 bk_admin 的用户信息。useLegacyUsername 打开时不做查询。
+func GetTenantBKAdmin(ctx context.Context) (*UserInfo, error) {
+	username, err := ResolveVirtualBKUsername(ctx, BKAdminLoginName)
+	if err != nil {
+		return nil, err
+	}
+	return &UserInfo{BkUsername: username, LoginName: BKAdminLoginName}, nil
+}
 
+func requestTenantID(ctx context.Context) (string, error) {
+	if kt, ok := ctx.Value(constant.KitKey).(*kit.Kit); ok && kt != nil && kt.TenantID != "" {
+		return kt.TenantID, nil
+	}
+	if kt := kit.FromGrpcContext(ctx); kt != nil && kt.TenantID != "" {
+		return kt.TenantID, nil
+	}
+	if cc.G().FeatureFlags.EnableMultiTenantMode && cc.G().FeatureFlags.TenantMode == cc.TenantModeMulti {
+		return "", fmt.Errorf("tenant ID is empty")
+	}
+	return constant.DefaultTenantID, nil
+}
+
+func lookupCachedVirtualUser(ctx context.Context, tenantID, loginName string) (*UserInfo, error) {
+	key := tenantID + "\x00" + loginName
+	virtualUserMu.Lock()
+	if cached, ok := virtualUserCache[key]; ok {
+		info := *cached
+		virtualUserMu.Unlock()
+		return &info, nil
+	}
+	virtualUserMu.Unlock()
+
+	users, err := listVirtualUsers(ctx, tenantID, []string{loginName})
 	if err != nil {
 		return nil, err
 	}
 
+	var (
+		matched *UserInfo
+		count   int
+	)
+	for i := range users {
+		if users[i].LoginName != loginName {
+			continue
+		}
+		count++
+		if count > 1 {
+			return nil, fmt.Errorf("multiple virtual users found, login-name(%s)", loginName)
+		}
+		info := users[i]
+		matched = &info
+	}
+	if matched == nil {
+		return nil, fmt.Errorf("virtual user not found, login-name(%s) tenant(%s)", loginName, tenantID)
+	}
+	if matched.BkUsername == "" {
+		return nil, fmt.Errorf("virtual user bk username is empty, login-name(%s)", loginName)
+	}
+
+	virtualUserMu.Lock()
+	virtualUserCache[key] = matched
+	info := *matched
+	virtualUserMu.Unlock()
+	return &info, nil
+}
+
+func listVirtualUsers(ctx context.Context, tenantID string, usernames []string) ([]UserInfo, error) {
+	url := fmt.Sprintf("%s/api/bk-user/prod/api/v3/open/tenant/virtual-users/-/lookup/", cc.G().Esb.APIGWHost())
+
+	authHeader := components.MakeBKAPIGWAuthHeader(cc.G().Esb.AppCode, cc.G().Esb.AppSecret)
+	resp, err := components.GetClient().R().
+		SetContext(ctx).
+		SetHeader("X-Bkapi-Authorization", authHeader).
+		SetHeader("X-Bk-Tenant-Id", tenantID).
+		SetQueryParam("lookup_field", "login_name").
+		SetQueryParam("lookups", strings.Join(usernames, ",")).
+		Get(url)
+	if err != nil {
+		return nil, err
+	}
 	if resp.StatusCode() != http.StatusOK {
 		return nil, fmt.Errorf("http code %d != 200, body: %s", resp.StatusCode(), resp.Body())
 	}
@@ -71,30 +176,13 @@ func GetVirtualUsers(ctx context.Context, usernames []string) ([]UserInfo, error
 	if err := json.Unmarshal(resp.Body(), bkResult); err != nil {
 		return nil, err
 	}
-
 	return *info, nil
 }
 
-// GetTenantBKAdmin 获取多租户下的bk_admin用户信息, 固定缓存
-func GetTenantBKAdmin(ctx context.Context) (*UserInfo, error) {
-	kit := kit.MustGetKit(ctx)
-	if kit.TenantID == "" {
-		return nil, fmt.Errorf("tenant ID is empty")
-	}
-
-	if admin, ok := tenantAdminCache[kit.TenantID]; ok {
-		return admin, nil
-	}
-	users, err := GetVirtualUsers(ctx, []string{"bk_admin"}) // 名称固定
-	if err != nil {
-		return nil, err
-	}
-	if len(users) == 0 {
-		return nil, fmt.Errorf("bk_admin user not found in tenant %s", kit.TenantID)
-	}
-	tenantAdminCache[kit.TenantID] = &users[0]
-
-	return tenantAdminCache[kit.TenantID], nil
+func resetVirtualUserCache() {
+	virtualUserMu.Lock()
+	virtualUserCache = map[string]*UserInfo{}
+	virtualUserMu.Unlock()
 }
 
 // ListEnabledTenants 获取所有启用状态的租户列表

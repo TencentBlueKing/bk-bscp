@@ -83,19 +83,13 @@ func (bkcmdb *CMDBService) doRequest(ctx context.Context, method HTTPMethod, url
 
 func (bkcmdb *CMDBService) doRequestWithClient(ctx context.Context, cli *resty.Client, method HTTPMethod,
 	url string, body any, result any) error {
-	// 组装网关认证信息
-	gwAuthOptions := []components.GWAuthOption{}
-	withBkUsername := components.WithBkUsername(bkcmdb.BkUserName)
-
-	// 多租户模式，带上租户ID
-	if cc.G().FeatureFlags.EnableMultiTenantMode {
-		admin, err := bkuser.GetTenantBKAdmin(ctx)
-		if err != nil {
-			return fmt.Errorf("get tenant admin failed: %w", err)
-		}
-		withBkUsername = components.WithBkUsername(admin.BkUsername)
+	// 组装网关认证信息。蓝鲸 7.3 默认把登录名解析成虚拟用户的真实 bk_username。
+	loginName := bkuser.VirtualUserLoginName(bkcmdb.BkUserName)
+	bkUsername, err := bkuser.ResolveVirtualBKUsername(ctx, loginName)
+	if err != nil {
+		return fmt.Errorf("resolve virtual bk username failed: %w", err)
 	}
-	gwAuthOptions = append(gwAuthOptions, withBkUsername)
+	gwAuthOptions := []components.GWAuthOption{components.WithBkUsername(bkUsername)}
 
 	authHeader := components.MakeBKAPIGWAuthHeader(
 		bkcmdb.AppCode,
@@ -116,7 +110,6 @@ func (bkcmdb *CMDBService) doRequestWithClient(ctx context.Context, cli *resty.C
 
 	// 执行请求
 	var resp *resty.Response
-	var err error
 
 	switch method {
 	case GET:

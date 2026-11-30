@@ -22,6 +22,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/components"
+	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 )
 
@@ -33,6 +34,8 @@ func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 
 func newTestFileService(t *testing.T, handler roundTripFunc) (*Service, func()) {
 	t.Helper()
+	// 文件传输用例只验证 GSE 请求，沿用登录名，不访问用户管理。
+	cc.SetG(cc.GlobalSettings{FeatureFlags: cc.FeatureFlags{UseLegacyUsername: true}})
 
 	client := components.GetClient()
 	oldTransport := client.GetClient().Transport
