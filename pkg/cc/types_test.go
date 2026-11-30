@@ -298,3 +298,20 @@ func TestFeatureFlagsValidate_DisabledTenantModeSkipsCheck(t *testing.T) {
 		t.Fatalf("expected no error when EnableTenantMode is false, got: %v", err)
 	}
 }
+
+func TestFeatureFlagsValidate_UseLegacyUsername(t *testing.T) {
+	single := FeatureFlags{EnableTenantMode: true, TenantMode: TenantModeSingle, UseLegacyUsername: true}
+	if err := single.validate(); err != nil {
+		t.Fatalf("single tenant should allow useLegacyUsername, got: %v", err)
+	}
+
+	disabled := FeatureFlags{EnableTenantMode: false, UseLegacyUsername: true}
+	if err := disabled.validate(); err != nil {
+		t.Fatalf("disabled tenant mode should allow useLegacyUsername, got: %v", err)
+	}
+
+	multi := FeatureFlags{EnableTenantMode: true, TenantMode: TenantModeMulti, UseLegacyUsername: true}
+	if err := multi.validate(); err == nil {
+		t.Fatal("multi tenant should reject useLegacyUsername")
+	}
+}

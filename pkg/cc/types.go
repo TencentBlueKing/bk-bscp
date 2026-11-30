@@ -60,6 +60,9 @@ type FeatureFlags struct {
 	TenantMode TenantMode `json:"tenantMode" yaml:"tenantMode"`
 	// EnableMultiTenantMode 内部字段，由 trySetDefault 根据 EnableTenantMode 自动推导，不对外暴露
 	EnableMultiTenantMode bool `json:"-" yaml:"-"`
+	// UseLegacyUsername 为 true 时把登录名直接当作 bk_username，不查询用户管理。
+	// 为 false 时按登录名查询虚拟用户，使用返回的 bk_username。多租户不允许打开。
+	UseLegacyUsername bool `json:"useLegacyUsername" yaml:"useLegacyUsername"`
 	// BizView 业务白名单
 	BizView FeatureBizView `json:"biz_view" yaml:"BIZ_VIEW"`
 	// ResourceLimit 业务资源限制
@@ -109,6 +112,9 @@ func (f FeatureFlags) validate() error {
 		default:
 			return fmt.Errorf("invalid featureFlags.tenantMode value %q, must be %q or %q",
 				f.TenantMode, TenantModeSingle, TenantModeMulti)
+		}
+		if f.UseLegacyUsername && f.TenantMode == TenantModeMulti {
+			return errors.New("featureFlags.useLegacyUsername only supports single-tenant mode")
 		}
 	}
 

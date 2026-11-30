@@ -18,6 +18,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 )
 
 // getTestConfig 从环境变量获取测试配置
@@ -30,6 +32,7 @@ func getGseService(t *testing.T) *Service {
 		t.Skip("Skipping test: GSE_HOST, BK_APP_CODE, or BK_APP_SECRET environment variables not set")
 	}
 
+	cc.SetG(cc.GlobalSettings{FeatureFlags: cc.FeatureFlags{UseLegacyUsername: true}})
 	return NewService(appCode, appSecret, host)
 }
 

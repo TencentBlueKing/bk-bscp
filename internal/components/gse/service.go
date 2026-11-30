@@ -21,6 +21,7 @@ import (
 	"github.com/go-resty/resty/v2"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/components"
+	"github.com/TencentBlueKing/bk-bscp/internal/components/bkuser"
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/constant"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 	"github.com/TencentBlueKing/bk-bscp/pkg/logs"
@@ -52,10 +53,14 @@ func NewService(appCode, appSecret, host string) *Service {
 // nolint: unparam
 func (gse *Service) doRequest(ctx context.Context, method HTTPMethod, url string, body any, result any) error {
 	kit := kit.FromGrpcContext(ctx)
+	bkUsername, err := bkuser.ResolveVirtualBKUsername(ctx, bkuser.VirtualUserLoginName("admin"))
+	if err != nil {
+		return err
+	}
 	authHeader := components.MakeBKAPIGWAuthHeader(
 		gse.appCode,
 		gse.appSecret,
-		components.WithBkUsername("admin"),
+		components.WithBkUsername(bkUsername),
 	)
 
 	// 构造请求
@@ -67,7 +72,6 @@ func (gse *Service) doRequest(ctx context.Context, method HTTPMethod, url string
 
 	// 执行请求
 	var resp *resty.Response
-	var err error
 
 	switch method {
 	case GET:
