@@ -24,10 +24,11 @@ import (
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/constant"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
+	"github.com/TencentBlueKing/bk-bscp/pkg/logs"
 )
 
 const (
-	// BKAdminLoginName 多租户虚拟管理员的登录名。真实 bk_username 由用户管理 lookup 返回。
+	// BKAdminLoginName 虚拟管理员的默认登录名。真实 bk_username 由用户管理 lookup 返回。
 	BKAdminLoginName = "bk_admin"
 )
 
@@ -51,16 +52,25 @@ type TenantInfo struct {
 }
 
 // VirtualUserLoginName 返回当前模式下要解析的虚拟用户登录名。
-// 开启租户模式时固定为 bk_admin，否则使用调用方配置的登录名。
+// 开启租户模式时使用虚拟管理员登录名，否则使用调用方配置的登录名。
 func VirtualUserLoginName(configured string) string {
 	if cc.G().FeatureFlags.EnableMultiTenantMode {
-		return BKAdminLoginName
+		return AdminLoginName()
 	}
 	return configured
 }
 
+// AdminLoginName 返回租户模式下调用组件使用的用户名，未配置 featureFlags.bkUserName 时为 bk_admin。
+func AdminLoginName() string {
+	if name := cc.G().FeatureFlags.BkUserName; name != "" {
+		return name
+	}
+	return BKAdminLoginName
+}
+
 // ResolveVirtualBKUsername 把登录名解析成网关调用使用的 bk_username。
-// useLegacyUsername 为 true 时直接返回登录名；否则按当前租户查询用户管理虚拟用户。
+// useLegacyUsername 为 true 时直接返回登录名；否则按当前租户查询用户管理虚拟用户，
+// 查不到同名虚拟用户时视为调用方给的就是 bk_username，原样返回。
 func ResolveVirtualBKUsername(ctx context.Context, loginName string) (string, error) {
 	if cc.G().FeatureFlags.UseLegacyUsername {
 		return loginName, nil
@@ -87,13 +97,14 @@ func GetVirtualUsers(ctx context.Context, usernames []string) ([]UserInfo, error
 	return listVirtualUsers(ctx, kt.TenantID, usernames)
 }
 
-// GetTenantBKAdmin 获取 bk_admin 的用户信息。useLegacyUsername 打开时不做查询。
+// GetTenantBKAdmin 获取虚拟管理员的用户信息。useLegacyUsername 打开时不做查询。
 func GetTenantBKAdmin(ctx context.Context) (*UserInfo, error) {
-	username, err := ResolveVirtualBKUsername(ctx, BKAdminLoginName)
+	loginName := AdminLoginName()
+	username, err := ResolveVirtualBKUsername(ctx, loginName)
 	if err != nil {
 		return nil, err
 	}
-	return &UserInfo{BkUsername: username, LoginName: BKAdminLoginName}, nil
+	return &UserInfo{BkUsername: username, LoginName: loginName}, nil
 }
 
 func requestTenantID(ctx context.Context) (string, error) {
@@ -124,6 +135,24 @@ func lookupCachedVirtualUser(ctx context.Context, tenantID, loginName string) (*
 		return nil, err
 	}
 
+	matched, err := matchVirtualUser(users, loginName)
+	if err != nil {
+		return nil, err
+	}
+	if matched == nil {
+		logs.Warnf("virtual user not found, use %q as bk_username directly, tenant: %s", loginName, tenantID)
+		matched = &UserInfo{BkUsername: loginName, LoginName: loginName}
+	}
+
+	virtualUserMu.Lock()
+	virtualUserCache[key] = matched
+	info := *matched
+	virtualUserMu.Unlock()
+	return &info, nil
+}
+
+// matchVirtualUser 从 lookup 结果中找出登录名完全一致的虚拟用户，找不到时返回 nil。
+func matchVirtualUser(users []UserInfo, loginName string) (*UserInfo, error) {
 	var (
 		matched *UserInfo
 		count   int
@@ -139,18 +168,10 @@ func lookupCachedVirtualUser(ctx context.Context, tenantID, loginName string) (*
 		info := users[i]
 		matched = &info
 	}
-	if matched == nil {
-		return nil, fmt.Errorf("virtual user not found, login-name(%s) tenant(%s)", loginName, tenantID)
-	}
-	if matched.BkUsername == "" {
+	if matched != nil && matched.BkUsername == "" {
 		return nil, fmt.Errorf("virtual user bk username is empty, login-name(%s)", loginName)
 	}
-
-	virtualUserMu.Lock()
-	virtualUserCache[key] = matched
-	info := *matched
-	virtualUserMu.Unlock()
-	return &info, nil
+	return matched, nil
 }
 
 func listVirtualUsers(ctx context.Context, tenantID string, usernames []string) ([]UserInfo, error) {

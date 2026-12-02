@@ -315,3 +315,19 @@ func TestFeatureFlagsValidate_UseLegacyUsername(t *testing.T) {
 		t.Fatal("multi tenant should reject useLegacyUsername")
 	}
 }
+
+func TestFeatureFlagsValidate_BkUserName(t *testing.T) {
+	for _, name := range []string{"", "bk_admin", "vadmin"} {
+		ff := FeatureFlags{EnableTenantMode: true, TenantMode: TenantModeSingle, BkUserName: name}
+		if err := ff.validate(); err != nil {
+			t.Fatalf("bkUserName %q should be valid, got: %v", name, err)
+		}
+	}
+
+	for _, name := range []string{" vadmin", "vadmin ", "v admin", "vadmin,bk_admin"} {
+		ff := FeatureFlags{EnableTenantMode: true, TenantMode: TenantModeSingle, BkUserName: name}
+		if err := ff.validate(); err == nil {
+			t.Fatalf("bkUserName %q should be rejected", name)
+		}
+	}
+}

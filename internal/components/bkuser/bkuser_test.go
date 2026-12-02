@@ -34,6 +34,32 @@ func TestVirtualUserLoginName(t *testing.T) {
 	if got := VirtualUserLoginName("admin"); got != BKAdminLoginName {
 		t.Fatalf("login name = %q, want %s", got, BKAdminLoginName)
 	}
+
+	cc.SetG(cc.GlobalSettings{FeatureFlags: cc.FeatureFlags{
+		EnableMultiTenantMode: true, BkUserName: "vadmin"}})
+	if got := VirtualUserLoginName("admin"); got != "vadmin" {
+		t.Fatalf("login name = %q, want vadmin", got)
+	}
+
+	// 未开启租户模式时沿用调用方配置的登录名，虚拟管理员配置不生效
+	cc.SetG(cc.GlobalSettings{FeatureFlags: cc.FeatureFlags{BkUserName: "vadmin"}})
+	if got := VirtualUserLoginName("admin"); got != "admin" {
+		t.Fatalf("login name = %q, want admin", got)
+	}
+}
+
+func TestGetTenantBKAdminUsesConfiguredUserName(t *testing.T) {
+	resetVirtualUserCache()
+	cc.SetG(cc.GlobalSettings{FeatureFlags: cc.FeatureFlags{
+		UseLegacyUsername: true, BkUserName: "vadmin"}})
+
+	admin, err := GetTenantBKAdmin(context.Background())
+	if err != nil {
+		t.Fatalf("get tenant admin: %v", err)
+	}
+	if admin.LoginName != "vadmin" || admin.BkUsername != "vadmin" {
+		t.Fatalf("admin = %+v, want login name and bk username vadmin", admin)
+	}
 }
 
 func TestResolveVirtualBKUsernameLegacy(t *testing.T) {
@@ -111,6 +137,55 @@ func TestResolveVirtualBKUsernameLookup(t *testing.T) {
 	}
 	if calls.Load() != 1 {
 		t.Fatalf("lookup calls = %d, want 1", calls.Load())
+	}
+}
+
+// 配置的可以是真实用户：查不到同名虚拟用户时按 bk_username 原样使用，结果同样缓存。
+func TestResolveVirtualBKUsernameFallsBackWhenNotVirtualUser(t *testing.T) {
+	resetVirtualUserCache()
+
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[]}`))
+	}))
+	defer server.Close()
+
+	cc.SetG(cc.GlobalSettings{
+		Esb: cc.Esb{Endpoints: []string{server.URL}, AppCode: "bk-bscp", AppSecret: "secret"},
+	})
+
+	ctx := kit.WithKit(context.Background(), &kit.Kit{})
+	for i := 0; i < 2; i++ {
+		got, err := ResolveVirtualBKUsername(ctx, "real-user-9k2f")
+		if err != nil {
+			t.Fatalf("resolve real user: %v", err)
+		}
+		if got != "real-user-9k2f" {
+			t.Fatalf("bk username = %q, want real-user-9k2f", got)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("lookup calls = %d, want 1", calls.Load())
+	}
+}
+
+func TestResolveVirtualBKUsernameLookupErrorIsNotFallback(t *testing.T) {
+	resetVirtualUserCache()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	cc.SetG(cc.GlobalSettings{
+		Esb: cc.Esb{Endpoints: []string{server.URL}, AppCode: "bk-bscp", AppSecret: "secret"},
+	})
+
+	ctx := kit.WithKit(context.Background(), &kit.Kit{})
+	if _, err := ResolveVirtualBKUsername(ctx, "vadmin"); err == nil {
+		t.Fatal("lookup failure should be returned instead of falling back")
 	}
 }
 
