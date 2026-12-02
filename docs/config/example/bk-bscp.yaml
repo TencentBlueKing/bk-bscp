@@ -140,6 +140,9 @@ featureFlags:
   # 为 true 时把登录名直接当作 bk_username，不查询用户管理。
   # 为 false 时查询虚拟用户并使用返回的 bk_username。多租户不允许打开。
   useLegacyUsername: false
+  # 开启租户模式时调用 CMDB、GSE 等组件使用的用户名，为空时使用 bk_admin。
+  # 可填虚拟用户的登录名或用户的 bk_username，该用户需要在对应组件中具备全部业务权限。
+  bkUserName: ""
   # 业务展示白名单
   BIZ_VIEW:
     # 全局默认配置(优先级低于业务级配置)，默认为true（展示）

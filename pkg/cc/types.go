@@ -63,6 +63,9 @@ type FeatureFlags struct {
 	// UseLegacyUsername 为 true 时把登录名直接当作 bk_username，不查询用户管理。
 	// 为 false 时按登录名查询虚拟用户，使用返回的 bk_username。多租户不允许打开。
 	UseLegacyUsername bool `json:"useLegacyUsername" yaml:"useLegacyUsername"`
+	// BkUserName 开启租户模式时调用 CMDB、GSE 等组件使用的用户名，为空时使用 bk_admin。
+	// 可填虚拟用户的登录名或用户的 bk_username，该用户需要在对应组件中具备全部业务权限。
+	BkUserName string `json:"bkUserName" yaml:"bkUserName"`
 	// BizView 业务白名单
 	BizView FeatureBizView `json:"biz_view" yaml:"BIZ_VIEW"`
 	// ResourceLimit 业务资源限制
@@ -116,6 +119,12 @@ func (f FeatureFlags) validate() error {
 		if f.UseLegacyUsername && f.TenantMode == TenantModeMulti {
 			return errors.New("featureFlags.useLegacyUsername only supports single-tenant mode")
 		}
+	}
+
+	// 登录名会以逗号拼接后传给用户管理的 lookup 接口
+	if strings.ContainsAny(f.BkUserName, ", \t\r\n") {
+		return fmt.Errorf("invalid featureFlags.bkUserName value %q, "+
+			"must not contain commas or whitespace", f.BkUserName)
 	}
 
 	for bizID := range f.BizView.Spec {
