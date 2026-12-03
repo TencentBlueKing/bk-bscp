@@ -39,7 +39,12 @@ frontend_conf:
     bk_shared_res_url: "[bkrepo url]"
     # bscp api 域名，与 ingress 保持一致
     bscp_api_url: "[bscp api url]"
+    # 用户列表 ESB 对外终止地址, 仅 user_man_use_esb 开启时使用
     user_man_host: "[bkapi url]"
+    # 用户列表是否走 ESB, 开启走 user_man_host, 关闭走网关 bk_user_web_url, 未配置时默认开启
+    user_man_use_esb: true
+    # 用户列表网关地址, 仅 user_man_use_esb 关闭时使用
+    bk_user_web_url: "[bk-user gateway url]"
     # 用户中心(个人中心)跳转地址, 仅多租户环境配置, 填写完整 URL
     user_center_url: "[bkuser url]/personal-center"
     # 新 UI 路径/地址, 用于跳转到新 UI 页面; 也可通过环境变量 BK_BSCP_NEW_UI_URL 配置(为空时生效)

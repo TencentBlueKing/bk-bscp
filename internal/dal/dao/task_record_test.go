@@ -13,27 +13,35 @@
 package dao
 
 import (
+	"context"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"gorm.io/gorm"
+
+	"github.com/TencentBlueKing/bk-bscp/internal/dal/gen"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 )
 
 // TestFailureDetailQueryJoinByBatch 锁定失败明细的查询形态：
 // 批次表做驱动表、join 任务记录表，不能退化成「先取批次 ID 再 IN 回查」，
 // 因为批次与任务是一对多，分片 IN 后无法得到跨批次的全局有序分页。
+// 时间窗使用任务记录的有效起止时间，不使用批次创建时间。
 func TestFailureDetailQueryJoinByBatch(t *testing.T) {
 	tx, _ := newDryRunQueryTx(t)
 	d := &taskRecordDao{genQ: tx.Query}
 
 	start := time.Now().Add(-24 * time.Hour)
-	query := d.failureDetailQuery(kit.New(), &TaskFailureFilter{
+	end := time.Now()
+	query := d.batchTaskQuery(kit.New(), &TaskRecordBaseFilter{
 		TenantID:        "default",
 		TaskIndexType:   "task_batch",
 		TaskObjects:     []string{"process"},
 		BatchStatuses:   []string{"failed"},
-		BatchStartTime:  &start,
+		StartTime:       &start,
+		EndTime:         &end,
 		Creators:        []string{"admin"},
 		ExcludeStatuses: []string{"SUCCESS", "IGNORED"},
 	})
@@ -53,7 +61,6 @@ func TestFailureDetailQueryJoinByBatch(t *testing.T) {
 		"b.tenant_id IN",
 		"b.task_object IN",
 		"b.status IN",
-		"b.created_at >= ?",
 		"b.creator IN",
 		"r.status NOT IN",
 		"b.biz_id",
@@ -63,7 +70,258 @@ func TestFailureDetailQueryJoinByBatch(t *testing.T) {
 		}
 	}
 
-	if strings.Contains(got, "task_index IN") {
-		t.Fatalf("failure detail must not use batch id IN list, got: %s", got)
+	requireTaskTimeRangeSQL(t, got, "r")
+	for _, unwanted := range []string{"task_index IN", "b.created_at"} {
+		if strings.Contains(got, unwanted) {
+			t.Fatalf("sql should not contain %q, got: %s", unwanted, got)
+		}
 	}
+}
+
+// TestApplyTaskTimeRangeFallbacks 校验阻断任务的结束时间会同时接受窗口上下界约束。
+func TestApplyTaskTimeRangeFallbacks(t *testing.T) {
+	tx, _ := newDryRunQueryTx(t)
+	start := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	end := start.Add(24 * time.Hour)
+	db := tx.Query.TaskBatch.WithContext(context.Background()).UnderlyingDB().Table("task_records AS r")
+	db = applyTaskTimeRange(db, "r", &start, &end)
+
+	var rows []*TaskFailureRow
+	db = db.Find(&rows)
+	if err := db.Error; err != nil {
+		t.Fatalf("build sql failed: %v", err)
+	}
+
+	requireTaskTimeRangeSQL(t, db.Statement.SQL.String(), "r")
+	want := []any{TaskRecordTimeFloor, TaskRecordTimeFloor, start, TaskRecordTimeFloor, TaskRecordTimeFloor, end}
+	if !reflect.DeepEqual(db.Statement.Vars, want) {
+		t.Fatalf("sql vars = %v, want %v", db.Statement.Vars, want)
+	}
+}
+
+func requireTaskTimeRangeSQL(t *testing.T, sql, table string) {
+	t.Helper()
+	start := "`" + table + "`.`start`"
+	end := "`" + table + "`.`end`"
+	createdAt := "`" + table + "`.`created_at`"
+	// 有效性判定是严格大于：等于 TaskRecordTimeFloor 也按「未写入」处理
+	requireSQLContains(t, sql,
+		"CASE WHEN "+start+" > ? THEN "+start+" WHEN "+end+" > ? THEN "+end+" ELSE "+createdAt+" END >= ?",
+		"CASE WHEN "+end+" > ? THEN "+end+" WHEN "+start+" > ? THEN "+start+" ELSE "+createdAt+" END <= ?",
+	)
+}
+
+// newDryRunQueryTxWithSQLCapture 在 dry-run 连接上挂 Query 回调捕获最终 SQL。
+// ListBatchRefs / ListFailureRows / StatusCount / ListForStatistics 内部自行执行查询，
+// 外部拿不到 *gorm.DB，只能通过回调拿到 Statement.SQL 做形态断言，
+// 这样测试断言的是方法实现，而不是测试里复制出来的查询。
+func newDryRunQueryTxWithSQLCapture(t *testing.T) (*gen.QueryTx, *[]string) {
+	t.Helper()
+
+	tx, _ := newDryRunQueryTx(t)
+	queries := make([]string, 0)
+	err := tx.Query.TaskBatch.WithContext(context.Background()).UnderlyingDB().
+		Callback().Query().After("gorm:query").
+		Register("test:capture_sql", func(db *gorm.DB) {
+			queries = append(queries, db.Statement.SQL.String())
+		})
+	if err != nil {
+		t.Fatalf("register capture sql callback failed: %v", err)
+	}
+	return tx, &queries
+}
+
+// latestSQL 返回捕获到的最后一条查询 SQL。
+func latestSQL(t *testing.T, queries []string) string {
+	t.Helper()
+	if len(queries) == 0 {
+		t.Fatal("no sql captured")
+	}
+	return queries[len(queries)-1]
+}
+
+// requireSQLContains 断言 SQL 包含全部片段。
+func requireSQLContains(t *testing.T, sql string, wants ...string) {
+	t.Helper()
+	for _, want := range wants {
+		if !strings.Contains(sql, want) {
+			t.Fatalf("sql should contain %q, got: %s", want, sql)
+		}
+	}
+}
+
+// requireSQLNotContains 断言 SQL 不包含任何片段。
+func requireSQLNotContains(t *testing.T, sql string, unwanted ...string) {
+	t.Helper()
+	for _, item := range unwanted {
+		if strings.Contains(sql, item) {
+			t.Fatalf("sql should not contain %q, got: %s", item, sql)
+		}
+	}
+}
+
+// TestStatusCountAppliesTaskTimeRange 概览的状态计数必须与批次引用、失败明细同一时间口径：
+// 按有效起止时间过滤，且软删除条件不能漏。
+func TestStatusCountAppliesTaskTimeRange(t *testing.T) {
+	tx, queries := newDryRunQueryTxWithSQLCapture(t)
+	d := &taskRecordDao{genQ: tx.Query}
+
+	start := time.Now().Add(-24 * time.Hour)
+	end := time.Now()
+	counts, err := d.StatusCount(kit.New(), &TaskRecordFilter{
+		TaskIndexType: "task_batch",
+		TaskIndexes:   []string{"1001", "1002"},
+		StartTime:     &start,
+		EndTime:       &end,
+	})
+	if err != nil {
+		t.Fatalf("build status count sql failed: %v", err)
+	}
+	if len(counts) != 0 {
+		t.Fatalf("dry run should not return rows, got: %v", counts)
+	}
+
+	got := latestSQL(t, *queries)
+	requireTaskTimeRangeSQL(t, got, "task_records")
+	requireSQLContains(t, got,
+		"`task_records`.`deleted_at` IS NULL",
+		"task_index IN",
+		"GROUP BY `status`",
+	)
+}
+
+// TestListForStatisticsAppliesTaskTimeRange 图表聚合的时间口径必须与状态计数一致：
+// 同一时间窗、同一哨兵判定，否则概览的失败数与图表分布会对不上。
+func TestListForStatisticsAppliesTaskTimeRange(t *testing.T) {
+	tx, queries := newDryRunQueryTxWithSQLCapture(t)
+	d := &taskRecordDao{genQ: tx.Query}
+
+	start := time.Now().Add(-24 * time.Hour)
+	end := time.Now()
+	records, err := d.ListForStatistics(kit.New(), &TaskRecordFilter{
+		TaskIndexType:   "task_batch",
+		TaskIndexes:     []string{"1001"},
+		StartTime:       &start,
+		EndTime:         &end,
+		ExcludeStatuses: []string{"SUCCESS", "IGNORED"},
+	}, 10)
+	if err != nil {
+		t.Fatalf("build statistics sql failed: %v", err)
+	}
+	if len(records) != 0 {
+		t.Fatalf("dry run should not return rows, got: %v", records)
+	}
+
+	got := latestSQL(t, *queries)
+	requireTaskTimeRangeSQL(t, got, "task_records")
+	requireSQLContains(t, got,
+		"status NOT IN",
+		"task_index, message, creator",
+		"ORDER BY created_at DESC, id DESC",
+	)
+}
+
+// TestListBatchRefsDistinctByBatch 统计的批次引用按批次收敛：
+// join 后的多条任务记录必须用 DISTINCT 去重，否则批次上限与业务聚合都会被放大。
+// 这里直接调用 ListBatchRefs，保证断言覆盖方法实现本身。
+func TestListBatchRefsDistinctByBatch(t *testing.T) {
+	tx, queries := newDryRunQueryTxWithSQLCapture(t)
+	d := &taskRecordDao{genQ: tx.Query}
+
+	start := time.Now().Add(-24 * time.Hour)
+	end := time.Now()
+	refs, err := d.ListBatchRefs(kit.New(), &TaskRecordBaseFilter{
+		TenantID:      "default",
+		TaskIndexType: "task_batch",
+		TaskObjects:   []string{"process"},
+		BatchStatuses: []string{"failed"},
+		StartTime:     &start,
+		EndTime:       &end,
+	}, 10)
+	if err != nil {
+		t.Fatalf("build batch refs sql failed: %v", err)
+	}
+	if len(refs) != 0 {
+		t.Fatalf("dry run should not return rows, got: %v", refs)
+	}
+
+	got := latestSQL(t, *queries)
+	requireTaskTimeRangeSQL(t, got, "r")
+	requireSQLContains(t, got,
+		"SELECT DISTINCT b.id, b.biz_id",
+		"FROM task_batches AS b",
+		"JOIN task_records AS r",
+		"ORDER BY b.id DESC",
+		"LIMIT",
+	)
+	requireSQLNotContains(t, got, "task_index IN", "b.created_at")
+}
+
+// TestListBatchRefsWithoutLimit limit <= 0 表示不限：不能生成 LIMIT 子句，
+// 否则批次引用会被静默截断，批次上限校验随之失效。
+func TestListBatchRefsWithoutLimit(t *testing.T) {
+	tx, queries := newDryRunQueryTxWithSQLCapture(t)
+	d := &taskRecordDao{genQ: tx.Query}
+
+	if _, err := d.ListBatchRefs(kit.New(), &TaskRecordBaseFilter{
+		TenantID:      "default",
+		TaskIndexType: "task_batch",
+	}, 0); err != nil {
+		t.Fatalf("build batch refs sql failed: %v", err)
+	}
+
+	got := latestSQL(t, *queries)
+	requireSQLContains(t, got, "SELECT DISTINCT b.id, b.biz_id")
+	requireSQLNotContains(t, got, "LIMIT", "CASE WHEN")
+}
+
+// TestListFailureRowsOrderAndLimit 失败明细按任务记录创建时间倒序（未开始任务的 start 是哨兵值，
+// 用 start 排序会把它们沉底），limit 必须透传到 SQL。
+func TestListFailureRowsOrderAndLimit(t *testing.T) {
+	tx, queries := newDryRunQueryTxWithSQLCapture(t)
+	d := &taskRecordDao{genQ: tx.Query}
+
+	rows, err := d.ListFailureRows(kit.New(), &TaskRecordBaseFilter{
+		TenantID:        "default",
+		TaskIndexType:   "task_batch",
+		TaskObjects:     []string{"process"},
+		BatchStatuses:   []string{"failed"},
+		Creators:        []string{"admin"},
+		ExcludeStatuses: []string{"SUCCESS", "IGNORED"},
+	}, 7)
+	if err != nil {
+		t.Fatalf("build failure rows sql failed: %v", err)
+	}
+	if len(rows) != 0 {
+		t.Fatalf("dry run should not return rows, got: %v", rows)
+	}
+
+	got := latestSQL(t, *queries)
+	requireSQLContains(t, got,
+		"ORDER BY r.created_at DESC, r.id DESC",
+		"r.status NOT IN",
+		"b.creator IN",
+		"LIMIT",
+	)
+	requireSQLNotContains(t, got, "b.created_at", "r.created_at >=")
+}
+
+// TestBatchTaskQueryWithoutTimeRange 未传时间窗时不生成任何时间条件，
+// 避免空窗口退化成恒假 / 恒真的谓词。
+func TestBatchTaskQueryWithoutTimeRange(t *testing.T) {
+	tx, _ := newDryRunQueryTx(t)
+	d := &taskRecordDao{genQ: tx.Query}
+
+	db := d.batchTaskQuery(kit.New(), &TaskRecordBaseFilter{
+		TenantID:      "default",
+		TaskIndexType: "task_batch",
+	})
+
+	var rows []*TaskFailureRow
+	if err := db.Select(failureRowColumns).Find(&rows).Error; err != nil {
+		t.Fatalf("build sql failed: %v", err)
+	}
+
+	got := db.Statement.SQL.String()
+	requireSQLNotContains(t, got, "CASE WHEN")
 }

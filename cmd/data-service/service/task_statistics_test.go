@@ -13,6 +13,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -20,8 +21,13 @@ import (
 
 	itypes "github.com/Tencent/bk-bcs/bcs-common/common/task/types"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/metadata"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/dao"
+	"github.com/TencentBlueKing/bk-bscp/internal/task"
+	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/errf"
+	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 	pbtb "github.com/TencentBlueKing/bk-bscp/pkg/protocol/core/task_batch"
 	pbds "github.com/TencentBlueKing/bk-bscp/pkg/protocol/data-service"
@@ -409,12 +415,33 @@ func TestBuildFailureFilterOptions(t *testing.T) {
 	assert.Equal(t, []string{itypes.TaskStatusFailure, itypes.TaskStatusTimeout}, choiceIDs(options.GetStatuses()))
 	assert.Equal(t, []string{"bscp"}, choiceIDs(options.GetBizNames()))
 	assert.Equal(t, []string{"2"}, choiceIDs(options.GetBizIds()))
-	// 开始/结束时间选项按天返回，31 天范围最多 31 个选项
-	assert.Equal(t, []string{"2026-11-20"}, choiceIDs(options.GetStartTimes()))
-	assert.Equal(t, []string{"2026-11-20"}, choiceIDs(options.GetEndTimes()))
+	// 整秒的时间选项沿用原有 UTC 格式
+	assert.Equal(t, []string{"2026-11-20 10:00:00"}, choiceIDs(options.GetStartTimes()))
+	assert.Equal(t, []string{"2026-11-20 10:00:00"}, choiceIDs(options.GetEndTimes()))
 	// 无错误码固定第一个，其余按错误码数值升序
 	assert.Equal(t, []string{"--", "828", "4100500"}, choiceIDs(options.GetErrorCodes()))
 	assert.Equal(t, "bscp", options.GetBizIds()[0].GetName())
+}
+
+func TestFailureTimeOptionsRoundTrip(t *testing.T) {
+	start := time.Date(2026, 11, 20, 18, 0, 0, 100_000_000, time.FixedZone("UTC+8", 8*60*60))
+	end := start.Add(400 * time.Millisecond)
+	row := failureRow("t1", "admin", itypes.TaskStatusFailure, 1, "failed", start, end)
+
+	options := buildFailureFilterOptions([]*dao.TaskFailureRow{row}, nil)
+	require.Equal(t, []string{"2026-11-20 10:00:00.1"}, choiceIDs(options.GetStartTimes()))
+	require.Equal(t, []string{"2026-11-20 10:00:00.5"}, choiceIDs(options.GetEndTimes()))
+
+	search, err := buildFailureSearch(kit.New(), &pbds.TaskFailureSearch{
+		StartTime: options.GetStartTimes()[0].GetId(),
+		EndTime:   options.GetEndTimes()[0].GetId(),
+	}, start, end, nil)
+	require.NoError(t, err)
+	assert.True(t, matchFailureSearch(row, search, nil))
+
+	later := *row
+	later.End = end.Add(time.Millisecond)
+	assert.False(t, matchFailureSearch(&later, search, nil))
 }
 
 // TestBuildFailureFilterOptionsCapsTaskIDs 任务 ID 选项只保留最新的 maxFailureTaskIDOptions 个，
@@ -432,6 +459,25 @@ func TestBuildFailureFilterOptionsCapsTaskIDs(t *testing.T) {
 	// 行按 created_at 倒序，取到的是最新的一批，排序后首项为 t00000
 	assert.Equal(t, "t00000", options.GetTaskIds()[0].GetId())
 	assert.Equal(t, fmt.Sprintf("t%05d", maxFailureTaskIDOptions-1), options.GetTaskIds()[maxFailureTaskIDOptions-1].GetId())
+}
+
+// TestBuildFailureFilterOptionsCapsTimeOptions 时间选项只保留最新的 maxFailureTimeOptions 个，
+// 避免大范围查询把响应撑到 gRPC 接收上限以上。
+func TestBuildFailureFilterOptionsCapsTimeOptions(t *testing.T) {
+	total := maxFailureTimeOptions + 100
+	rows := make([]*dao.TaskFailureRow, 0, total)
+	start := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
+	for i := 0; i < total; i++ {
+		at := start.Add(time.Duration(i) * time.Second)
+		rows = append(rows, failureRow(fmt.Sprintf("t%05d", i), "admin", itypes.TaskStatusFailure, 1,
+			"failed", at, at))
+	}
+
+	options := buildFailureFilterOptions(rows, nil)
+	assert.Len(t, options.GetStartTimes(), maxFailureTimeOptions)
+	// 选项按时间升序截断，保留最新的尾部
+	latest := start.Add(time.Duration(total-1) * time.Second).Format(failureTimeLayout)
+	assert.Equal(t, latest, options.GetStartTimes()[maxFailureTimeOptions-1].GetId())
 }
 
 // TestBuildFailureFilterOptionsFallsBackToBizID 业务名映射失败时，业务名称选项回落为业务 ID。
@@ -456,6 +502,92 @@ func TestPageFailureRows(t *testing.T) {
 	assert.Empty(t, pageFailureRows(nil, 0, 10))
 }
 
+// TestCreatorsUnselected 人员是两个统计接口的必选筛选：未选择人员时不返回数据，
+// 空数组、空串与纯空白都算未选择。
+func TestCreatorsUnselected(t *testing.T) {
+	assert.True(t, creatorsUnselected(nil))
+	assert.True(t, creatorsUnselected([]string{}))
+	assert.True(t, creatorsUnselected([]string{""}))
+	assert.True(t, creatorsUnselected([]string{"", "   "}))
+	assert.False(t, creatorsUnselected([]string{"admin"}))
+	assert.False(t, creatorsUnselected([]string{"", "admin"}))
+}
+
+// TestBuildStatisticsTimeRangeDefault 未传时间范围时默认最近 7 天；
+// 只传一端时补齐另一端；跨度超过 31 天直接拒绝。
+func TestBuildStatisticsTimeRangeDefault(t *testing.T) {
+	kt := kit.New()
+
+	start, end, err := buildStatisticsTimeRange(kt, "", "")
+	assert.NoError(t, err)
+	assert.InDelta(t, defaultStatisticsRange.Seconds(), end.Sub(*start).Seconds(), 1)
+	assert.False(t, end.After(time.Now()))
+
+	// 只传起点：终点补到当前时间，跨度 1 天
+	from := time.Now().Add(-24 * time.Hour).UTC().Format(time.RFC3339)
+	start, end, err = buildStatisticsTimeRange(kt, from, "")
+	assert.NoError(t, err)
+	assert.InDelta(t, (24 * time.Hour).Seconds(), end.Sub(*start).Seconds(), 60)
+
+	// 跨度超过 31 天
+	_, _, err = buildStatisticsTimeRange(kt,
+		time.Now().AddDate(0, 0, -40).UTC().Format(time.RFC3339),
+		time.Now().UTC().Format(time.RFC3339))
+	assert.Error(t, err)
+}
+
+// TestBuildStatisticsTimeRangeBoundaries 只传终点时起点回补到 31 天前；
+// 终点早于起点直接拒绝，避免生成恒空的时间窗。
+func TestBuildStatisticsTimeRangeBoundaries(t *testing.T) {
+	kt := kit.New()
+
+	start, end, err := buildStatisticsTimeRange(kt, "", time.Now().UTC().Format(time.RFC3339))
+	assert.NoError(t, err)
+	assert.InDelta(t, maxStatisticsRange.Seconds(), end.Sub(*start).Seconds(), 60)
+
+	_, _, err = buildStatisticsTimeRange(kt,
+		time.Now().UTC().Format(time.RFC3339),
+		time.Now().Add(-time.Hour).UTC().Format(time.RFC3339))
+	assert.Error(t, err)
+}
+
+// TestTaskTimeUnset 任务框架用 time.Unix(0,0) 当零值哨兵，按 +08:00 落库即
+// 1970-01-01 08:00:00；历史数据还可能是零日期或 NULL（扫描回 Go 零值）。
+// 这些值都表示「时间没有写入」，不能当成真实执行时间参与比较或展示。
+// 恰好等于 TaskRecordTimeFloor 的边界值同样按未写入处理，与 DAO 侧 SQL 的严格大于判定一致。
+func TestTaskTimeUnset(t *testing.T) {
+	assert.True(t, taskTimeUnset(time.Time{}))
+	assert.True(t, taskTimeUnset(time.Unix(0, 0)))
+	assert.True(t, taskTimeUnset(time.Unix(0, 0).UTC()))
+	assert.True(t, taskTimeUnset(time.Date(1970, 1, 1, 8, 0, 0, 0, time.FixedZone("CST", 8*3600))))
+	assert.True(t, taskTimeUnset(dao.TaskRecordTimeFloor))
+	assert.False(t, taskTimeUnset(dao.TaskRecordTimeFloor.Add(time.Second)))
+	assert.False(t, taskTimeUnset(time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)))
+}
+
+// TestBuildFailureFilterOptionsSkipsUnsetTime start 为哨兵值或恰好等于 TaskRecordTimeFloor 的任务
+// 不产出 1970 时间选项，显式的时间筛选也不会把它当成真实开始时间命中。
+func TestBuildFailureFilterOptionsSkipsUnsetTime(t *testing.T) {
+	sentinel := time.Unix(0, 0)
+	floor := dao.TaskRecordTimeFloor
+	start := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
+	rows := []*dao.TaskFailureRow{
+		failureRow("t1", "admin", itypes.TaskStatusFailure, 2, "blocked", sentinel, start),
+		failureRow("t2", "admin", itypes.TaskStatusFailure, 2, "blocked", floor, floor),
+	}
+
+	options := buildFailureFilterOptions(rows, nil)
+	assert.Empty(t, options.GetStartTimes())
+	assert.Equal(t, []string{"2026-11-20 10:00:00"}, choiceIDs(options.GetEndTimes()))
+
+	search, err := buildFailureSearch(kit.New(), &pbds.TaskFailureSearch{StartTime: "2026-11-01"},
+		time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, 11, 30, 23, 59, 59, 0, time.UTC), nil)
+	assert.NoError(t, err)
+	assert.False(t, matchFailureSearch(rows[0], search, nil))
+	assert.False(t, matchFailureSearch(rows[1], search, nil))
+}
+
 // choiceIDs 提取选项 ID 列表，用于断言选项内容与顺序。
 func choiceIDs(choices []*pbtb.Choice) []string {
 	ids := make([]string, 0, len(choices))
@@ -463,4 +595,209 @@ func choiceIDs(choices []*pbtb.Choice) []string {
 		ids = append(ids, choice.GetId())
 	}
 	return ids
+}
+
+// fakeTaskRecord 是统计链路 TaskRecord DAO 的假实现：记录调用次数与入参，
+// 用于断言「人员未选择不下发查询」「概览与图表同一时间窗」「上限校验」等无法靠纯函数测试覆盖的行为。
+type fakeTaskRecord struct {
+	statusCounts map[string]int64
+
+	statusCountCalls   int
+	statusCountFilters []*dao.TaskRecordFilter
+	listStatFilters    []*dao.TaskRecordFilter
+	listStatLimits     []int
+	batchRefsCalls     int
+	batchRefsLimits    []int
+	failureRowLimits   []int
+
+	batchRefsFn   func(limit int) ([]*table.TaskBatch, error)
+	failureRowsFn func(limit int) ([]*dao.TaskFailureRow, error)
+}
+
+var _ dao.TaskRecord = (*fakeTaskRecord)(nil)
+
+// StatusCount 记录状态计数的入参，返回预置计数。
+func (f *fakeTaskRecord) StatusCount(_ *kit.Kit, filter *dao.TaskRecordFilter) (map[string]int64, error) {
+	f.statusCountCalls++
+	f.statusCountFilters = append(f.statusCountFilters, filter)
+	if f.statusCounts == nil {
+		return map[string]int64{}, nil
+	}
+	return f.statusCounts, nil
+}
+
+// ListForStatistics 记录图表聚合的入参与 limit，返回空记录集（服务层只关心口径与上限）。
+func (f *fakeTaskRecord) ListForStatistics(_ *kit.Kit, filter *dao.TaskRecordFilter, limit int) (
+	[]*task.Record, error) {
+	f.listStatFilters = append(f.listStatFilters, filter)
+	f.listStatLimits = append(f.listStatLimits, limit)
+	return nil, nil
+}
+
+// ListBatchRefs 默认返回一个批次引用，使统计主流程可以继续往下走。
+func (f *fakeTaskRecord) ListBatchRefs(_ *kit.Kit, _ *dao.TaskRecordBaseFilter, limit int) (
+	[]*table.TaskBatch, error) {
+	f.batchRefsCalls++
+	f.batchRefsLimits = append(f.batchRefsLimits, limit)
+	if f.batchRefsFn != nil {
+		return f.batchRefsFn(limit)
+	}
+	return []*table.TaskBatch{{ID: 1, Attachment: &table.TaskBatchAttachment{BizID: 2}}}, nil
+}
+
+// ListFailureRows 记录明细基础扫描的 limit，默认返回空结果集。
+func (f *fakeTaskRecord) ListFailureRows(_ *kit.Kit, _ *dao.TaskRecordBaseFilter, limit int) (
+	[]*dao.TaskFailureRow, error) {
+	f.failureRowLimits = append(f.failureRowLimits, limit)
+	if f.failureRowsFn != nil {
+		return f.failureRowsFn(limit)
+	}
+	return nil, nil
+}
+
+// ListFailurePayloads 用于明细分页回填，本层测试不涉及。
+func (f *fakeTaskRecord) ListFailurePayloads(_ *kit.Kit, _ []string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
+// fakeDaoSet 只覆写 TaskRecord()，其余 dao.Set 方法通过内嵌接口留空。
+type fakeDaoSet struct {
+	dao.Set
+	record *fakeTaskRecord
+}
+
+// TaskRecord 返回统计链路使用的假 DAO。
+func (f *fakeDaoSet) TaskRecord() dao.TaskRecord { return f.record }
+
+// statisticsTestCtx 构造带 gRPC 元数据的 ctx：kit.FromGrpcContext 读不到 metadata 时会打告警日志，
+// 这里补一份空 metadata，让测试输出保持干净。
+func statisticsTestCtx() context.Context {
+	return metadata.NewIncomingContext(context.Background(), metadata.MD{})
+}
+
+// newStatisticsTestService 构造只注入 TaskRecord 假实现的服务实例。
+// 统计链路用到的 cmdb 为空时按空映射降级，无需额外桩。
+func newStatisticsTestService(record *fakeTaskRecord) *Service {
+	return &Service{dao: &fakeDaoSet{record: record}}
+}
+
+// TestTaskStatisticsEmptyCreatorsSkipsQuery 人员未选择时直接返回空结果，不下发任何查询，
+// 避免默认把整个租户的任务拉出来。
+func TestTaskStatisticsEmptyCreatorsSkipsQuery(t *testing.T) {
+	record := &fakeTaskRecord{}
+	resp, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(), &pbds.TaskStatisticsReq{})
+	assert.NoError(t, err)
+
+	assert.Equal(t, 0, record.batchRefsCalls)
+	assert.Equal(t, 0, record.statusCountCalls)
+	assert.Empty(t, record.listStatLimits)
+	assert.Empty(t, record.failureRowLimits)
+
+	if assert.NotNil(t, resp.GetOverview()) {
+		assert.EqualValues(t, 0, resp.GetOverview().GetTotal())
+	}
+	// 三张图表返回空切片而不是 nil，与「有数据但无失败」时的结构一致
+	assert.NotNil(t, resp.GetErrorCodes())
+	assert.NotNil(t, resp.GetCreators())
+	assert.NotNil(t, resp.GetBusinesses())
+}
+
+// TestTaskStatisticsBatchLimitExceeded 批次超过上限时返回 InvalidParameter，要求调用方收窄时间范围。
+func TestTaskStatisticsBatchLimitExceeded(t *testing.T) {
+	record := &fakeTaskRecord{
+		batchRefsFn: func(limit int) ([]*table.TaskBatch, error) {
+			return make([]*table.TaskBatch, limit), nil
+		},
+	}
+
+	_, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(),
+		&pbds.TaskStatisticsReq{Creators: []string{"admin"}})
+
+	var bscpErr *errf.ErrorF
+	if assert.ErrorAs(t, err, &bscpErr) {
+		assert.EqualValues(t, errf.InvalidParameter, bscpErr.Code)
+	}
+	assert.Equal(t, maxStatisticsBatches+1, record.batchRefsLimits[0])
+}
+
+// TestTaskStatisticsTimeRangeConsistent 概览计数与图表聚合是两次独立查询，
+// 必须使用同一时间窗，否则概览失败数与图表分布会对不上。
+func TestTaskStatisticsTimeRangeConsistent(t *testing.T) {
+	record := &fakeTaskRecord{statusCounts: map[string]int64{itypes.TaskStatusSuccess: 3}}
+	_, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(), &pbds.TaskStatisticsReq{
+		TimeRangeStart: "2026-11-18T00:00:00+08:00",
+		TimeRangeEnd:   "2026-11-25T00:00:00+08:00",
+		Creators:       []string{"admin"},
+	})
+	assert.NoError(t, err)
+
+	if !assert.Len(t, record.statusCountFilters, 1) || !assert.Len(t, record.listStatFilters, 1) {
+		return
+	}
+	statusFilter := record.statusCountFilters[0]
+	statFilter := record.listStatFilters[0]
+	if statusFilter.StartTime == nil || statusFilter.EndTime == nil ||
+		statFilter.StartTime == nil || statFilter.EndTime == nil {
+		t.Fatalf("time range should be applied to both queries, status: %+v, statistics: %+v",
+			statusFilter, statFilter)
+	}
+	assert.True(t, statusFilter.StartTime.Equal(*statFilter.StartTime))
+	assert.True(t, statusFilter.EndTime.Equal(*statFilter.EndTime))
+	// 单批扫描上限一并锁定，避免聚合静默少算
+	assert.Equal(t, statisticsFailureRowLimit, record.listStatLimits[0])
+}
+
+// TestTaskFailureTasksEmptyCreatorsSkipsQuery 人员未选择时明细接口同样不下发查询。
+func TestTaskFailureTasksEmptyCreatorsSkipsQuery(t *testing.T) {
+	record := &fakeTaskRecord{}
+	resp, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(), &pbds.TaskFailureTasksReq{})
+	assert.NoError(t, err)
+
+	assert.Empty(t, record.failureRowLimits)
+	assert.EqualValues(t, 0, resp.GetCount())
+	assert.Empty(t, resp.GetList())
+}
+
+// TestTaskFailureTasksRowLimitExceeded 基础行数超过扫描上限时返回 InvalidParameter，
+// 不能静默截断，否则总数与筛选选项都会不完整。
+func TestTaskFailureTasksRowLimitExceeded(t *testing.T) {
+	record := &fakeTaskRecord{
+		failureRowsFn: func(limit int) ([]*dao.TaskFailureRow, error) {
+			return make([]*dao.TaskFailureRow, limit), nil
+		},
+	}
+
+	_, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(),
+		&pbds.TaskFailureTasksReq{Creators: []string{"admin"}})
+
+	var bscpErr *errf.ErrorF
+	if assert.ErrorAs(t, err, &bscpErr) {
+		assert.EqualValues(t, errf.InvalidParameter, bscpErr.Code)
+	}
+	assert.Equal(t, maxFailureTaskRows+1, record.failureRowLimits[0])
+}
+
+// TestTaskFailureTasksReturnsPage 明细在内存中分页：count 是筛选后的全量，
+// list 只返回当前页；未开始任务的 start 是框架哨兵值，不能当真实时间输出。
+func TestTaskFailureTasksReturnsPage(t *testing.T) {
+	sentinel := time.Unix(0, 0)
+	start := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
+	rows := []*dao.TaskFailureRow{
+		failureRow("t1", "admin", itypes.TaskStatusFailure, 2, "boom", sentinel, start),
+		failureRow("t2", "admin", itypes.TaskStatusFailure, 2, "boom", start, start),
+		failureRow("t3", "admin", itypes.TaskStatusFailure, 2, "boom", start, start),
+	}
+	record := &fakeTaskRecord{
+		failureRowsFn: func(int) ([]*dao.TaskFailureRow, error) { return rows, nil },
+	}
+
+	resp, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(),
+		&pbds.TaskFailureTasksReq{Creators: []string{"admin"}, Limit: 2})
+	assert.NoError(t, err)
+
+	assert.EqualValues(t, len(rows), resp.GetCount())
+	if assert.Len(t, resp.GetList(), 2) {
+		assert.Nil(t, resp.GetList()[0].GetStart())
+		assert.NotNil(t, resp.GetList()[0].GetEnd())
+	}
 }

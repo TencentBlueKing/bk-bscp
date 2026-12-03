@@ -48,7 +48,9 @@ type HostConf struct {
 	BKNODEMGRHOST        string `yaml:"bk_nodemgr_host"`   // 节点管理跳转地址，填写完整 URL
 	BKSharedResURL       string `yaml:"bk_shared_res_url"` // 对应运维公共变量bkSharedResUrl, PaaS环境变量BKPAAS_SHARED_RES_URL
 	BKSharedResBaseJSURL string `yaml:"-"`                 // 规则是${bkSharedResUrl}/${目录名 aka app_code}/base.js
-	UserManHost          string `yaml:"user_man_host"`     // 用户列表host
+	UserManHost          string `yaml:"user_man_host"`     // 用户列表host(ESB 对外终止地址)
+	UserManUseESB        bool   `yaml:"user_man_use_esb"`  // 用户列表是否走 ESB, 开启用 user_man_host, 关闭用 bk_user_web_url, 未配置时默认开启
+	BKUserWebURL         string `yaml:"bk_user_web_url"`   // 用户列表网关地址, 仅关闭 user_man_use_esb 时使用
 	UserCenterURL        string `yaml:"user_center_url"`   // 用户中心(个人中心)跳转地址
 	NewUIURL             string `yaml:"new_ui_url"`        // 新 UI 路径/地址
 	OldUIURL             string `yaml:"old_ui_url"`        // 旧 UI 路径/地址
@@ -101,6 +103,17 @@ func (h *HostConf) useIAMV4Host() bool {
 	return h.IsIAMV4() && h.BKIAMV4Host != ""
 }
 
+// UserManBaseURL 返回 UI 用户列表接口的基地址。
+// 开启 user_man_use_esb 时使用 user_man_host(ESB 对外终止地址)，
+// 关闭时使用 bk_user_web_url(网关地址)，网关地址缺失时返回空值，由调用方记录告警。
+func (h *HostConf) UserManBaseURL() string {
+	if h.UserManUseESB {
+		return h.UserManHost
+	}
+
+	return h.BKUserWebURL
+}
+
 // FrontendConf docs and host conf
 type FrontendConf struct {
 	Docs           map[string]string `yaml:"docs"`
@@ -113,7 +126,8 @@ type FrontendConf struct {
 func defaultUIConf() *FrontendConf {
 	c := &FrontendConf{
 		Docs: map[string]string{},
-		Host: &HostConf{},
+		// user_man_use_esb 未配置时默认走 ESB，保持存量部署行为
+		Host: &HostConf{UserManUseESB: true},
 	}
 	return c
 }

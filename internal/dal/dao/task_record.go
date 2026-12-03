@@ -16,10 +16,12 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/gen"
 	"github.com/TencentBlueKing/bk-bscp/internal/task"
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/constant"
+	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 )
 
@@ -38,15 +40,15 @@ type TaskRecordFilter struct {
 	Statuses []string
 	// ExcludeStatuses 排除的任务状态列表：用于「除成功与幂等忽略外都算失败」的判定
 	ExcludeStatuses []string
-	// StartTime / EndTime 按任务开始时间过滤，未开始的任务回退到创建时间
+	// StartTime / EndTime 按任务执行时间过滤，区间包含语义，见 applyTaskTimeRange
 	StartTime *time.Time
 	EndTime   *time.Time
 }
 
-// TaskFailureFilter 失败明细查询条件，以任务批次表为驱动表。
+// TaskRecordBaseFilter 任务记录统计的基础筛选，以任务批次表为驱动表。
 // 租户、业务、任务对象与批次终态都落在 task_batches 上，task_records 只按 task_index 被 join，
-// 因此不存在批次 ID 的 IN 列表，分页与排序由数据库一次完成。
-type TaskFailureFilter struct {
+// 因此不存在批次 ID 的 IN 列表。概览的批次引用与失败明细共用这套条件，保证两者口径一致。
+type TaskRecordBaseFilter struct {
 	// TenantID 租户 ID，为空表示不限；平台级统计必须传入，否则会跨租户取数
 	TenantID string
 	// TaskIndexType 任务索引类型，固定 task_batch
@@ -55,14 +57,21 @@ type TaskFailureFilter struct {
 	TaskObjects []string
 	// BatchStatuses 批次状态列表，为空表示不限
 	BatchStatuses []string
-	// BatchStartTime / BatchEndTime 按批次创建时间过滤
-	BatchStartTime *time.Time
-	BatchEndTime   *time.Time
+	// StartTime / EndTime 按任务时间过滤，区间包含语义，见 applyTaskTimeRange
+	StartTime *time.Time
+	EndTime   *time.Time
 	// Creators 批次创建人，为空表示不限
 	Creators []string
 	// ExcludeStatuses 排除的任务状态：用于「除成功与幂等忽略外都算失败」的判定
 	ExcludeStatuses []string
 }
+
+// TaskRecordTimeFloor 任务记录时间「未写入」的判定上界。
+// 任务框架用 time.Unix(0,0) 作为零值哨兵写入 task_records.start / end，按 UTC 落库。
+// 旧版可能按本地时区写入，例如 +08:00 写为 1970-01-01 08:00:00，也可能是零日期或 NULL。
+// 真实的任务执行时间远晚于 1970，因此不晚于该时刻（含相等）一律按「没有时间」处理：
+// 不作为实际执行时间参与比较或输出。
+var TaskRecordTimeFloor = time.Date(1970, 1, 2, 0, 0, 0, 0, time.UTC)
 
 // TaskFailureRow 失败明细基础行：只包含筛选与展示所需的轻量列，不含 common_payload。
 // 明细的扩展筛选（错误码、失败信息、时间等）在服务层基于这批行计算，
@@ -90,8 +99,10 @@ type TaskRecord interface {
 	StatusCount(kit *kit.Kit, filter *TaskRecordFilter) (map[string]int64, error)
 	// ListForStatistics 查询用于图表聚合的轻量列（不含 payload / common_payload）
 	ListForStatistics(kit *kit.Kit, filter *TaskRecordFilter, limit int) ([]*task.Record, error)
+	// ListBatchRefs 查询基础筛选范围内存在任务记录的批次引用（批次 ID / 业务 ID）
+	ListBatchRefs(kit *kit.Kit, filter *TaskRecordBaseFilter, limit int) ([]*table.TaskBatch, error)
 	// ListFailureRows 以批次表为驱动表查询基础筛选范围内的失败任务轻量行
-	ListFailureRows(kit *kit.Kit, filter *TaskFailureFilter, limit int) ([]*TaskFailureRow, error)
+	ListFailureRows(kit *kit.Kit, filter *TaskRecordBaseFilter, limit int) ([]*TaskFailureRow, error)
 	// ListFailurePayloads 按任务 ID 查询 common_payload，用于明细分页行回填
 	ListFailurePayloads(kit *kit.Kit, taskIDs []string) (map[string]string, error)
 }
@@ -161,16 +172,35 @@ func (dao *taskRecordDao) ListForStatistics(kit *kit.Kit, filter *TaskRecordFilt
 	return records, nil
 }
 
+// ListBatchRefs implements TaskRecord.
+// 返回基础筛选范围内「存在任务记录」的批次引用，同一批次的多条任务记录用 DISTINCT 收敛成一行，
+// 因此结果规模由批次数量决定，可直接用于统计的批次上限校验。
+func (dao *taskRecordDao) ListBatchRefs(kit *kit.Kit, filter *TaskRecordBaseFilter,
+	limit int) ([]*table.TaskBatch, error) {
+	db := dao.batchTaskQuery(kit, filter).
+		Select("DISTINCT b.id, b.biz_id").
+		Order("b.id DESC")
+	if limit > 0 {
+		db = db.Limit(limit)
+	}
+
+	refs := make([]*table.TaskBatch, 0)
+	if err := db.Find(&refs).Error; err != nil {
+		return nil, err
+	}
+	return refs, nil
+}
+
 // ListFailureRows implements TaskRecord.
-// 只按基础筛选条件（租户、任务对象、批次终态、时间窗、批次创建人）取数，
+// 只按基础筛选条件（租户、任务对象、批次终态、任务执行时间、批次创建人）取数，
 // 扩展筛选（任务 ID、状态、业务、错误码、失败信息等）由服务层在同一批行上完成，
 // 以保证 filter_options 始终基于基础范围生成，不随扩展筛选收缩。
 // limit <= 0 表示不限，调用方通过 limit+1 判断是否超出扫描上限。
-func (dao *taskRecordDao) ListFailureRows(kit *kit.Kit, filter *TaskFailureFilter,
+func (dao *taskRecordDao) ListFailureRows(kit *kit.Kit, filter *TaskRecordBaseFilter,
 	limit int) ([]*TaskFailureRow, error) {
-	// 按任务记录创建时间倒序：未执行的任务 start 为空值，用 start 排序会把它们沉到最后，
-	// 而这些任务往往是最新产生的失败。
-	db := dao.failureDetailQuery(kit, filter).
+	// 按任务记录创建时间倒序：未开始的任务 start 是零值哨兵，用 start 排序会把它们沉到最后，
+	// 而这些任务（如级联阻断）往往是最新产生的失败。
+	db := dao.batchTaskQuery(kit, filter).
 		Select(failureRowColumns).
 		Order("r.created_at DESC, r.id DESC")
 	if limit > 0 {
@@ -208,16 +238,18 @@ func (dao *taskRecordDao) ListFailurePayloads(kit *kit.Kit, taskIDs []string) (m
 	return result, nil
 }
 
-// failureDetailQuery 构造批次表驱动的失败明细查询。
-// join 用 CAST(b.id AS CHAR)：批次表先按租户、任务对象、批次终态与时间窗收窄，再由批次主键
-// 驱动 task_records，task_index 侧因此能走 idx_task_index，一条 SQL 完成 join 与排序。
+// batchTaskQuery 构造「批次表驱动 + 任务记录 join」的基础查询。
+// join 用 CAST(b.id AS CHAR)：批次表先按租户、任务对象与批次终态收窄，再由批次主键
+// 驱动 task_records，task_index 侧因此能走 idx_task_index，一条 SQL 完成 join。
 // CAST 出来的字符串沿用连接默认排序规则，与 task_index 列比较时两端排序规则必须一致，否则报
 // Error 1267 Illegal mix of collations。已确认列与连接都是 utf8mb4_unicode_ci，这里显式
 // COLLATE 对齐，不再做运行时探测；换库后若复现 1267，应同步调整此处与库的排序规则。
 //
-// 时间窗与人员条件展开后的 SQL 形态：
+// 统计的批次引用与失败明细都基于这套条件，差异只在 select / order / limit。
+// 时间窗按 applyTaskTimeRange 约束任务记录的有效起止时间。
+// 展开后的 SQL 形态：
 //
-//	SELECT r.task_id, r.task_name, r.task_index, r.status, r.message, r.creator, r.start, r.end, b.biz_id
+//	SELECT DISTINCT b.id, b.biz_id
 //	FROM task_batches AS b
 //	JOIN task_records AS r
 //	  ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci
@@ -226,12 +258,8 @@ func (dao *taskRecordDao) ListFailurePayloads(kit *kit.Kit, taskIDs []string) (m
 //	  AND b.tenant_id = 'default'
 //	  AND b.task_object IN ('process','config_file')
 //	  AND b.status IN ('succeed','failed','partly_failed')
-//	  AND b.created_at >= '2026-11-18 00:00:00'
-//	  AND b.created_at <= '2026-11-25 00:00:00'
-//	  AND r.status NOT IN ('SUCCESS','IGNORED')
-//	ORDER BY r.created_at DESC, r.id DESC
-//	LIMIT 120001
-func (dao *taskRecordDao) failureDetailQuery(kit *kit.Kit, filter *TaskFailureFilter) *gorm.DB {
+//	ORDER BY b.id DESC
+func (dao *taskRecordDao) batchTaskQuery(kit *kit.Kit, filter *TaskRecordBaseFilter) *gorm.DB {
 	joinCond := "JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci"
 	joinArgs := make([]interface{}, 0, 1)
 	if filter.TaskIndexType != "" {
@@ -258,17 +286,33 @@ func (dao *taskRecordDao) failureDetailQuery(kit *kit.Kit, filter *TaskFailureFi
 	if len(filter.BatchStatuses) > 0 {
 		db = db.Where("b.status IN ?", filter.BatchStatuses)
 	}
-	if filter.BatchStartTime != nil {
-		db = db.Where("b.created_at >= ?", *filter.BatchStartTime)
-	}
-	if filter.BatchEndTime != nil {
-		db = db.Where("b.created_at <= ?", *filter.BatchEndTime)
-	}
+	db = applyTaskTimeRange(db, "r", filter.StartTime, filter.EndTime)
 	if len(filter.Creators) > 0 {
 		db = db.Where("b.creator IN ?", filter.Creators)
 	}
 	if len(filter.ExcludeStatuses) > 0 {
 		db = db.Where("r.status NOT IN ?", filter.ExcludeStatuses)
+	}
+	return db
+}
+
+// applyTaskTimeRange 要求任务的有效起止时间都落在窗口内。
+// 缺少一端时用另一端作为时间点（如未启动的阻断任务用 end），两端都缺失时用创建时间。
+// 回退仅用于筛选，明细仍展示实际写入的 start / end。
+// 有效性判定必须严格大于 TaskRecordTimeFloor：等于该时刻同样属于「未写入」，
+// 否则优先级级联阻断等未执行任务会带着 1970 年的时间参与比较而永远落在窗口外。
+func applyTaskTimeRange(db *gorm.DB, tableName string, start, end *time.Time) *gorm.DB {
+	startColumn := clause.Column{Table: tableName, Name: "start"}
+	endColumn := clause.Column{Table: tableName, Name: "end"}
+	createdAt := clause.Column{Table: tableName, Name: "created_at"}
+	const effectiveTime = "CASE WHEN ? > ? THEN ? WHEN ? > ? THEN ? ELSE ? END"
+	if start != nil {
+		db = db.Where(effectiveTime+" >= ?",
+			startColumn, TaskRecordTimeFloor, startColumn, endColumn, TaskRecordTimeFloor, endColumn, createdAt, *start)
+	}
+	if end != nil {
+		db = db.Where(effectiveTime+" <= ?",
+			endColumn, TaskRecordTimeFloor, endColumn, startColumn, TaskRecordTimeFloor, startColumn, createdAt, *end)
 	}
 	return db
 }
@@ -291,8 +335,7 @@ type taskFailurePayload struct {
 }
 
 // applyFilter 应用过滤条件。
-// 时间统一按 created_at 过滤：统计以任务记录的创建时间为准，
-// 未执行的任务 start 为空值，按 start 过滤会把它们整体排除。
+// 时间条件与批次引用查询、失败明细共享 applyTaskTimeRange。
 func (dao *taskRecordDao) applyFilter(db *gorm.DB, filter *TaskRecordFilter) *gorm.DB {
 	if filter == nil {
 		return db
@@ -312,11 +355,5 @@ func (dao *taskRecordDao) applyFilter(db *gorm.DB, filter *TaskRecordFilter) *go
 	if len(filter.ExcludeStatuses) > 0 {
 		db = db.Where("status NOT IN ?", filter.ExcludeStatuses)
 	}
-	if filter.StartTime != nil {
-		db = db.Where("created_at >= ?", *filter.StartTime)
-	}
-	if filter.EndTime != nil {
-		db = db.Where("created_at <= ?", *filter.EndTime)
-	}
-	return db
+	return applyTaskTimeRange(db, "task_records", filter.StartTime, filter.EndTime)
 }

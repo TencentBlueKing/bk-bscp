@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"gopkg.in/yaml.v3"
 )
 
 func TestInitResBaseJSURL(t *testing.T) {
@@ -65,6 +66,54 @@ func TestHostConfGetFromEnv(t *testing.T) {
 		assert.Equal(t, "v4", h.IAMVersion)
 		assert.True(t, h.IsIAMV4())
 	})
+}
+
+func TestHostConfUserManBaseURL(t *testing.T) {
+	h := &HostConf{UserManHost: "https://bkapi.example.com", BKUserWebURL: "https://bk-user.example.com"}
+
+	// 开启开关走 esb, 使用 user_man_host
+	t.Run("use esb host when enabled", func(t *testing.T) {
+		h.UserManUseESB = true
+		assert.Equal(t, "https://bkapi.example.com", h.UserManBaseURL())
+	})
+
+	// 关闭开关走网关, 使用 bk_user_web_url
+	t.Run("use gateway url when disabled", func(t *testing.T) {
+		h.UserManUseESB = false
+		assert.Equal(t, "https://bk-user.example.com", h.UserManBaseURL())
+	})
+
+	// 关闭开关但未配置网关地址时返回空值, 由调用方告警, 不再静默回退
+	t.Run("empty when gateway url missing", func(t *testing.T) {
+		h.UserManUseESB = false
+		h.BKUserWebURL = ""
+		assert.Equal(t, "", h.UserManBaseURL())
+	})
+}
+
+func TestUserManUseESBDefault(t *testing.T) {
+	// 未配置 user_man_use_esb 时默认走 ESB, 保持存量行为
+	conf := defaultUIConf()
+	conf.Host.UserManHost = "https://bkapi.example.com"
+	conf.Host.BKUserWebURL = "https://bk-user.example.com"
+	assert.True(t, conf.Host.UserManUseESB)
+	assert.Equal(t, "https://bkapi.example.com", conf.Host.UserManBaseURL())
+
+	// 配置文件中显式 false 时覆盖默认值, 走网关
+	yamlConf := "hosts:\n  user_man_host: https://bkapi.example.com\n  user_man_use_esb: false\n" +
+		"  bk_user_web_url: https://bk-user.example.com\n"
+	conf = defaultUIConf()
+	assert.NoError(t, yaml.Unmarshal([]byte(yamlConf), conf))
+	assert.False(t, conf.Host.UserManUseESB)
+	assert.Equal(t, "https://bk-user.example.com", conf.Host.UserManBaseURL())
+
+	// 配置文件中显式 true 时走 ESB
+	yamlConf = "hosts:\n  user_man_host: https://bkapi.example.com\n  user_man_use_esb: true\n" +
+		"  bk_user_web_url: https://bk-user.example.com\n"
+	conf = defaultUIConf()
+	assert.NoError(t, yaml.Unmarshal([]byte(yamlConf), conf))
+	assert.True(t, conf.Host.UserManUseESB)
+	assert.Equal(t, "https://bkapi.example.com", conf.Host.UserManBaseURL())
 }
 
 func TestHostConfIAMHost(t *testing.T) {
