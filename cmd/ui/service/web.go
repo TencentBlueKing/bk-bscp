@@ -197,6 +197,7 @@ func (s *WebServer) subRouter() http.Handler {
 		HttpAddr:             config.G.Base.HttpAddr,
 		NodeManHost:          config.G.Frontend.Host.BKNODEMGRHOST,
 		UserManHost:          config.G.Frontend.Host.UserManBaseURL(),
+		UserManUseESB:        config.G.Frontend.Host.UserManUseESB,
 		UserCenterURL:        config.G.Frontend.Host.UserCenterURL,
 		NewUIURL:             config.G.Frontend.Host.NewUIURL,
 		OldUIURL:             config.G.Frontend.Host.OldUIURL,
