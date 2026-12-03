@@ -83,6 +83,7 @@ type IndexConfig struct {
 	BKSharedResBaseJSURL string // 规则是${bkSharedResUrl}/${目录名 aka app_code}/base.js
 	NodeManHost          string
 	UserManHost          string
+	UserManUseESB        bool   // 用户列表是否走 ESB, 与 UserManHost 一起下发前端
 	UserCenterURL        string // 用户中心(个人中心)跳转地址, 仅多租户环境配置
 	NewUIURL             string // 新 UI 路径/地址, 用于跳转到新 UI 页面
 	OldUIURL             string // 旧 UI 路径/地址, 用于跳转回旧 UI 页面
@@ -218,6 +219,7 @@ func (e *EmbedWeb) RenderIndexHandler(conf *IndexConfig) http.Handler {
 			"HTTP_ADDR":                 conf.HttpAddr,
 			"BK_NODE_HOST":              conf.NodeManHost,
 			"USER_MAN_HOST":             conf.UserManHost,
+			"USER_MAN_USE_ESB":          conf.UserManUseESB,
 			"USER_CENTER_URL":           conf.UserCenterURL,
 			"NEW_UI_URL":                conf.NewUIURL,
 			"OLD_UI_URL":                conf.OldUIURL,
