@@ -72,18 +72,23 @@ const (
 	defaultFailureTaskLimit = 20
 	// failureNoErrorCodeOption 错误码筛选中表示「无错误码」的特殊选项
 	failureNoErrorCodeOption = "--"
-	// failureTimeLayout 时间筛选精确到秒时使用的格式（UTC）
+	// failureTimeLayout 时间筛选使用的秒级格式（UTC）
 	failureTimeLayout = "2006-01-02 15:04:05"
+	// failureTimeOptionLayout 保留已写入的小数秒，保证选项回传时仍能命中对应任务。
+	failureTimeOptionLayout = failureTimeLayout + ".999999999"
 	// failureMinuteLayout 时间筛选精确到分钟时使用的格式
 	failureMinuteLayout = "2006-01-02 15:04"
 	// failureHourLayout 时间筛选精确到小时时使用的格式
 	failureHourLayout = "2006-01-02 15"
-	// failureDateLayout 时间筛选与开始/结束时间选项使用的格式（按天）
+	// failureDateLayout 时间筛选精确到天时使用的格式
 	failureDateLayout = "2006-01-02"
 	// maxFailureTaskIDOptions 任务 ID 选项数量上限。
 	// 时间范围最长 31 天，失败任务可达数万，逐条返回会让响应撑爆 gRPC 默认 4MB 接收上限，
 	// 前端也无法渲染，因此只返回最新的 N 个任务 ID。
-	maxFailureTaskIDOptions = 1
+	maxFailureTaskIDOptions = 500
+	// maxFailureTimeOptions 开始/结束时间选项数量上限。
+	// 时间选项几乎逐任务唯一，因此只保留最新的 N 个以限制响应体积。
+	maxFailureTimeOptions = 500
 )
 
 // nonFailedStatuses 不算失败的任务状态：成功、幂等忽略，以及尚未结束的 INIT / RUNNING / NOT_STARTED。
@@ -121,6 +126,8 @@ var (
 // TaskStatistics implements pbds.DataServer.
 // 概览与三个图表一次扫描完成：它们都依赖失败任务的 message 解析结果，
 // 拆成多次查询会让同一批数据被重复扫描，并因两次查询之间落库的新任务导致数字对不上。
+//
+// 筛选口径：人员必选（未选择时直接返回空结果），时间可选（未传时默认最近 7 天）。
 func (s *Service) TaskStatistics(ctx context.Context, req *pbds.TaskStatisticsReq) (*pbds.TaskStatisticsResp,
 	error) {
 	kt := kit.FromGrpcContext(ctx)
@@ -128,6 +135,12 @@ func (s *Service) TaskStatistics(ctx context.Context, req *pbds.TaskStatisticsRe
 	start, end, err := buildStatisticsTimeRange(kt, req.TimeRangeStart, req.TimeRangeEnd)
 	if err != nil {
 		return nil, err
+	}
+
+	// 人员是必选筛选条件：未选择人员时不下发任何查询，直接返回空概览，
+	// 避免默认把整个租户的任务拉出来。
+	if creatorsUnselected(req.GetCreators()) {
+		return emptyStatisticsResp(), nil
 	}
 
 	if len(req.Creators) > maxStatisticsCreators {
@@ -143,18 +156,18 @@ func (s *Service) TaskStatistics(ctx context.Context, req *pbds.TaskStatisticsRe
 	indexes := batchIndexes(batchRefs)
 	if len(indexes) == 0 {
 		// 时间窗内没有符合条件的批次时直接返回空结果，避免退化成全表扫描
-		return &pbds.TaskStatisticsResp{Overview: buildStatisticsOverview(nil)}, nil
+		return emptyStatisticsResp(), nil
 	}
 
 	// 状态计数与失败聚合是两次独立查询，不是同一快照：并发写入时概览失败数与图表数值
 	// 可能存在少量偏差，此处按最终一致处理。
-	statusCounts, err := s.countStatisticsStatuses(kt, indexes)
+	statusCounts, err := s.countStatisticsStatuses(kt, indexes, start, end)
 	if err != nil {
 		logs.Errorf("count task status failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "count task status failed, err: %v", err))
 	}
 
-	errorCodes, creators, businessCounts, err := s.aggregateStatisticsFailures(kt, indexes)
+	errorCodes, creators, businessCounts, err := s.aggregateStatisticsFailures(kt, indexes, start, end)
 	if err != nil {
 		logs.Errorf("list failed task for statistics failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "list failed task for statistics failed, err: %v", err))
@@ -184,16 +197,25 @@ func (s *Service) TaskStatistics(ctx context.Context, req *pbds.TaskStatisticsRe
 //
 // 筛选分两层：
 //  1. 基础范围（time_range_start/time_range_end + creators）在 SQL 侧收敛，同时决定 filter_options；
+//     time_range_start / time_range_end 约束任务记录的有效起止时间，缺失时按 DAO 规则回退；
 //  2. 扩展筛选（任务 ID、状态、业务、时间、错误码、失败信息）在内存中按行计算——
 //     错误码与失败原因需要解析 message，无法下推到 SQL；且 filter_options 必须基于
 //     基础范围生成（选择某个维度后其他维度不能收缩），因此只扫描一次基础行集，
-//     排序沿用 SQL 的 created_at DESC、id DESC，分页在内存中完成。
+//     排序沿用 SQL 的 created_at DESC、id DESC（按记录创建时间而非 start 排序，
+//     避免 start 为零值哨兵的未执行任务沉底），分页在内存中完成。
+//
+// 筛选口径与 TaskStatistics 一致：人员必选（未选择时返回空结果），时间未传时默认最近 7 天。
 func (s *Service) TaskFailureTasks(ctx context.Context, req *pbds.TaskFailureTasksReq) (*pbds.TaskFailureTasksResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
 	start, end, err := buildStatisticsTimeRange(kt, req.GetTimeRangeStart(), req.GetTimeRangeEnd())
 	if err != nil {
 		return nil, err
+	}
+
+	// 人员是必选筛选条件：未选择人员时返回空结果（含空的 filter_options），不下发查询
+	if creatorsUnselected(req.GetCreators()) {
+		return &pbds.TaskFailureTasksResp{}, nil
 	}
 
 	if len(req.GetCreators()) > maxStatisticsCreators {
@@ -216,13 +238,13 @@ func (s *Service) TaskFailureTasks(ctx context.Context, req *pbds.TaskFailureTas
 	}
 
 	// 多取一条用于判断是否超出扫描上限，避免把截断后的行集当成全量
-	rows, err := s.dao.TaskRecord().ListFailureRows(kt, &dao.TaskFailureFilter{
+	rows, err := s.dao.TaskRecord().ListFailureRows(kt, &dao.TaskRecordBaseFilter{
 		TenantID:        kt.TenantID,
 		TaskIndexType:   taskIndexTypeBatch,
 		TaskObjects:     statisticsTaskObjects,
 		BatchStatuses:   finishedBatchStatuses,
-		BatchStartTime:  start,
-		BatchEndTime:    end,
+		StartTime:       start,
+		EndTime:         end,
 		Creators:        req.GetCreators(),
 		ExcludeStatuses: nonFailedStatuses,
 	}, maxFailureTaskRows+1)
@@ -354,7 +376,8 @@ func buildFailureSearch(kt *kit.Kit, search *pbds.TaskFailureSearch, start, end 
 	return result, nil
 }
 
-// validateFailureCreators 校验扩展人员必须包含在基础筛选人员内；基础人员为空表示不限，不做校验。
+// validateFailureCreators 校验扩展人员必须包含在基础筛选人员内。
+// 基础人员为空时接口已直接返回空结果（见 creatorsUnselected），这里保持宽松不做校验；
 // 空创建人与 "-" 视为同一取值（与明细展示口径一致）。
 func validateFailureCreators(kt *kit.Kit, searchCreators map[string]struct{}, baseCreators []string) error {
 	if len(searchCreators) == 0 || len(baseCreators) == 0 {
@@ -381,7 +404,7 @@ func validateFailureCreators(kt *kit.Kit, searchCreators map[string]struct{}, ba
 }
 
 // parseFailureTimeFilter 解析单个时间边界条件：
-// 支持 yyyy-MM-dd、yyyy-MM-dd HH、yyyy-MM-dd HH:mm、yyyy-MM-dd HH:mm:ss 与 RFC3339。
+// 支持 yyyy-MM-dd、yyyy-MM-dd HH、yyyy-MM-dd HH:mm、yyyy-MM-dd HH:mm:ss（可带小数秒）与 RFC3339。
 // upper 为 true（end_time）时取入参精度的末尾，例如只给日期取当天 23:59:59，
 // 避免「结束时间 = 2026-11-20」把当天数据全部排除。
 func parseFailureTimeFilter(kt *kit.Kit, value, fieldName string, upper bool) (*failureTimeFilter, error) {
@@ -417,20 +440,30 @@ func endOfTimePeriod(utc time.Time, layout string) time.Time {
 	}
 }
 
-// matchLower 下界匹配：值必须不早于下界；从未开始的零值时间自然不命中。
+// taskTimeUnset 判断任务记录的时间是否为「未写入」。
+// start / end 的零值哨兵与历史零日期、NULL 统一按 dao.TaskRecordTimeFloor 判定。
+// 等于该时刻同样按未写入处理，与 DAO 侧 SQL 的严格大于判定保持一致。
+func taskTimeUnset(value time.Time) bool {
+	return !value.After(dao.TaskRecordTimeFloor)
+}
+
+// matchLower 下界匹配：值必须不早于下界；没有开始时间的行不命中开始时间筛选。
 func (f *failureTimeFilter) matchLower(value time.Time) bool {
 	if f == nil {
 		return true
 	}
+	if taskTimeUnset(value) {
+		return false
+	}
 	return !value.Before(f.value)
 }
 
-// matchUpper 上界匹配：值必须不晚于上界；结束时间为空的行不命中。
+// matchUpper 上界匹配：值必须不晚于上界；没有结束时间的行不命中结束时间筛选。
 func (f *failureTimeFilter) matchUpper(value time.Time) bool {
 	if f == nil {
 		return true
 	}
-	if value.IsZero() {
+	if taskTimeUnset(value) {
 		return false
 	}
 	return !value.After(f.value)
@@ -554,10 +587,11 @@ func (s *Service) buildFailureTaskItems(kt *kit.Kit, rows []*dao.TaskFailureRow,
 			BizName:      bizNames[row.BizID],
 			BatchId:      batchIDOf(row.TaskIndex),
 		}
-		if !row.Start.IsZero() {
+		// 未开始 / 未结束的任务时间字段是框架哨兵值，不能当作真实时间输出
+		if !taskTimeUnset(row.Start) {
 			item.Start = timestamppb.New(row.Start.UTC())
 		}
-		if !row.End.IsZero() {
+		if !taskTimeUnset(row.End) {
 			item.End = timestamppb.New(row.End.UTC())
 		}
 		list = append(list, item)
@@ -566,7 +600,7 @@ func (s *Service) buildFailureTaskItems(kt *kit.Kit, rows []*dao.TaskFailureRow,
 }
 
 // buildFailureFilterOptions 基于基础范围（未应用扩展筛选）的行生成各维度可选项。
-// 开始/结束时间按天生成（时间范围最长 31 天，选项最多 31 个）；任务 ID 只取最新的
+// 开始/结束时间以 UTC 返回并保留小数秒，只保留最新的 maxFailureTimeOptions 个；任务 ID 只取最新的
 // maxFailureTaskIDOptions 个（行已按 created_at 倒序），避免响应超过 gRPC 接收上限。
 func buildFailureFilterOptions(rows []*dao.TaskFailureRow,
 	bizNames map[uint32]string) *pbtb.TaskFailureFilterOptions {
@@ -598,11 +632,12 @@ func buildFailureFilterOptions(rows []*dao.TaskFailureRow,
 		if name := failureBizName(row.BizID, bizNames); name != "" {
 			bizNameOptions[name] = struct{}{}
 		}
-		if !row.Start.IsZero() {
-			startTimes[row.Start.UTC().Format(failureDateLayout)] = struct{}{}
+		// 哨兵值（1970-01-01）不是真实执行时间，不作为筛选选项输出
+		if !taskTimeUnset(row.Start) {
+			startTimes[row.Start.UTC().Format(failureTimeOptionLayout)] = struct{}{}
 		}
-		if !row.End.IsZero() {
-			endTimes[row.End.UTC().Format(failureDateLayout)] = struct{}{}
+		if !taskTimeUnset(row.End) {
+			endTimes[row.End.UTC().Format(failureTimeOptionLayout)] = struct{}{}
 		}
 		errorCodes[errorCodeKeyOf(row.Message)] = struct{}{}
 	}
@@ -614,8 +649,8 @@ func buildFailureFilterOptions(rows []*dao.TaskFailureRow,
 		Statuses:   sortedChoices(statuses),
 		BizNames:   sortedChoices(bizNameOptions),
 		BizIds:     sortedBizIDChoices(bizIDOptions, bizNames),
-		StartTimes: sortedChoices(startTimes),
-		EndTimes:   sortedChoices(endTimes),
+		StartTimes: latestChoices(startTimes, maxFailureTimeOptions),
+		EndTimes:   latestChoices(endTimes, maxFailureTimeOptions),
 		ErrorCodes: errorCodeChoices(errorCodes),
 	}
 }
@@ -665,6 +700,16 @@ func sortedChoices(values map[string]struct{}) []*pbtb.Choice {
 	}
 	sort.Strings(keys)
 	return choicesOf(keys)
+}
+
+// latestChoices 将字符串集合转为按字典序升序的选项列表，只保留最新的 limit 个。
+// 时间选项使用 UTC，同一秒内省略尾随的零也保持字典序与时间序一致。
+func latestChoices(values map[string]struct{}, limit int) []*pbtb.Choice {
+	choices := sortedChoices(values)
+	if len(choices) > limit {
+		choices = choices[len(choices)-limit:]
+	}
+	return choices
 }
 
 // choicesOf 将已排序的字符串列表转为选项列表，id 与 name 相同。
@@ -731,22 +776,37 @@ func stringSet(values []string) map[string]struct{} {
 	return result
 }
 
+// creatorsUnselected 判断人员筛选是否「未选择」。
+// 人员是这两个接口的必选筛选条件：未选择时直接返回空结果，不下发任何统计查询，
+// 避免默认把整个租户的任务拉出来。空数组、空串与纯空白都视为未选择。
+func creatorsUnselected(creators []string) bool {
+	for _, creator := range creators {
+		if strings.TrimSpace(creator) != "" {
+			return false
+		}
+	}
+	return true
+}
+
 // listStatisticsBatchRefs 查询参与统计的批次引用。
-// 统计范围是当前租户的全部业务：只按时间、人员、任务对象与终态过滤，
+// 统计范围是当前租户的全部业务：只按任务执行时间、人员、任务对象与批次终态过滤，
 // 不按业务维度收窄，也因此无法复用需要 biz_id 的 TaskBatch().List 或 GetByID。
-// 这里不设批次上限，后续按 statisticsBatchChunk 分批查询任务记录并在内存聚合。
+// 时间窗落在 task_records.start / end 上，因此先从「批次 × 任务记录」的 join 里取批次引用，
+// 再按 statisticsBatchChunk 分批查询任务记录并在内存聚合。
 func (s *Service) listStatisticsBatchRefs(kt *kit.Kit, creators []string, start, end *time.Time) (
 	[]*table.TaskBatch, error) {
-	filter := &dao.TaskBatchListFilter{
-		TaskObjects:    statisticsTaskObjects,
-		Executors:      creators,
-		TimeRangeStart: start,
-		TimeRangeEnd:   end,
-		Statuses:       finishedBatchStatuses,
+	filter := &dao.TaskRecordBaseFilter{
+		TenantID:      kt.TenantID,
+		TaskIndexType: taskIndexTypeBatch,
+		TaskObjects:   statisticsTaskObjects,
+		BatchStatuses: finishedBatchStatuses,
+		StartTime:     start,
+		EndTime:       end,
+		Creators:      creators,
 	}
 
 	// 多取一条用于判断是否超限，避免把截断后的批次当成全量
-	refs, err := s.dao.TaskBatch().ListRefs(kt, filter, nil, maxStatisticsBatches+1)
+	refs, err := s.dao.TaskRecord().ListBatchRefs(kt, filter, maxStatisticsBatches+1)
 	if err != nil {
 		logs.Errorf("list task batch refs failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "list task batch refs failed, err: %v", err))
@@ -760,12 +820,16 @@ func (s *Service) listStatisticsBatchRefs(kt *kit.Kit, creators []string, start,
 }
 
 // countStatisticsStatuses 分片统计任务状态计数，避免单条 SQL 的 IN 列表过长。
-func (s *Service) countStatisticsStatuses(kt *kit.Kit, indexes []string) (map[string]int64, error) {
+// 时间条件与批次引用查询保持一致，保证概览与明细的时间口径相同。
+func (s *Service) countStatisticsStatuses(kt *kit.Kit, indexes []string, start, end *time.Time) (
+	map[string]int64, error) {
 	result := make(map[string]int64)
 	for _, chunk := range chunkStrings(indexes, statisticsBatchChunk) {
 		counts, err := s.dao.TaskRecord().StatusCount(kt, &dao.TaskRecordFilter{
 			TaskIndexes:   chunk,
 			TaskIndexType: taskIndexTypeBatch,
+			StartTime:     start,
+			EndTime:       end,
 		})
 		if err != nil {
 			return nil, err
@@ -779,7 +843,8 @@ func (s *Service) countStatisticsStatuses(kt *kit.Kit, indexes []string) (map[st
 
 // aggregateStatisticsFailures 分片扫描失败任务并聚合图表数据。
 // 返回错误码分布、人员分布与按批次维度累加的失败数；每批记录聚合后即丢弃，只保留计数。
-func (s *Service) aggregateStatisticsFailures(kt *kit.Kit, indexes []string) (
+// 时间条件与批次引用查询保持一致，保证概览与图表的时间口径相同。
+func (s *Service) aggregateStatisticsFailures(kt *kit.Kit, indexes []string, start, end *time.Time) (
 	map[string]uint32, map[string]uint32, map[string]uint32, error) {
 	errorCodes := make(map[string]uint32)
 	creators := make(map[string]uint32)
@@ -789,6 +854,8 @@ func (s *Service) aggregateStatisticsFailures(kt *kit.Kit, indexes []string) (
 		records, err := s.dao.TaskRecord().ListForStatistics(kt, &dao.TaskRecordFilter{
 			TaskIndexes:     chunk,
 			TaskIndexType:   taskIndexTypeBatch,
+			StartTime:       start,
+			EndTime:         end,
 			ExcludeStatuses: nonFailedStatuses,
 		}, statisticsFailureRowLimit)
 		if err != nil {
@@ -918,6 +985,17 @@ func buildStatisticsTimeRange(kt *kit.Kit, startStr, endStr string) (*time.Time,
 			i18n.T(kt, "time range cannot exceed 31 days"))
 	}
 	return start, end, nil
+}
+
+// emptyStatisticsResp 构造空结果：概览全 0，三张图表返回空切片而不是 nil，
+// 与「有数据但没有任何失败」时的返回结构保持一致，调用方不必区分两种空。
+func emptyStatisticsResp() *pbds.TaskStatisticsResp {
+	return &pbds.TaskStatisticsResp{
+		Overview:   buildStatisticsOverview(nil),
+		ErrorCodes: []*pbtb.ChartItem{},
+		Creators:   []*pbtb.ChartItem{},
+		Businesses: []*pbtb.ChartItem{},
+	}
 }
 
 // buildStatisticsOverview 由状态计数构造概览。

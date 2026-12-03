@@ -21198,14 +21198,15 @@ func (x *GetTaskBatchDetailResp) GetTaskBatch() *task_batch.TaskBatch {
 
 // TaskStatisticsReq 进程操作任务统计请求（概览与明细共用同一组筛选条件）
 // 统计范围是当前租户的全部业务，仅按时间范围与人员过滤。
+// 人员必选：creators 为空时返回空结果；时间未传时默认最近 7 天。
 type TaskStatisticsReq struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	TimeRangeStart string   `protobuf:"bytes,1,opt,name=time_range_start,json=timeRangeStart,proto3" json:"time_range_start,omitempty"` // 时间范围起点
+	TimeRangeStart string   `protobuf:"bytes,1,opt,name=time_range_start,json=timeRangeStart,proto3" json:"time_range_start,omitempty"` // 时间范围起点，与终点都不传时默认最近 7 天
 	TimeRangeEnd   string   `protobuf:"bytes,2,opt,name=time_range_end,json=timeRangeEnd,proto3" json:"time_range_end,omitempty"`       // 时间范围终点
-	Creators       []string `protobuf:"bytes,3,rep,name=creators,proto3" json:"creators,omitempty"`                                     // 人员多选，为空表示全部
+	Creators       []string `protobuf:"bytes,3,rep,name=creators,proto3" json:"creators,omitempty"`                                     // 人员多选，必填；为空时返回空结果
 }
 
 func (x *TaskStatisticsReq) Reset() {
@@ -21333,9 +21334,9 @@ type TaskFailureTasksReq struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	TimeRangeStart string   `protobuf:"bytes,1,opt,name=time_range_start,json=timeRangeStart,proto3" json:"time_range_start,omitempty"`
-	TimeRangeEnd   string   `protobuf:"bytes,2,opt,name=time_range_end,json=timeRangeEnd,proto3" json:"time_range_end,omitempty"`
-	Creators       []string `protobuf:"bytes,3,rep,name=creators,proto3" json:"creators,omitempty"`
+	TimeRangeStart string   `protobuf:"bytes,1,opt,name=time_range_start,json=timeRangeStart,proto3" json:"time_range_start,omitempty"` // 时间范围起点，与终点都不传时默认最近 7 天
+	TimeRangeEnd   string   `protobuf:"bytes,2,opt,name=time_range_end,json=timeRangeEnd,proto3" json:"time_range_end,omitempty"`       // 时间范围终点
+	Creators       []string `protobuf:"bytes,3,rep,name=creators,proto3" json:"creators,omitempty"`                                     // 基础筛选：批次创建人，必填；为空时返回空结果
 	Start          uint32   `protobuf:"varint,4,opt,name=start,proto3" json:"start,omitempty"`
 	Limit          uint32   `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
 	// 扩展筛选条件：仅在 time_range_start、time_range_end 与 creators 过滤后的数据范围内生效

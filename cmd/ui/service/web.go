@@ -176,6 +176,11 @@ func (s *WebServer) subRouter() http.Handler {
 	r.Get("/web/*", s.embedWebServer.StaticFileHandler("/web").ServeHTTP)
 
 	shouldProxyAPI := config.G.IsDevMode()
+	userManHost := config.G.Frontend.Host.UserManBaseURL()
+	if userManHost == "" {
+		klog.Warningf("frontend hosts: user list base url is empty, user_man_use_esb=%t, "+
+			"please check user_man_host / bk_user_web_url", config.G.Frontend.Host.UserManUseESB)
+	}
 	conf := &bscp.IndexConfig{
 		StaticURL:            path.Join(config.G.Web.RoutePrefix, "/web"),
 		RunEnv:               config.G.Base.RunEnv,
@@ -191,7 +196,7 @@ func (s *WebServer) subRouter() http.Handler {
 		GrpcAddr:             config.G.Base.GrpcAddr,
 		HttpAddr:             config.G.Base.HttpAddr,
 		NodeManHost:          config.G.Frontend.Host.BKNODEMGRHOST,
-		UserManHost:          config.G.Frontend.Host.UserManHost,
+		UserManHost:          config.G.Frontend.Host.UserManBaseURL(),
 		UserCenterURL:        config.G.Frontend.Host.UserCenterURL,
 		NewUIURL:             config.G.Frontend.Host.NewUIURL,
 		OldUIURL:             config.G.Frontend.Host.OldUIURL,

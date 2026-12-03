@@ -191,9 +191,9 @@ message TaskFailureFilterOptions {
   repeated Choice biz_ids = 5
       [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "业务ID选项" }];
   repeated Choice start_times = 6
-      [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "开始时间选项，按天返回" }];
+      [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "开始时间选项，UTC，保留小数秒" }];
   repeated Choice end_times = 7
-      [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "结束时间选项，按天返回" }];
+      [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "结束时间选项，UTC，保留小数秒" }];
   repeated Choice error_codes = 8 [
     (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "错误码选项，id 为 -- 表示无错误码" }
   ];

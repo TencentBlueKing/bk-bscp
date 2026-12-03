@@ -5955,8 +5955,9 @@ message TaskStatisticsReq {
       [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "时间范围起点" }];
   string time_range_end = 2
       [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "时间范围终点" }];
-  repeated string creators = 3
-      [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "人员多选" }];
+  repeated string creators = 3 [
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "人员多选，必填；为空时返回空结果" }
+  ];
 }
 
 message TaskStatisticsResp {
@@ -5975,8 +5976,9 @@ message TaskFailureTasksReq {
       [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "时间范围起点" }];
   string time_range_end = 2
       [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "时间范围终点" }];
-  repeated string creators = 3
-      [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "人员多选" }];
+  repeated string creators = 3 [
+    (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "人员多选，必填；为空时返回空结果" }
+  ];
   uint32 start = 4 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "起始位置" }];
   uint32 limit = 5 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "限制数量" }];
   // 扩展筛选条件：仅在 time_range_start、time_range_end 与 creators 过滤后的数据范围内生效

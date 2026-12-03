@@ -11615,7 +11615,7 @@
           "items": {
             "type": "string"
           },
-          "description": "人员多选"
+          "description": "人员多选，必填；为空时返回空结果"
         },
         "start": {
           "type": "integer",
@@ -11672,7 +11672,7 @@
           "items": {
             "type": "string"
           },
-          "description": "人员多选"
+          "description": "人员多选，必填；为空时返回空结果"
         }
       }
     },
@@ -13490,7 +13490,7 @@
             "type": "object",
             "$ref": "#/definitions/pbtbChoice"
           },
-          "description": "开始时间选项，按天返回"
+          "description": "开始时间选项，UTC，保留小数秒"
         },
         "endTimes": {
           "type": "array",
@@ -13498,7 +13498,7 @@
             "type": "object",
             "$ref": "#/definitions/pbtbChoice"
           },
-          "description": "结束时间选项，按天返回"
+          "description": "结束时间选项，UTC，保留小数秒"
         },
         "errorCodes": {
           "type": "array",

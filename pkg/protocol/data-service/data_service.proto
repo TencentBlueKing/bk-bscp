@@ -2762,10 +2762,11 @@ message GetTaskBatchDetailResp {
 
 // TaskStatisticsReq 进程操作任务统计请求（概览与明细共用同一组筛选条件）
 // 统计范围是当前租户的全部业务，仅按时间范围与人员过滤。
+// 人员必选：creators 为空时返回空结果；时间未传时默认最近 7 天。
 message TaskStatisticsReq {
-  string time_range_start = 1;   // 时间范围起点
+  string time_range_start = 1;   // 时间范围起点，与终点都不传时默认最近 7 天
   string time_range_end = 2;     // 时间范围终点
-  repeated string creators = 3;  // 人员多选，为空表示全部
+  repeated string creators = 3;  // 人员多选，必填；为空时返回空结果
 }
 
 message TaskStatisticsResp {
@@ -2776,9 +2777,9 @@ message TaskStatisticsResp {
 }
 
 message TaskFailureTasksReq {
-  string time_range_start = 1;
-  string time_range_end = 2;
-  repeated string creators = 3;
+  string time_range_start = 1;   // 时间范围起点，与终点都不传时默认最近 7 天
+  string time_range_end = 2;     // 时间范围终点
+  repeated string creators = 3;  // 基础筛选：批次创建人，必填；为空时返回空结果
   uint32 start = 4;
   uint32 limit = 5;
   // 扩展筛选条件：仅在 time_range_start、time_range_end 与 creators 过滤后的数据范围内生效

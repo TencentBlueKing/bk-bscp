@@ -98,7 +98,8 @@ func NewTaskMgr(ctx context.Context, etcdConfig cc.Etcd, dbConfig cc.Database) (
 	if err != nil {
 		return nil, err
 	}
-	dsn := lo.Ternary(dbConfig.Database != "", fmt.Sprintf("%s:%s@tcp(%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
+	// 任务表使用 DATETIME，读写须和统计 DAO 一样按 UTC 解释。
+	dsn := lo.Ternary(dbConfig.Database != "", fmt.Sprintf("%s:%s@tcp(%s)/%s?charset=utf8mb4&parseTime=True&loc=UTC",
 		dbConfig.User, dbConfig.Password, dbConfig.Endpoints[0], dbConfig.Database), "")
 	store, err := mysqlstore.New(
 		dsn,
