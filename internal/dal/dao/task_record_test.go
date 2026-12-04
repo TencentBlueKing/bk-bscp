@@ -22,6 +22,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/gen"
+	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 )
 
@@ -221,10 +222,10 @@ func TestListForStatisticsAppliesTaskTimeRange(t *testing.T) {
 	)
 }
 
-// TestListBatchRefsDistinctByBatch 统计的批次引用按批次收敛：
-// join 后的多条任务记录必须用 DISTINCT 去重，否则批次上限与业务聚合都会被放大。
-// 这里直接调用 ListBatchRefs，保证断言覆盖方法实现本身。
-func TestListBatchRefsDistinctByBatch(t *testing.T) {
+// TestListBatchRefsUsesExistsSemiJoin 统计的批次引用按批次收敛，且必须用 EXISTS 半连接：
+// join + DISTINCT 会把批次下的全部任务记录都取出来再去重，大时间窗下会跑过连接读超时，
+// 驱动直接返回 invalid connection。这里直接调用 ListBatchRefs，保证断言覆盖方法实现本身。
+func TestListBatchRefsUsesExistsSemiJoin(t *testing.T) {
 	tx, queries := newDryRunQueryTxWithSQLCapture(t)
 	d := &taskRecordDao{genQ: tx.Query}
 
@@ -248,13 +249,52 @@ func TestListBatchRefsDistinctByBatch(t *testing.T) {
 	got := latestSQL(t, *queries)
 	requireTaskTimeRangeSQL(t, got, "r")
 	requireSQLContains(t, got,
-		"SELECT DISTINCT b.id, b.biz_id",
+		"SELECT b.id, b.biz_id",
 		"FROM task_batches AS b",
-		"JOIN task_records AS r",
+		"EXISTS (SELECT 1 FROM task_records AS r",
 		"ORDER BY b.id DESC",
 		"LIMIT",
+		// 批次侧条件留在外层，避免把批次表扫全后再由 EXISTS 过滤
+		"b.task_object IN",
+		"b.status IN",
 	)
-	requireSQLNotContains(t, got, "task_index IN", "b.created_at")
+	// 不再 join + DISTINCT：同一批次命中一条任务记录即可短路
+	requireSQLNotContains(t, got, "DISTINCT", "JOIN task_records", "task_index IN", "b.created_at")
+}
+
+// TestListBatchRefsExistsSubquerySkipsTenantFilter task_records 没有 tenant_id 列，
+// set_tenant_id 回调会按表别名注入 "r.tenant_id"，真实库直接报 Error 1054；
+// 租户隔离由外层的 task_batches 承担，EXISTS 子查询必须跳过该回调。
+// 这里注册真实回调，避免测试连接未挂回调而漏掉这类只在真实库暴露的问题。
+func TestListBatchRefsExistsSubquerySkipsTenantFilter(t *testing.T) {
+	// set_tenant_id 回调读取全局配置，先给零值避免未初始化时取不到配置
+	cc.SetG(cc.GlobalSettings{})
+
+	tx, queries := newDryRunQueryTxWithSQLCapture(t)
+	registerCallbacks(tx.Query.TaskBatch.WithContext(context.Background()).UnderlyingDB())
+	d := &taskRecordDao{genQ: tx.Query}
+
+	start := time.Now().Add(-24 * time.Hour)
+	end := time.Now()
+	if _, err := d.ListBatchRefs(kit.New(), &TaskRecordBaseFilter{
+		TenantID:      "default",
+		TaskIndexType: "task_batch",
+		TaskObjects:   []string{"process"},
+		BatchStatuses: []string{"failed"},
+		Creators:      []string{"caoqiwen"},
+		StartTime:     &start,
+		EndTime:       &end,
+	}, 10); err != nil {
+		t.Fatalf("build batch refs sql failed: %v", err)
+	}
+
+	got := latestSQL(t, *queries)
+	subIdx := strings.Index(got, "EXISTS (")
+	if subIdx < 0 {
+		t.Fatalf("sql should contain exists subquery, got: %s", got)
+	}
+	requireSQLNotContains(t, got[subIdx:], "tenant_id")
+	requireSQLContains(t, got[:subIdx], "tenant_id")
 }
 
 // TestListBatchRefsWithoutLimit limit <= 0 表示不限：不能生成 LIMIT 子句，
@@ -271,7 +311,7 @@ func TestListBatchRefsWithoutLimit(t *testing.T) {
 	}
 
 	got := latestSQL(t, *queries)
-	requireSQLContains(t, got, "SELECT DISTINCT b.id, b.biz_id")
+	requireSQLContains(t, got, "SELECT b.id, b.biz_id", "EXISTS (SELECT 1 FROM task_records AS r")
 	requireSQLNotContains(t, got, "LIMIT", "CASE WHEN")
 }
 

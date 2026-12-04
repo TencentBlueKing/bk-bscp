@@ -173,12 +173,32 @@ func (dao *taskRecordDao) ListForStatistics(kit *kit.Kit, filter *TaskRecordFilt
 }
 
 // ListBatchRefs implements TaskRecord.
-// 返回基础筛选范围内「存在任务记录」的批次引用，同一批次的多条任务记录用 DISTINCT 收敛成一行，
-// 因此结果规模由批次数量决定，可直接用于统计的批次上限校验。
+// 返回基础筛选范围内「存在任务记录」的批次引用，结果规模由批次数量决定，可直接用于统计的批次上限校验。
+// 存在性判定用 EXISTS 半连接而不是 join + DISTINCT：每个批次命中第一条任务记录即可短路，
+// 不必把该批次下所有任务记录都 join 出来再去重，省掉了 DISTINCT 的临时表与收敛代价
+// （大时间窗下这条查询会超过连接 readTimeout，驱动直接返回 invalid connection）。
+// 展开后的 SQL 形态：
+//
+//	SELECT b.id, b.biz_id
+//	FROM task_batches AS b
+//	WHERE b.tenant_id = 'default'
+//	  AND b.task_object IN ('process','config_file')
+//	  AND b.status IN ('succeed','failed','partly_failed')
+//	  AND b.creator IN ('admin')
+//	  AND EXISTS (
+//	        SELECT 1 FROM task_records AS r
+//	        WHERE r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci
+//	          AND r.task_index_type = 'task_batch'
+//	          AND r.deleted_at IS NULL
+//	          AND <有效起止时间落在窗口内>
+//	      )
+//	ORDER BY b.id DESC
+//	LIMIT 50001
 func (dao *taskRecordDao) ListBatchRefs(kit *kit.Kit, filter *TaskRecordBaseFilter,
 	limit int) ([]*table.TaskBatch, error) {
-	db := dao.batchTaskQuery(kit, filter).
-		Select("DISTINCT b.id, b.biz_id").
+	db := dao.batchSideQuery(kit, filter).
+		Where("EXISTS (?)", dao.taskRecordExistsQuery(kit, filter)).
+		Select("b.id, b.biz_id").
 		Order("b.id DESC")
 	if limit > 0 {
 		db = db.Limit(limit)
@@ -238,41 +258,13 @@ func (dao *taskRecordDao) ListFailurePayloads(kit *kit.Kit, taskIDs []string) (m
 	return result, nil
 }
 
-// batchTaskQuery 构造「批次表驱动 + 任务记录 join」的基础查询。
-// join 用 CAST(b.id AS CHAR)：批次表先按租户、任务对象与批次终态收窄，再由批次主键
-// 驱动 task_records，task_index 侧因此能走 idx_task_index，一条 SQL 完成 join。
-// CAST 出来的字符串沿用连接默认排序规则，与 task_index 列比较时两端排序规则必须一致，否则报
-// Error 1267 Illegal mix of collations。已确认列与连接都是 utf8mb4_unicode_ci，这里显式
-// COLLATE 对齐，不再做运行时探测；换库后若复现 1267，应同步调整此处与库的排序规则。
-//
-// 统计的批次引用与失败明细都基于这套条件，差异只在 select / order / limit。
-// 时间窗按 applyTaskTimeRange 约束任务记录的有效起止时间。
-// 展开后的 SQL 形态：
-//
-//	SELECT DISTINCT b.id, b.biz_id
-//	FROM task_batches AS b
-//	JOIN task_records AS r
-//	  ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci
-//	 AND r.task_index_type = 'task_batch'
-//	WHERE r.deleted_at IS NULL
-//	  AND b.tenant_id = 'default'
-//	  AND b.task_object IN ('process','config_file')
-//	  AND b.status IN ('succeed','failed','partly_failed')
-//	ORDER BY b.id DESC
-func (dao *taskRecordDao) batchTaskQuery(kit *kit.Kit, filter *TaskRecordBaseFilter) *gorm.DB {
-	joinCond := "JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci"
-	joinArgs := make([]interface{}, 0, 1)
-	if filter.TaskIndexType != "" {
-		joinCond += " AND r.task_index_type = ?"
-		joinArgs = append(joinArgs, filter.TaskIndexType)
-	}
-
+// batchSideQuery 构造批次表侧的基础条件：租户、任务对象、批次终态与创建人。
+// 批次引用（EXISTS 半连接）与失败明细（join）都先用这套条件收窄批次表。
+func (dao *taskRecordDao) batchSideQuery(kit *kit.Kit, filter *TaskRecordBaseFilter) *gorm.DB {
 	// Unscoped 关闭 GORM 的软删除注入：这里用 Table 指定了别名，模型自带的软删除条件会
 	// 拼到 task_batches 上（该表无 deleted_at 列），记录表的软删除条件改为显式书写。
 	db := dao.genQ.TaskBatch.WithContext(kit.Ctx).UnderlyingDB().Unscoped().
-		Table("task_batches AS b").
-		Joins(joinCond, joinArgs...).
-		Where("r.deleted_at IS NULL")
+		Table("task_batches AS b")
 	// 默认租户在历史数据里存在空串与 "default" 两种写法，两者都要匹配。
 	switch filter.TenantID {
 	case "", constant.DefaultTenantID:
@@ -286,10 +278,68 @@ func (dao *taskRecordDao) batchTaskQuery(kit *kit.Kit, filter *TaskRecordBaseFil
 	if len(filter.BatchStatuses) > 0 {
 		db = db.Where("b.status IN ?", filter.BatchStatuses)
 	}
-	db = applyTaskTimeRange(db, "r", filter.StartTime, filter.EndTime)
 	if len(filter.Creators) > 0 {
 		db = db.Where("b.creator IN ?", filter.Creators)
 	}
+	return db
+}
+
+// taskRecordExistsQuery 构造 ListBatchRefs 使用的相关子查询：判断该批次下是否存在命中基础筛选的任务记录。
+// 时间条件与失败明细共用 applyTaskTimeRange，保证两个统计接口的时间口径一致。
+//
+// 租户条件由外层的 task_batches 承担：task_records 没有 tenant_id 列，而 set_tenant_id 回调会
+// 按表别名（这里是 r）自动拼出 "r.tenant_id"，查询在真实库上会报 Error 1054 Unknown column。
+// 因此子查询必须带上跳过租户过滤的上下文。
+func (dao *taskRecordDao) taskRecordExistsQuery(kit *kit.Kit, filter *TaskRecordBaseFilter) *gorm.DB {
+	skipTenantCtx := kit.WithSkipTenantFilter().Ctx
+	sub := dao.genQ.TaskBatch.WithContext(skipTenantCtx).UnderlyingDB().Unscoped().
+		Table("task_records AS r").
+		Select("1").
+		Where("r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci").
+		Where("r.deleted_at IS NULL")
+	if filter.TaskIndexType != "" {
+		sub = sub.Where("r.task_index_type = ?", filter.TaskIndexType)
+	}
+	sub = applyTaskTimeRange(sub, "r", filter.StartTime, filter.EndTime)
+	if len(filter.ExcludeStatuses) > 0 {
+		sub = sub.Where("r.status NOT IN ?", filter.ExcludeStatuses)
+	}
+	return sub
+}
+
+// batchTaskQuery 构造「批次表驱动 + 任务记录 join」的基础查询，只服务需要任务记录行的失败明细。
+// join 用 CAST(b.id AS CHAR)：批次表先按租户、任务对象与批次终态收窄，再由批次主键
+// 驱动 task_records，task_index 侧因此能走 idx_task_index，一条 SQL 完成 join。
+// CAST 出来的字符串沿用连接默认排序规则，与 task_index 列比较时两端排序规则必须一致，否则报
+// Error 1267 Illegal mix of collations。已确认列与连接都是 utf8mb4_unicode_ci，这里显式
+// COLLATE 对齐，不再做运行时探测；换库后若复现 1267，应同步调整此处与库的排序规则。
+//
+// 时间窗按 applyTaskTimeRange 约束任务记录的有效起止时间。
+// 只需要批次引用时不要走这条 join（见 ListBatchRefs 的 EXISTS 半连接）。
+// 展开后的 SQL 形态：
+//
+//	SELECT r.task_id, r.task_index, ... , b.biz_id
+//	FROM task_batches AS b
+//	JOIN task_records AS r
+//	  ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci
+//	 AND r.task_index_type = 'task_batch'
+//	WHERE r.deleted_at IS NULL
+//	  AND b.tenant_id = 'default'
+//	  AND b.task_object IN ('process','config_file')
+//	  AND b.status IN ('succeed','failed','partly_failed')
+//	ORDER BY r.created_at DESC, r.id DESC
+func (dao *taskRecordDao) batchTaskQuery(kit *kit.Kit, filter *TaskRecordBaseFilter) *gorm.DB {
+	joinCond := "JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci"
+	joinArgs := make([]interface{}, 0, 1)
+	if filter.TaskIndexType != "" {
+		joinCond += " AND r.task_index_type = ?"
+		joinArgs = append(joinArgs, filter.TaskIndexType)
+	}
+
+	db := dao.batchSideQuery(kit, filter).
+		Joins(joinCond, joinArgs...).
+		Where("r.deleted_at IS NULL")
+	db = applyTaskTimeRange(db, "r", filter.StartTime, filter.EndTime)
 	if len(filter.ExcludeStatuses) > 0 {
 		db = db.Where("r.status NOT IN ?", filter.ExcludeStatuses)
 	}
