@@ -9,34 +9,33 @@
       :search-field="searchField"
       :placeholder="t('任务ID/创建人/执行状态/业务名称/业务ID/开始时间/结束时间/错误码/失败信息')"
       @search="handleSearch" />
-    <bk-table :data="rows" :max-height="420">
-      <bk-table-column :label="t('任务ID')" prop="taskId" width="220" show-overflow-tooltip />
-      <bk-table-column :label="t('创建人（操作人）')" prop="creator" width="110" />
-      <bk-table-column :label="t('进程实例ID')" prop="processInstanceId" width="130" />
-      <bk-table-column :label="t('执行状态')" width="100">
-        <template #default="{ row }">
-          <bk-tag :theme="statusThemeMap[row.status as TaskStatus]">
-            {{ statusMap[row.status as TaskStatus] }}
-          </bk-tag>
+    <div class="table-wrap" :style="{ '--table-body-max-height': '463px' }">
+      <bk-table :data="rows">
+        <bk-table-column :label="t('任务ID')" prop="taskId" width="220" show-overflow-tooltip />
+        <bk-table-column :label="t('创建人（操作人）')" prop="creator" width="110" />
+        <bk-table-column :label="t('进程实例ID')" prop="processInstanceId" width="130" />
+        <bk-table-column :label="t('执行状态')" width="100">
+          <template #default="{ row }">
+            <bk-tag :theme="statusThemeMap[row.status as TaskStatus]">
+              {{ statusMap[row.status as TaskStatus] }}
+            </bk-tag>
+          </template>
+        </bk-table-column>
+        <bk-table-column :label="t('开始时间')" min-width="200">
+          <template #default="{ row }">{{ row.startTime ? datetimeFormat(row.startTime) : '--' }}</template>
+        </bk-table-column>
+        <bk-table-column :label="t('结束时间')" min-width="200">
+          <template #default="{ row }">{{ row.endTime ? datetimeFormat(row.endTime) : '--' }}</template>
+        </bk-table-column>
+        <bk-table-column :label="t('错误码')" width="110">
+          <template #default="{ row }">{{ row.errorCode ?? '--' }}</template>
+        </bk-table-column>
+        <bk-table-column :label="t('失败原因')" prop="failedReason" min-width="240" show-overflow-tooltip />
+        <template #empty>
+          <div class="empty">{{ t('暂无数据') }}</div>
         </template>
-      </bk-table-column>
-      <bk-table-column :label="t('开始时间')" prop="startTime" width="180" />
-      <bk-table-column :label="t('结束时间')" prop="endTime" width="180" />
-      <bk-table-column :label="t('错误码')" width="110">
-        <template #default="{ row }">{{ row.errorCode ?? '--' }}</template>
-      </bk-table-column>
-      <bk-table-column :label="t('失败原因')" min-width="240">
-        <template #default="{ row }">
-          <span class="reason" v-bk-tooltips="{ content: row.failedReason, placement: 'top' }">
-            {{ row.failedReason }}
-          </span>
-        </template>
-      </bk-table-column>
-      <template #empty>
-        <div class="empty">{{ t('暂无数据') }}</div>
-      </template>
-    </bk-table>
-
+      </bk-table>
+    </div>
     <bk-pagination
       v-show="total > 0"
       class="pager"
@@ -55,6 +54,7 @@
   import { computed, ref, watch } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { getFailureTasks } from '../../../../api/task';
+  import { datetimeFormat } from '../../../../utils';
   import SearchSelector from '../../../../components/search-selector.vue';
   import {
     STATUS_MAP,
@@ -202,7 +202,6 @@
     border: 1px solid #e6eaf2;
     border-radius: 6px;
     padding: 18px 22px 20px;
-    margin-bottom: 16px;
   }
   .panel-head {
     display: flex;
@@ -233,17 +232,45 @@
     }
   }
 
+  .panel.detail {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    min-height: 0;
+  }
+
   .detail-search {
     margin-bottom: 14px;
   }
 
-  .reason {
-    display: inline-block;
-    max-width: 240px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .table-wrap {
+    flex: 1 1 auto;
+    min-height: 200px;
+    display: flex;
+
+    // bkui-vue 2.x 给根节点写入内联 height: auto 与 max-height: fit-content，
+    // 只设置 body 的百分比高度会相对根节点的内容高计算，无法撑满剩余空间；
+    // 需同时把根节点撑满并解除 fit-content 限制。
+    :deep(.bk-table) {
+      height: 100% !important;
+      max-height: none !important;
+    }
+
+    :deep(.bk-table-body) {
+      height: 100% !important;
+      max-height: var(--table-body-max-height);
+      overflow: auto;
+    }
+
+    // 2.x 的 .bk-table-head 位于滚动容器 .bk-table-body 内部，body 滚动时表头会一起滚走，
+    // 需 sticky 固定在滚动容器顶部。
+    :deep(.bk-table-head) {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
   }
+
   .empty {
     padding: 44px 0;
     text-align: center;

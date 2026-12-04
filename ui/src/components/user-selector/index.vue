@@ -1,7 +1,7 @@
 <template>
-  <!-- 多选模式 -->
+  <!-- ESB 关闭用新版人员选择器，开启用旧版 ESB 人员选择器 -->
   <BkUserSelector
-    v-if="spaceFeatureFlags.ENABLE_TENANT_MODE"
+    v-if="!useEsb"
     :model-value="modelValue"
     :api-base-url="api"
     :tenant-id="tenantId"
@@ -26,9 +26,9 @@
   import '@blueking/bk-user-selector/vue3/vue3.css';
   import { ref, onBeforeMount } from 'vue';
   import useUserStore from '../../store/user';
-  import useGlobalStore from '../../store/global';
   import { storeToRefs } from 'pinia';
   import { ITenantUser } from '../../../types/index';
+  import { isUserManUseEsb } from '../../utils/global';
 
   withDefaults(
     defineProps<{
@@ -39,7 +39,6 @@
   );
 
   const { userInfo } = storeToRefs(useUserStore());
-  const { spaceFeatureFlags } = storeToRefs(useGlobalStore());
 
   const emits = defineEmits(['change']);
   const api = ref(''); // API 基础路径
@@ -47,12 +46,13 @@
   // 租户 ID
   const tenantId = ref(userInfo.value.tenant_id);
 
+  const useEsb = isUserManUseEsb();
 
   onBeforeMount(() => {
-    if (spaceFeatureFlags.value.ENABLE_TENANT_MODE) {
-      api.value = `${(window as any).USER_MAN_HOST}`;
-    } else {
+    if (useEsb) {
       api.value = `${(window as any).USER_MAN_HOST}/fs_list_users/?app_code=bk-magicbox&page_size=1000&page=1`;
+    } else {
+      api.value = `${(window as any).USER_MAN_HOST}`;
     }
   });
 

@@ -92,9 +92,17 @@
 
 <style scoped lang="scss">
   .process-operation-statistics-page {
+    display: flex;
+    flex-direction: column;
     height: 100%;
     padding: 24px;
     background: #f5f7fa;
     overflow: auto;
+
+    > .global-filter,
+    > .analysis,
+    > .overview {
+      flex: none;
+    }
   }
 </style>
