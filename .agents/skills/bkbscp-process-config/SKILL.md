@@ -1,7 +1,7 @@
 ---
 name: bkbscp-process-config
 slug: bkbscp-process-config
-version: 1.0.1
+version: 1.0.2
 description: |
   bscp（蓝鲸基础配置平台）进程配置管理操作指引。为挂载了 bk-bscp-prod-process-config 的模型补充
   MCP 工具 schema 表达不了的领域知识：业务级进程模型、gsekit 插件动作到 bscp 工具的映射、
@@ -9,10 +9,11 @@ description: |
   帮助模型完成「按表达式定位进程 → 启停/托管或生成/检查/下发配置 → 轮询批次」。调用方默认业务已迁移到 bscp。
   Use this skill whenever the user asks to 操作 bscp 进程, 启停进程, 托管/取消托管, 生成配置,
   下发配置, 检查配置, 刷新进程实例, 同步 CMDB 和 GSE, 按集群/模块/进程别名操作进程,
-  gsekit 进程配置, 标准运维进程插件,
+  查看配置模板内容, 配置模板版本, gsekit 进程配置, 标准运维进程插件,
   or invokes any bk-bscp-prod-process-config tool
   (Config_OperateProcess / Config_GenerateConfig / Config_CheckConfig / Config_PushConfig /
-  Config_GetTaskBatchDetail / Config_ListProcess / Config_SyncCmdbGseStatus 等).
+  Config_GetTaskBatchDetail / Config_ListProcess / Config_ListConfigTemplateRevisions /
+  Config_SyncCmdbGseStatus 等).
 metadata:
   requires:
     mcps: ["bk-bscp-prod-process-config"]
@@ -48,6 +49,7 @@ metadata:
 | 列进程 | `Config_ListProcess` | 插件表单由人填写范围；MCP 用它先发现进程 |
 | 去重内网 IP | `Config_ListProcessInnerIPs` | IP 选择器 `process_status` |
 | 列配置模板 | `Config_ListConfigTemplate` | 表单「配置模版」下拉 |
+| 配置模板版本 / 模板内容 | `Config_ListConfigTemplateRevisions` | 无（插件不读模板内容） |
 | 启停 / 托管 | `Config_OperateProcess` | 操作对象 process |
 | 生成配置 | `Config_GenerateConfig` | `generate` |
 | 检查配置 | `Config_CheckConfig` | `diff` |
@@ -80,6 +82,7 @@ metadata:
 | 用户说 | 还要确认 | 然后 |
 |--------|----------|------|
 | 看看有哪些进程 / 哪些机器 | 环境类型，可选过滤条件 | `Config_ListProcess` 或 `Config_ListProcessInnerIPs` |
+| 看配置模板内容 / 有哪些版本 | 模板名或模板 ID；不需要环境类型 | `Config_ListConfigTemplate` 拿 `id`，再 `Config_ListConfigTemplateRevisions` |
 | 启动 / 停止 / 重启 / 重载 / 托管 / 取消托管 / 强制停止 | 环境类型和范围 | 列出命中进程，用户确认后 `Config_OperateProcess`，再轮询 |
 | 生成配置 | 环境类型、范围、可选模板 | 确认后 `Config_GenerateConfig`，轮询到 `succeed` 即停 |
 | 检查配置 | 同上 | `Config_CheckConfig`，轮询后看 `compareStatus` |
@@ -100,10 +103,14 @@ metadata:
 3. **下发不是一个接口**。`Config_PushConfig` 只接受生成配置返回的 `batchId`。生成批次不是 `succeed` 时不要 push。
 4. **启停、生成、检查、下发都是异步批次**。拿到批次 ID 后轮询 `Config_GetTaskBatchDetail`，直到 `task_batch.status` 为终态。
 5. **`partly_failed` 是失败**。向用户报告失败明细，不要说成成功。
-6. **列表要分页**。`Config_ListProcess`、`Config_ListConfigTemplate` 传 `all:true`，或 `limit`（1–1000）加 `start`。不传 `limit` 会被当成 0。`Config_GetTaskBatchDetail` 没有 `all`，必须传 `start` 和 `limit`。
+6. **列表要分页**。`Config_ListProcess`、`Config_ListConfigTemplate`、`Config_ListConfigTemplateRevisions` 传 `all:true`，或 `limit`（1–1000）加 `start`。`Config_ListConfigTemplateRevisions` 带内容时例外，见第 10 条。不传 `limit` 会被当成 0。`Config_GetTaskBatchDetail` 没有 `all`，必须传 `start` 和 `limit`。
 7. **进程操作轮询带 `ignoreErrorCodes: [828, 829]`**。828 是重复启动，829 是无需停止，标准运维插件把它们当成幂等成功。
 8. **返回字段名不一致**：`Config_OperateProcess` 的批次 ID 是 `batchID`；生成 / 检查 / 下发是 `batchId`。两个都要认。
 9. **不要用项目环境工具**。这里没有 `Config_Env_*`。用户说的「环境」是 CMDB 环境类型 1/2/3。
+10. **模板内容要显式 `withContent:true`，且只能配 `limit:1`**。`Config_ListConfigTemplateRevisions` 默认不返回 `spec.content`；
+    带内容时不要 `all:true`，也不要大于 1 的 `limit`。`search` 的键 schema 里没有，写错会被静默忽略，见「查看配置模板内容」。
+    `configTemplateId` 是 `Config_ListConfigTemplate` 返回的 `id`，不是模板空间里的 `templateId`。
+    返回的是未渲染的模板原文；某个进程实例上渲染后的结果要靠生成配置，不要把模板原文当成机器上的实际配置。
 
 ## 领域模型
 
@@ -173,6 +180,61 @@ Config_GenerateConfig {bizId} body:{operateRange}
 # 轮询到 task_batch.status=succeed 结束。这一步没有下发到机器。
 ```
 
+### 查看配置模板内容
+
+只读，不需要二次确认。
+
+没有「按版本取单个并带内容」的接口，也没有精确指定版本的参数，只能用列表接口把结果收窄到一条。
+
+**硬性约束**
+
+- 带 `withContent:true` 时禁止 `all:true`，`limit` 固定为 `1`。否则会把该模板的历史版本全文一次拉回。
+- 先不带内容定位版本，再带内容取。不要用一次带内容的大页去「顺便找」版本。
+- 一次只取一个模板的一个版本。用户要对比多个版本时，逐个取。
+
+**分页与排序**
+
+- 列表按版本 ID 倒序，`start:0` 就是最新版本。
+- `start` 是偏移量（跳过的条数），不是页码，虽然 schema 描述写的是「当前页码」。
+
+**`search` 的键（schema 里没有列出）**
+
+`search` 在 schema 里只是无字段的 `object`。服务端只识别下面三个键，全部是 `LIKE '%值%'` 模糊匹配：
+
+| 键 | 含义 |
+|----|------|
+| `revision_name` | 版本号 |
+| `revision_memo` | 版本说明 |
+| `creator` | 创建人 |
+
+- 键名必须是下划线命名。写成 `revisionName` 等其他键会被**静默忽略**，不报错，返回未过滤的全部版本。
+- 所以每次带 `search` 调用后都要校验：返回的每条 `spec.revisionName`（或 `revisionMemo`、`revision.creator`）都应包含搜索值。
+  不满足就说明过滤没生效，停下来告诉用户，不要接着带内容去取。
+- 同一模板内版本号唯一，精确比对 `spec.revisionName` 最多命中一条。
+
+```
+Config_ListConfigTemplate {bizId} body:{all:true, search:{templateName}} → 取 id
+
+# 场景 A：用户没指定版本，取最新版本
+Config_ListConfigTemplateRevisions {bizId, configTemplateId:id} body:{start:0, limit:1, withContent:true}
+
+# 场景 B：用户指定版本号 v3
+# 1) 不带内容定位
+Config_ListConfigTemplateRevisions {bizId, configTemplateId:id} body:{start:0, limit:100, search:{revision_name:"v3"}}
+#    校验过滤生效；在 details 里找 spec.revisionName == "v3"，记下它的 id 和下标 n（从 0 开始）
+#    没有精确命中：列出模糊命中的版本号让用户选，不要猜
+#    count > 100 且第一页没命中：用 start 翻页继续找，翻页时保持同样的 search
+# 2) 带内容取，search 必须和第 1 步完全一致，否则 n 对应的不是同一条
+Config_ListConfigTemplateRevisions {bizId, configTemplateId:id} body:{start:n, limit:1, search:{revision_name:"v3"}, withContent:true}
+#    校验返回的 details[0].id 等于第 1 步记下的 id；不一致说明期间有新版本插入，回到第 1 步重新定位
+```
+
+**展示内容前**
+
+- 先看 `contentSpec.byteSize`。文件较大（例如超过 100 KB）时，先告诉用户大小，问清楚要全文还是只看某一段。
+- `spec.fileType=binary` 时不要展示内容。告诉用户是二进制文件，给出 `contentSpec` 的 `md5`、`signature`、`byteSize`。
+- 要的是某个进程实例上渲染后的配置，而不是模板原文时，改走「生成配置」。
+
 ### 下发配置
 
 ```
@@ -225,6 +287,9 @@ Config_CmdbGseStatus {bizId}
 | 子任务 `IGNORED`，或错误码 828 / 829 | 幂等成功：已经在跑，或已经停着 |
 | 生成尚未成功就想下发 | 继续轮询生成批次；不要拿未完成的 batchId 去 push |
 | 工具不存在 | 说明 MCP 未挂载，不要改叫 `Config_Inner_*` |
+| 带 `search` 查模板版本，返回的版本号不含搜索值 | 键名写错被忽略（只认 `revision_name` / `revision_memo` / `creator`）。改正键名重查，不要带内容继续 |
+| 找不到 `Config_ListConfigTemplateRevisions` | MCP 工具列表是旧缓存，让用户在 MCP 设置里重连 `bk-bscp-prod-process-config` |
+| 查模板版本报 `get config template by ID failed` | 多半是把模板空间的 `templateId` 当成了 `configTemplateId`；改用 `Config_ListConfigTemplate` 返回的 `id` |
 
 ## 场景
 
@@ -261,6 +326,19 @@ Config_PushConfig {bizId} body:{batchId:<上一步的 batchId>}
 Config_ListConfigTemplate {bizId, all:true} → 按 spec.templateName 匹配，取 id
 Config_GenerateConfig body:{operateRange:{environment, expressionScope, configTemplateIds:[id]}}
 # succeed 后停止，不要 PushConfig
+```
+
+### 查看某个配置模板指定版本的内容
+
+用户说「业务 100，看下配置模板 gamesvr.conf 的 v3 版本内容」：
+
+```
+Config_ListConfigTemplate {bizId:100} body:{all:true, search:{templateName:"gamesvr.conf"}}
+# 按 spec.templateName 精确匹配，取 id=12
+Config_ListConfigTemplateRevisions {bizId:100, configTemplateId:12} body:{start:0, limit:100, search:{revision_name:"v3"}}
+# 返回 v30、v3（下标 1，id=345）；校验过滤生效，精确命中 v3
+Config_ListConfigTemplateRevisions {bizId:100, configTemplateId:12} body:{start:1, limit:1, search:{revision_name:"v3"}, withContent:true}
+# 校验 details[0].id == 345，看 byteSize 后再展示 spec.content
 ```
 
 ## 和 KV / 文件型的差别
