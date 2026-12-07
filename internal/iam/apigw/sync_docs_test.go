@@ -1,0 +1,109 @@
+/*
+ * Tencent is pleased to support the open source community by making Blueking Container Service available.
+ * Copyright (C) 2019 THL A29 Limited, a Tencent company. All rights reserved.
+ * Licensed under the MIT License (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ * http://opensource.org/licenses/MIT
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package apigw
+
+import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"testing"
+
+	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
+)
+
+const (
+	pathSyncApi          = "/api/v1/apis/bk-bscp/sync/"
+	pathSyncStage        = "/api/v1/apis/bk-bscp/stages/sync/"
+	pathSyncResources    = "/api/v1/apis/bk-bscp/resources/sync/"
+	pathImportDocs       = "/api/v1/apis/bk-bscp/resource-docs/import/by-swagger/"
+	pathLatestVersion    = "/api/v1/apis/bk-bscp/resource_versions/latest/"
+	pathCreateVersion    = "/api/v1/apis/bk-bscp/resource_versions/"
+	pathRelease          = "/api/v1/apis/bk-bscp/resource_versions/release/"
+	pathSyncMcpServers   = "/api/v2/sync/gateways/bk-bscp/stages/prod/mcp-servers/"
+	pathGrantPermissions = "/api/v2/sync/gateways/bk-bscp/permissions/grant/"
+)
+
+func releaseSwaggerWith(t *testing.T, f *fakeGateway, opt cc.ApiGateway) error {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(f.handler))
+	t.Cleanup(srv.Close)
+
+	opt.Host = srv.URL
+	opt.Name = "bk-bscp"
+	opt.Env = "prod"
+	esbOpt := cc.Esb{AppCode: "bk-bscp", AppSecret: "secret", BscpHost: "http://bscp-api.example.com"}
+	return ReleaseSwagger(esbOpt, opt, "zh", "1.0.0+20261207000000")
+}
+
+func requestPaths(f *fakeGateway) []string {
+	paths := make([]string, 0, len(f.requests))
+	for _, r := range f.requests {
+		paths = append(paths, r.path)
+	}
+	return paths
+}
+
+func TestReleaseSwagger(t *testing.T) {
+	cases := []struct {
+		name      string
+		opt       cc.ApiGateway
+		wantPaths []string
+	}{
+		{
+			name:      "all disabled",
+			opt:       cc.ApiGateway{},
+			wantPaths: []string{},
+		},
+		{
+			name: "auto register syncs gateway, resources and mcp",
+			opt:  cc.ApiGateway{AutoRegister: true},
+			wantPaths: []string{pathSyncApi, pathSyncStage, pathSyncResources, pathImportDocs, pathLatestVersion,
+				pathCreateVersion, pathRelease, pathSyncMcpServers, pathGrantPermissions},
+		},
+		{
+			name:      "auto register mcp only syncs mcp",
+			opt:       cc.ApiGateway{AutoRegisterMcp: true},
+			wantPaths: []string{pathSyncMcpServers, pathGrantPermissions},
+		},
+		{
+			name: "auto register takes precedence over auto register mcp",
+			opt:  cc.ApiGateway{AutoRegister: true, AutoRegisterMcp: true},
+			wantPaths: []string{pathSyncApi, pathSyncStage, pathSyncResources, pathImportDocs, pathLatestVersion,
+				pathCreateVersion, pathRelease, pathSyncMcpServers, pathGrantPermissions},
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := &fakeGateway{}
+			if err := releaseSwaggerWith(t, f, c.opt); err != nil {
+				t.Fatalf("release swagger: %v", err)
+			}
+			if got := requestPaths(f); !reflect.DeepEqual(got, c.wantPaths) {
+				t.Fatalf("request paths = %v, want %v", got, c.wantPaths)
+			}
+		})
+	}
+}
+
+func TestReleaseSwaggerMcpOnlyGatewayError(t *testing.T) {
+	f := &fakeGateway{status: http.StatusBadRequest}
+	err := releaseSwaggerWith(t, f, cc.ApiGateway{AutoRegisterMcp: true})
+	if !errors.Is(err, ErrMcpSync) {
+		t.Fatalf("err = %v, want ErrMcpSync", err)
+	}
+	if got := requestPaths(f); !reflect.DeepEqual(got, []string{pathSyncMcpServers}) {
+		t.Fatalf("request paths = %v, want only mcp sync", got)
+	}
+}

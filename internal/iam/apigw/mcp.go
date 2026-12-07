@@ -120,11 +120,6 @@ func mcpResourceNames(servers []McpServer) []string {
 // syncMcpServers 同步网关环境下的 MCP Server，并按资源维度为授权应用授予 MCP 所用资源的权限。
 // MCP 授权与资源授权相互独立，只授予 MCP 权限时调用方经 MCP 调用接口仍会被资源权限拦截。
 func syncMcpServers(gw ApiGw, gwName, stage string, esbOpt cc.Esb, mcpOpt cc.ApiGatewayMcp) error {
-	if !mcpOpt.Enabled {
-		fmt.Println("mcp servers sync disabled, skip")
-		return nil
-	}
-
 	data, err := docs.Assets.ReadFile(mcpServersFile)
 	if err != nil {
 		return fmt.Errorf("read %s failed, err: %s", mcpServersFile, err.Error())
