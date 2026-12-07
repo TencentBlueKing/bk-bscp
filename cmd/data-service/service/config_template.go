@@ -34,6 +34,7 @@ import (
 	"github.com/TencentBlueKing/bk-bscp/pkg/logs"
 	pbct "github.com/TencentBlueKing/bk-bscp/pkg/protocol/core/config-template"
 	pbproc "github.com/TencentBlueKing/bk-bscp/pkg/protocol/core/process"
+	pbtr "github.com/TencentBlueKing/bk-bscp/pkg/protocol/core/template-revision"
 	pbds "github.com/TencentBlueKing/bk-bscp/pkg/protocol/data-service"
 	"github.com/TencentBlueKing/bk-bscp/pkg/tools"
 	"github.com/TencentBlueKing/bk-bscp/pkg/types"
@@ -145,14 +146,19 @@ func (s *Service) ListConfigTemplateRevisions(ctx context.Context,
 			i18n.T(grpcKit, "get config template by ID failed, err: %v", err))
 	}
 
-	r, err := s.ListTemplateRevisions(ctx, &pbds.ListTemplateRevisionsReq{
-		BizId:      req.GetBizId(),
-		TemplateId: configTemplate.Attachment.TemplateID,
-		Search:     req.GetSearch(),
-		Start:      req.GetStart(),
-		Limit:      req.GetLimit(),
-		All:        req.GetAll(),
-	})
+	var r *pbds.ListTemplateRevisionsResp
+	if req.GetLatest() {
+		r, err = s.latestConfigTemplateRevision(grpcKit, req.GetBizId(), configTemplate)
+	} else {
+		r, err = s.ListTemplateRevisions(ctx, &pbds.ListTemplateRevisionsReq{
+			BizId:      req.GetBizId(),
+			TemplateId: configTemplate.Attachment.TemplateID,
+			Search:     req.GetSearch(),
+			Start:      req.GetStart(),
+			Limit:      req.GetLimit(),
+			All:        req.GetAll(),
+		})
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -178,6 +184,28 @@ func (s *Service) ListConfigTemplateRevisions(ctx context.Context,
 	return &pbds.ListConfigTemplateRevisionsResp{
 		Count:   r.GetCount(),
 		Details: r.GetDetails(),
+	}, nil
+}
+
+// latestConfigTemplateRevision 返回配置模板最新创建的版本。生成、检查、下发都以它为准（见 runConfigTask），
+// 两处必须用同一个查询，否则返回的版本和实际生效的版本可能不一致。模板还没有版本时返回空列表。
+func (s *Service) latestConfigTemplateRevision(kt *kit.Kit, bizID uint32, configTemplate *table.ConfigTemplate) (
+	*pbds.ListTemplateRevisionsResp, error) {
+	templateID := configTemplate.Attachment.TemplateID
+	revision, err := s.dao.TemplateRevision().GetLatestTemplateRevision(kt, bizID, templateID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return &pbds.ListTemplateRevisionsResp{Details: []*pbtr.TemplateRevision{}}, nil
+		}
+		return nil, errf.Errorf(errf.DBOpFailed, "%s",
+			i18n.T(kt, "get latest template revision failed, err: %v", err))
+	}
+
+	isProcBound := len(configTemplate.Attachment.CcProcessIDs) > 0 ||
+		len(configTemplate.Attachment.CcTemplateProcessIDs) > 0
+	return &pbds.ListTemplateRevisionsResp{
+		Count:   1,
+		Details: []*pbtr.TemplateRevision{pbtr.PbTemplateRevision(revision, configTemplate.Spec.Name, isProcBound)},
 	}, nil
 }
 

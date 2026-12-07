@@ -1,18 +1,19 @@
 ---
 name: bkbscp-process-config
 slug: bkbscp-process-config
-version: 1.0.1
+version: 1.0.2
 description: |
   bscp（蓝鲸基础配置平台）进程配置管理操作指引。为挂载了 bk-bscp-prod-process-config 的模型补充
   MCP 工具 schema 表达不了的领域知识：业务级进程模型、gsekit 插件动作到 bscp 工具的映射、
-  表达式范围、异步批次轮询、配置「生成后再下发」两段式，以及写操作确认。
+  表达式范围、异步批次轮询、配置「生成后再下发」两段式、模板版本只认最新版，以及写操作确认。
   帮助模型完成「按表达式定位进程 → 启停/托管或生成/检查/下发配置 → 轮询批次」。调用方默认业务已迁移到 bscp。
   Use this skill whenever the user asks to 操作 bscp 进程, 启停进程, 托管/取消托管, 生成配置,
   下发配置, 检查配置, 刷新进程实例, 同步 CMDB 和 GSE, 按集群/模块/进程别名操作进程,
-  gsekit 进程配置, 标准运维进程插件,
+  查看配置模板版本, 当前生效的模板版本, 模板最新版内容, gsekit 进程配置, 标准运维进程插件,
   or invokes any bk-bscp-prod-process-config tool
   (Config_OperateProcess / Config_GenerateConfig / Config_CheckConfig / Config_PushConfig /
-  Config_GetTaskBatchDetail / Config_ListProcess / Config_SyncCmdbGseStatus 等).
+  Config_GetTaskBatchDetail / Config_ListProcess / Config_ListConfigTemplateRevisions /
+  Config_SyncCmdbGseStatus 等).
 metadata:
   requires:
     mcps: ["bk-bscp-prod-process-config"]
@@ -48,6 +49,7 @@ metadata:
 | 列进程 | `Config_ListProcess` | 插件表单由人填写范围；MCP 用它先发现进程 |
 | 去重内网 IP | `Config_ListProcessInnerIPs` | IP 选择器 `process_status` |
 | 列配置模板 | `Config_ListConfigTemplate` | 表单「配置模版」下拉 |
+| 列模板版本 | `Config_ListConfigTemplateRevisions` | 无，只读查询版本历史与内容 |
 | 启停 / 托管 | `Config_OperateProcess` | 操作对象 process |
 | 生成配置 | `Config_GenerateConfig` | `generate` |
 | 检查配置 | `Config_CheckConfig` | `diff` |
@@ -80,6 +82,8 @@ metadata:
 | 用户说 | 还要确认 | 然后 |
 |--------|----------|------|
 | 看看有哪些进程 / 哪些机器 | 环境类型，可选过滤条件 | `Config_ListProcess` 或 `Config_ListProcessInnerIPs` |
+| 模板有哪些版本 | 模板名或模板 ID | `Config_ListConfigTemplate` 取 id，再 `Config_ListConfigTemplateRevisions` |
+| 当前生效的是哪个版本 / 内容是什么 | 模板名或模板 ID | 同上，传 `latest:true`（看内容再加 `withContent:true`） |
 | 启动 / 停止 / 重启 / 重载 / 托管 / 取消托管 / 强制停止 | 环境类型和范围 | 列出命中进程，用户确认后 `Config_OperateProcess`，再轮询 |
 | 生成配置 | 环境类型、范围、可选模板 | 确认后 `Config_GenerateConfig`，轮询到 `succeed` 即停 |
 | 检查配置 | 同上 | `Config_CheckConfig`，轮询后看 `compareStatus` |
@@ -100,10 +104,11 @@ metadata:
 3. **下发不是一个接口**。`Config_PushConfig` 只接受生成配置返回的 `batchId`。生成批次不是 `succeed` 时不要 push。
 4. **启停、生成、检查、下发都是异步批次**。拿到批次 ID 后轮询 `Config_GetTaskBatchDetail`，直到 `task_batch.status` 为终态。
 5. **`partly_failed` 是失败**。向用户报告失败明细，不要说成成功。
-6. **列表要分页**。`Config_ListProcess`、`Config_ListConfigTemplate` 传 `all:true`，或 `limit`（1–1000）加 `start`。不传 `limit` 会被当成 0。`Config_GetTaskBatchDetail` 没有 `all`，必须传 `start` 和 `limit`。
+6. **列表要分页**。`Config_ListProcess`、`Config_ListConfigTemplate`、`Config_ListConfigTemplateRevisions` 传 `all:true`，或 `limit`（1–1000）加 `start`；`Config_ListConfigTemplateRevisions` 传 `latest:true` 时不用分页。不传 `limit` 会被当成 0。`Config_GetTaskBatchDetail` 没有 `all`，必须传 `start` 和 `limit`。
 7. **进程操作轮询带 `ignoreErrorCodes: [828, 829]`**。828 是重复启动，829 是无需停止，标准运维插件把它们当成幂等成功。
 8. **返回字段名不一致**：`Config_OperateProcess` 的批次 ID 是 `batchID`；生成 / 检查 / 下发是 `batchId`。两个都要认。
 9. **不要用项目环境工具**。这里没有 `Config_Env_*`。用户说的「环境」是 CMDB 环境类型 1/2/3。
+10. **生成 / 检查 / 下发只用模板最新版**。最新版即最后一次创建的版本，`Config_ListConfigTemplateRevisions` 传 `latest:true` 拿到的就是它。历史版本只用来查看，不能拿历史版本 ID 去生成；服务端会报 `config template version id is not latest`。用户要用旧版本时，告诉他先在 bscp 把模板内容改回去再生成。
 
 ## 领域模型
 
@@ -171,6 +176,19 @@ Config_ListConfigTemplate {bizId, all:true}    # 用户要限定模板时，用�
 Config_GenerateConfig {bizId} body:{operateRange}
   → batchId
 # 轮询到 task_batch.status=succeed 结束。这一步没有下发到机器。
+```
+
+### 查看模板版本
+
+```
+Config_ListConfigTemplate {bizId, all:true} → 按 spec.templateName 匹配，取 id
+# 只看当前生效版本（生成 / 检查 / 下发实际使用的版本）
+Config_ListConfigTemplateRevisions {bizId, configTemplateId:id} body:{latest:true, withContent:true}
+# 看版本历史
+Config_ListConfigTemplateRevisions {bizId, configTemplateId:id} body:{all:true}
+# 版本信息在 details[].spec：revisionName、revisionMemo、文件名 / 路径 / 权限；创建人和时间在 details[].revision
+# 要看文件内容再传 withContent:true，内容大时只取需要的版本
+# latest:true 时 count=1、details 只有一条；模板还没有版本时 count=0
 ```
 
 ### 下发配置
