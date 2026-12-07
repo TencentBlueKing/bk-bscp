@@ -79,6 +79,7 @@ func (s *Service) ListConfigTemplateRevisions(ctx context.Context, req *pbcs.Lis
 		Limit:            req.GetLimit(),
 		All:              req.GetAll(),
 		WithContent:      req.GetWithContent(),
+		Latest:           req.GetLatest(),
 	})
 	if err != nil {
 		return nil, err

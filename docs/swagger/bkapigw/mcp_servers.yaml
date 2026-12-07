@@ -91,7 +91,7 @@ mcp_servers:
       - get_content_download_url
   - name: process-config
     title: 服务配置中心-进程配置管理
-    description: 服务配置中心进程与配置管理：进程查询、按表达式启停托管、配置生成/检查/下发、任务批次轮询、CMDB 与 GSE 状态同步。对齐标准运维 gsekit 进程配置插件，不包含模板增删改与缩容清除
+    description: 服务配置中心进程与配置管理：进程查询、按表达式启停托管、配置模板及版本查询（含当前生效版本）、配置生成/检查/下发、任务批次轮询、CMDB 与 GSE 状态同步。对齐标准运维 gsekit 进程配置插件，不包含模板增删改与缩容清除
     labels: [bscp]
     category_names: [Official, ConfigManagement]
     is_public: true
@@ -104,8 +104,9 @@ mcp_servers:
       # 发现进程与 IP（插件 IP 选择器对应 inner_ips）
       - Config_ListProcess
       - Config_ListProcessInnerIPs
-      # 配置类操作可选的模板范围
+      # 配置类操作可选的模板范围，及模板的版本列表（latest=true 只取当前生效版本）
       - Config_ListConfigTemplate
+      - Config_ListConfigTemplateRevisions
       # 进程启停 / 托管，对应插件 process 对象
       - Config_OperateProcess
       # 配置生成、检查、下发。下发是「生成成功后再 push」
