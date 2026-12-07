@@ -38,7 +38,7 @@ var migrateCmd = &cobra.Command{
 
 var migrateInitApigatewayCmd = &cobra.Command{
 	Use:   "init-apigateway",
-	Short: "Create 'bk-bscp' apigateway instance and upgrade api resources",
+	Short: "Create 'bk-bscp' apigateway instance, upgrade api resources and sync mcp servers",
 	Run: func(cmd *cobra.Command, args []string) {
 
 		if err := cc.LoadSettings(SysOpt.Sys); err != nil {

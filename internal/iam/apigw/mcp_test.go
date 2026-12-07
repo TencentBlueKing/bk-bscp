@@ -194,6 +194,10 @@ func (f *fakeGateway) handler(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"error":{"code":"INVALID_ARGUMENT","message":"bad request"}}`))
 		return
 	}
+	if r.URL.Path == "/api/v1/apis/bk-bscp/sync/" {
+		_, _ = w.Write([]byte(`{"data":{"id":1,"name":"bk-bscp"}}`))
+		return
+	}
 	if strings.HasSuffix(r.URL.Path, "/mcp-servers/") {
 		_, _ = w.Write([]byte(`{"data":[{"id":1,"name":"bk-bscp-prod-kv-config","action":"create"}]}`))
 		return
@@ -219,7 +223,6 @@ func TestSyncMcpServers(t *testing.T) {
 	gw, esbOpt := newTestApiGw(t, f)
 
 	err := syncMcpServers(gw, "bk-bscp", "prod", esbOpt, cc.ApiGatewayMcp{
-		Enabled:       true,
 		GrantAppCodes: []string{"bk-bscp", "agent-a", ""},
 	})
 	if err != nil {
@@ -277,23 +280,11 @@ func TestSyncMcpServers(t *testing.T) {
 	}
 }
 
-func TestSyncMcpServersDisabled(t *testing.T) {
-	f := &fakeGateway{}
-	gw, esbOpt := newTestApiGw(t, f)
-
-	if err := syncMcpServers(gw, "bk-bscp", "prod", esbOpt, cc.ApiGatewayMcp{Enabled: false}); err != nil {
-		t.Fatalf("sync mcp servers: %v", err)
-	}
-	if len(f.requests) != 0 {
-		t.Fatalf("request count = %d, want 0", len(f.requests))
-	}
-}
-
 func TestSyncMcpServersGatewayError(t *testing.T) {
 	f := &fakeGateway{status: http.StatusBadRequest}
 	gw, esbOpt := newTestApiGw(t, f)
 
-	err := syncMcpServers(gw, "bk-bscp", "prod", esbOpt, cc.ApiGatewayMcp{Enabled: true})
+	err := syncMcpServers(gw, "bk-bscp", "prod", esbOpt, cc.ApiGatewayMcp{})
 	if err == nil || !strings.Contains(err.Error(), "status code: 400") {
 		t.Fatalf("err = %v, want status code 400", err)
 	}

@@ -20,15 +20,39 @@ import (
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 )
 
-// ReleaseSwagger 导入swagge 文档
-// nolint:funlen
+// ReleaseSwagger 按配置同步网关：autoRegister 同步网关、环境与资源并发布版本，随后同步 MCP Server；
+// 仅开启 autoRegisterMcp 时只同步 MCP Server
 func ReleaseSwagger(esbOpt cc.Esb, apiGwOpt cc.ApiGateway, language, version string) error {
-	fmt.Printf("release swagger docs, language: %s, version: %s\n", language, version)
-	// 初始化网关
+	if !apiGwOpt.AutoRegister && !apiGwOpt.AutoRegisterMcp {
+		fmt.Println("api gateway auto register disabled, skip")
+		return nil
+	}
+
 	gw, err := NewApiGw(esbOpt, apiGwOpt)
 	if err != nil {
 		return fmt.Errorf("init api gateway failed, err: %s", err.Error())
 	}
+
+	if apiGwOpt.AutoRegister {
+		if err = releaseResources(gw, esbOpt, apiGwOpt, language, version); err != nil {
+			return err
+		}
+	} else {
+		fmt.Println("only sync mcp servers, skip gateway, stage and resources")
+	}
+
+	// MCP 同步要求资源已在该环境生效，因此在发布之后执行；失败不回滚已发布的资源版本
+	if err = syncMcpServers(gw, apiGwOpt.Name, apiGwOpt.Env, esbOpt, apiGwOpt.Mcp); err != nil {
+		return fmt.Errorf("%w: %s", ErrMcpSync, err.Error())
+	}
+
+	return nil
+}
+
+// releaseResources 同步网关、环境、资源与文档，并发布资源版本
+// nolint:funlen
+func releaseResources(gw ApiGw, esbOpt cc.Esb, apiGwOpt cc.ApiGateway, language, version string) error {
+	fmt.Printf("release swagger docs, language: %s, version: %s\n", language, version)
 
 	// 创建或者更新网关
 	syncApiResp, err := gw.SyncApi(apiGwOpt.Name, &SyncApiReq{
@@ -145,11 +169,5 @@ func ReleaseSwagger(esbOpt cc.Esb, apiGwOpt cc.ApiGateway, language, version str
 	}
 
 	fmt.Println("swagger sync successful")
-
-	// MCP 同步要求资源已在该环境生效，因此在发布之后执行；失败不回滚已发布的资源版本
-	if err = syncMcpServers(gw, syncApiResp.Data.Name, apiGwOpt.Env, esbOpt, apiGwOpt.Mcp); err != nil {
-		return fmt.Errorf("%w: %s", ErrMcpSync, err.Error())
-	}
-
 	return nil
 }

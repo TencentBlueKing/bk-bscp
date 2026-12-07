@@ -134,26 +134,42 @@ func NewService(sd serviced.Discover, iamSettings cc.IAM, disableAuth bool,
 	return s, nil
 }
 
-// 注册网关
+// handlerAutoRegister 确定网关公钥：开启 autoRegister 或未配置 gwPubkey 时从网关获取。
+// 仅因未配置 gwPubkey 而获取失败时不阻断启动，此时不校验网关 JWT
 func (s *Service) handlerAutoRegister() error {
-	s.pubKey = cc.AuthServer().ApiGateway.GWPubKey
-	if cc.AuthServer().ApiGateway.AutoRegister {
-		gw, err := apigw.NewApiGw(cc.AuthServer().Esb, cc.AuthServer().ApiGateway)
-		if err != nil {
-			return err
-		}
-
-		result, err := gw.GetApigwPublicKey(cc.AuthServer().ApiGateway.Name)
-		if err != nil {
-			return err
-		}
-		if result.Code != 0 && result.Data.PublicKey == "" {
-			return fmt.Errorf("get the gateway public key failed, err: %s", result.Message)
-		}
-		s.pubKey = result.Data.PublicKey
+	opt := cc.AuthServer().ApiGateway
+	s.pubKey = opt.GWPubKey
+	if !opt.AutoRegister && opt.GWPubKey != "" {
+		return nil
 	}
 
+	pubKey, err := getApigwPublicKey(cc.AuthServer().Esb, opt)
+	if err != nil {
+		if opt.AutoRegister {
+			return err
+		}
+		logs.Warnf("get api gateway public key failed, gateway jwt will not be verified, err: %v", err)
+		return nil
+	}
+	s.pubKey = pubKey
+
 	return nil
+}
+
+func getApigwPublicKey(esbOpt cc.Esb, opt cc.ApiGateway) (string, error) {
+	gw, err := apigw.NewApiGw(esbOpt, opt)
+	if err != nil {
+		return "", err
+	}
+
+	result, err := gw.GetApigwPublicKey(opt.Name)
+	if err != nil {
+		return "", err
+	}
+	if result.Code != 0 && result.Data.PublicKey == "" {
+		return "", fmt.Errorf("get the gateway public key failed, err: %s", result.Message)
+	}
+	return result.Data.PublicKey, nil
 }
 
 // Handler return service's handler.

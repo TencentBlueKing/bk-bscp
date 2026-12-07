@@ -184,8 +184,11 @@ type LoginAuthSettings struct {
 
 // ApiGateway gateway conf
 type ApiGateway struct {
-	// AutoRegister 是否自动注册
+	// AutoRegister 是否自动注册：同步网关、环境与资源并发布版本，随后同步 MCP Server
 	AutoRegister bool `yaml:"autoRegister"`
+	// AutoRegisterMcp autoRegister 关闭时仍同步 MCP Server，不改动网关、环境与资源；
+	// MCP 所用资源须已在该环境发布，否则同步失败
+	AutoRegisterMcp bool `yaml:"autoRegisterMcp"`
 	// Host apigateway host
 	Host        string   `yaml:"host"`
 	GWPubKey    string   `yaml:"gwPubkey"`
@@ -199,8 +202,6 @@ type ApiGateway struct {
 
 // ApiGatewayMcp 网关 MCP Server 同步配置
 type ApiGatewayMcp struct {
-	// Enabled 是否同步 MCP Server；同步失败会使网关迁移 Job 失败，不支持 MCP 的旧版网关需保持关闭
-	Enabled bool `yaml:"enabled"`
 	// GrantAppCodes 除 esb.appCode 外，额外授予 MCP 权限与 MCP 所用资源权限的应用
 	GrantAppCodes []string `yaml:"grantAppCodes"`
 }
