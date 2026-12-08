@@ -88,7 +88,40 @@ func (s *repoService) UploadFile(w http.ResponseWriter, r *http.Request) {
 	render.Render(w, r, rest.OKRender(metadata))
 }
 
+// InnerUploadFile 上传文件内容的 inner 资源定义, 供内部系统以应用身份调用。
+// 网关将 inner 资源转发到去掉 /inner/ 的后端路径, 由 UploadFile 处理, 本方法不注册路由;
+// 与 upload_content 共用一个处理函数会使两个资源的 operationId 重复, 因此单独定义。
+// InnerUploadFile godoc
+//
+//	@Summary	上传文件内容（内部调用）
+//	@Tags		文件相关
+//	@Accept		plain
+//	@Produce	json
+//	@Param		biz_id						path		int												true	"业务ID"
+//	@Param		X-Bscp-App-Id				header		int												false	"如果是应用配置项，则设置该应用ID"
+//	@Param		X-Bscp-Template-Space-Id	header		int												false	"如果是模版配置项，则设置该模版空间ID"
+//	@Param		X-Bkapi-File-Content-Id		header		string											true	"上传文件内容的SHA256值"
+//	@Success	200							{object}	rest.OKResponse{data=repository.ObjectMetadata}	"desc"
+//	@Router		/api/v1/inner/biz/{biz_id}/content/upload [put]
+//	@ID			inner_upload_content
+func (s *repoService) InnerUploadFile(w http.ResponseWriter, r *http.Request) {
+	s.UploadFile(w, r)
+}
+
 // InitMultipartUploadFile init multipart upload to repo provider
+// InitMultipartUploadFile godoc
+//
+//	@Summary	初始化文件分块上传（内部调用）
+//	@Tags		文件相关
+//	@Accept		json
+//	@Produce	json
+//	@Param		biz_id						path		int								true	"业务ID"
+//	@Param		X-Bscp-App-Id				header		int								false	"如果是应用配置项，则设置该应用ID"
+//	@Param		X-Bscp-Template-Space-Id	header		int								false	"如果是模版配置项，则设置该模版空间ID"
+//	@Param		X-Bkapi-File-Content-Id		header		string							true	"上传文件内容的SHA256值"
+//	@Success	200							{object}	rest.OKResponse{data=string}	"分块上传ID"
+//	@Router		/api/v1/inner/biz/{biz_id}/content/multipart/init [post]
+//	@ID			inner_init_multipart_upload
 func (s *repoService) InitMultipartUploadFile(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
 
@@ -108,6 +141,21 @@ func (s *repoService) InitMultipartUploadFile(w http.ResponseWriter, r *http.Req
 }
 
 // MultipartUploadFile multipart upload to repo provider
+// MultipartUploadFile godoc
+//
+//	@Summary	分块上传文件内容（内部调用）
+//	@Tags		文件相关
+//	@Accept		plain
+//	@Produce	json
+//	@Param		biz_id						path		int				true	"业务ID"
+//	@Param		X-Bscp-App-Id				header		int				false	"如果是应用配置项，则设置该应用ID"
+//	@Param		X-Bscp-Template-Space-Id	header		int				false	"如果是模版配置项，则设置该模版空间ID"
+//	@Param		X-Bkapi-File-Content-Id		header		string			true	"上传文件内容的SHA256值"
+//	@Param		X-Bscp-Upload-Id			header		string			true	"分块上传ID，由初始化分块上传接口返回"
+//	@Param		X-Bscp-Part-Num				header		int				true	"分块序号，从1开始"
+//	@Success	200							{object}	rest.OKResponse	"desc"
+//	@Router		/api/v1/inner/biz/{biz_id}/content/multipart/upload [put]
+//	@ID			inner_multipart_upload
 func (s *repoService) MultipartUploadFile(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
 
@@ -138,6 +186,20 @@ func (s *repoService) MultipartUploadFile(w http.ResponseWriter, r *http.Request
 }
 
 // CompleteMultipartUploadFile complete multipart upload to repo provider
+// CompleteMultipartUploadFile godoc
+//
+//	@Summary	完成文件分块上传（内部调用）
+//	@Tags		文件相关
+//	@Accept		json
+//	@Produce	json
+//	@Param		biz_id						path		int												true	"业务ID"
+//	@Param		X-Bscp-App-Id				header		int												false	"如果是应用配置项，则设置该应用ID"
+//	@Param		X-Bscp-Template-Space-Id	header		int												false	"如果是模版配置项，则设置该模版空间ID"
+//	@Param		X-Bkapi-File-Content-Id		header		string											true	"上传文件内容的SHA256值"
+//	@Param		X-Bscp-Upload-Id			header		string											true	"分块上传ID，由初始化分块上传接口返回"
+//	@Success	200							{object}	rest.OKResponse{data=repository.ObjectMetadata}	"desc"
+//	@Router		/api/v1/inner/biz/{biz_id}/content/multipart/complete [post]
+//	@ID			inner_complete_multipart_upload
 func (s *repoService) CompleteMultipartUploadFile(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
 

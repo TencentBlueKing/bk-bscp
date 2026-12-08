@@ -253,6 +253,267 @@
                 }
             }
         },
+        "/api/v1/inner/biz/{biz_id}/content/multipart/complete": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "完成文件分块上传（内部调用）",
+                "operationId": "inner_complete_multipart_upload",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是应用配置项，则设置该应用ID",
+                        "name": "X-Bscp-App-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是模版配置项，则设置该模版空间ID",
+                        "name": "X-Bscp-Template-Space-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "上传文件内容的SHA256值",
+                        "name": "X-Bkapi-File-Content-Id",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "分块上传ID，由初始化分块上传接口返回",
+                        "name": "X-Bscp-Upload-Id",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/repository.ObjectMetadata"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/inner/biz/{biz_id}/content/multipart/init": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "初始化文件分块上传（内部调用）",
+                "operationId": "inner_init_multipart_upload",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是应用配置项，则设置该应用ID",
+                        "name": "X-Bscp-App-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是模版配置项，则设置该模版空间ID",
+                        "name": "X-Bscp-Template-Space-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "上传文件内容的SHA256值",
+                        "name": "X-Bkapi-File-Content-Id",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "分块上传ID",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/inner/biz/{biz_id}/content/multipart/upload": {
+            "put": {
+                "consumes": [
+                    "text/plain"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "分块上传文件内容（内部调用）",
+                "operationId": "inner_multipart_upload",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是应用配置项，则设置该应用ID",
+                        "name": "X-Bscp-App-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是模版配置项，则设置该模版空间ID",
+                        "name": "X-Bscp-Template-Space-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "上传文件内容的SHA256值",
+                        "name": "X-Bkapi-File-Content-Id",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "分块上传ID，由初始化分块上传接口返回",
+                        "name": "X-Bscp-Upload-Id",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "分块序号，从1开始",
+                        "name": "X-Bscp-Part-Num",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "$ref": "#/definitions/rest.OKResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/inner/biz/{biz_id}/content/upload": {
+            "put": {
+                "consumes": [
+                    "text/plain"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "上传文件内容（内部调用）",
+                "operationId": "inner_upload_content",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是应用配置项，则设置该应用ID",
+                        "name": "X-Bscp-App-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是模版配置项，则设置该模版空间ID",
+                        "name": "X-Bscp-Template-Space-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "上传文件内容的SHA256值",
+                        "name": "X-Bkapi-File-Content-Id",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/repository.ObjectMetadata"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/inner/feature_flags": {
             "get": {
                 "description": "根据业务ID（biz）获取该业务下的特性开关以及资源配额限制。",
