@@ -186,6 +186,10 @@
 | GET | /api/v1/biz/{biz_id}/content/download | [download_content](#download-content) | 下载文件内容 |
 | GET | /api/v1/biz/{biz_id}/content/download_url | [get_content_download_url](#get-content-download-url) | 获取文件内容下载URL |
 | GET | /api/v1/biz/{biz_id}/content/metadata | [get_content_metadata](#get-content-metadata) | 获取文件内容元数据 |
+| POST | /api/v1/inner/biz/{biz_id}/content/multipart/complete | [inner_complete_multipart_upload](#inner-complete-multipart-upload) | 完成文件分块上传（内部调用） |
+| POST | /api/v1/inner/biz/{biz_id}/content/multipart/init | [inner_init_multipart_upload](#inner-init-multipart-upload) | 初始化文件分块上传（内部调用） |
+| PUT | /api/v1/inner/biz/{biz_id}/content/multipart/upload | [inner_multipart_upload](#inner-multipart-upload) | 分块上传文件内容（内部调用） |
+| PUT | /api/v1/inner/biz/{biz_id}/content/upload | [inner_upload_content](#inner-upload-content) | 上传文件内容（内部调用） |
 | PUT | /api/v1/biz/{biz_id}/content/upload | [upload_content](#upload-content) | 上传文件内容 |
 
 ### 系统相关
@@ -7381,6 +7385,190 @@ Content-Type: application/json
     "RESOURCE_LIMIT": {},
     "TENANT_MODE": "",
     "TRPC_GO_PLUGIN": {}
+  }
+}
+```
+
+### <span id="inner-complete-multipart-upload"></span> 完成文件分块上传（内部调用） (*inner_complete_multipart_upload*)
+
+```
+POST /api/v1/inner/biz/{biz_id}/content/multipart/complete
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| X-Bkapi-File-Content-Id | string | ✓ | 上传文件内容的SHA256值 |
+| X-Bscp-App-Id | integer |  | 如果是应用配置项，则设置该应用ID |
+| X-Bscp-Template-Space-Id | integer |  | 如果是模版配置项，则设置该模版空间ID |
+| X-Bscp-Upload-Id | string | ✓ | 分块上传ID，由初始化分块上传接口返回 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+| data.byte_size | integer |  |
+| data.md5 | string |  |
+| data.sha256 | string |  |
+
+
+
+#### 输入示例
+
+```bash
+POST /api/v1/inner/biz/{biz_id}/content/multipart/complete HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {
+    "byte_size": 0,
+    "md5": "",
+    "sha256": ""
+  }
+}
+```
+
+### <span id="inner-init-multipart-upload"></span> 初始化文件分块上传（内部调用） (*inner_init_multipart_upload*)
+
+```
+POST /api/v1/inner/biz/{biz_id}/content/multipart/init
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| X-Bkapi-File-Content-Id | string | ✓ | 上传文件内容的SHA256值 |
+| X-Bscp-App-Id | integer |  | 如果是应用配置项，则设置该应用ID |
+| X-Bscp-Template-Space-Id | integer |  | 如果是模版配置项，则设置该模版空间ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+
+
+
+#### 输入示例
+
+```bash
+POST /api/v1/inner/biz/{biz_id}/content/multipart/init HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {}
+}
+```
+
+### <span id="inner-multipart-upload"></span> 分块上传文件内容（内部调用） (*inner_multipart_upload*)
+
+```
+PUT /api/v1/inner/biz/{biz_id}/content/multipart/upload
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| X-Bkapi-File-Content-Id | string | ✓ | 上传文件内容的SHA256值 |
+| X-Bscp-App-Id | integer |  | 如果是应用配置项，则设置该应用ID |
+| X-Bscp-Part-Num | integer | ✓ | 分块序号，从1开始 |
+| X-Bscp-Template-Space-Id | integer |  | 如果是模版配置项，则设置该模版空间ID |
+| X-Bscp-Upload-Id | string | ✓ | 分块上传ID，由初始化分块上传接口返回 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/inner/biz/{biz_id}/content/multipart/upload HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="inner-upload-content"></span> 上传文件内容（内部调用） (*inner_upload_content*)
+
+```
+PUT /api/v1/inner/biz/{biz_id}/content/upload
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| X-Bkapi-File-Content-Id | string | ✓ | 上传文件内容的SHA256值 |
+| X-Bscp-App-Id | integer |  | 如果是应用配置项，则设置该应用ID |
+| X-Bscp-Template-Space-Id | integer |  | 如果是模版配置项，则设置该模版空间ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+| data.byte_size | integer |  |
+| data.md5 | string |  |
+| data.sha256 | string |  |
+
+
+
+#### 输入示例
+
+```bash
+PUT /api/v1/inner/biz/{biz_id}/content/upload HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {
+    "byte_size": 0,
+    "md5": "",
+    "sha256": ""
   }
 }
 ```
