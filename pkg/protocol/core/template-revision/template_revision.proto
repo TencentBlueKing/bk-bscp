@@ -43,6 +43,13 @@ message TemplateRevisionSpec {
   string content = 11 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
     description: "配置文件内容，仅列表接口 with_content=true 时返回"
   }];
+  // is_draft 描述版本级别的事实：这一条版本记录本身是不是草稿，草稿版本不参与配置下发。
+  // 注意与 ConfigTemplate.has_draft / BindTemplate.has_draft 区分：后两者描述模板是否存在草稿。
+  bool is_draft = 12 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+    description: "该条版本记录是否为草稿（版本级），草稿版本不参与配置下发。"
+                 "与 ConfigTemplate.has_draft（模板级，表示该模板是否存在草稿）含义不同"
+    default: "false"
+  }];
 }
 
 // TemplateRevisionAttachment source resource reference: pkg/dal/table/template_revision.go

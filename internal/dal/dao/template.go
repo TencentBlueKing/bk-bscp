@@ -22,6 +22,7 @@ import (
 	rawgen "gorm.io/gen"
 	"gorm.io/gen/field"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/criteria/constant"
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/gen"
@@ -52,6 +53,8 @@ type Template interface {
 	GetByUniqueKey(kit *kit.Kit, bizID, templateSpaceID uint32, name, path string) (*table.Template, error)
 	// GetByID get template by id.
 	GetByID(kit *kit.Kit, bizID, templateID uint32) (*table.Template, error)
+	// LockByIDWithTx lock one template row with transaction, used to serialize the saves of one template.
+	LockByIDWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID, templateID uint32) (*table.Template, error)
 	// ListByIDs list templates by template ids.
 	ListByIDs(kit *kit.Kit, ids []uint32) ([]*table.Template, error)
 	// ListByIDsWithTx list templates by template ids with transaction.
@@ -88,6 +91,16 @@ func (dao *templateDao) BatchUpdateTimeTx(kit *kit.Kit, tx *gen.QueryTx, ids []u
 	}
 
 	return nil
+}
+
+// LockByIDWithTx lock one template row with transaction, used to serialize the saves of one template.
+// 同一模板的并发保存（含暂存草稿）串行化后，"一个模板最多一个草稿版本" 才能在无唯一索引的前提下成立。
+func (dao *templateDao) LockByIDWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID, templateID uint32) (
+	*table.Template, error) {
+	m := tx.Template
+	q := tx.Template.WithContext(kit.Ctx)
+	return q.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+		Where(m.BizID.Eq(bizID), m.ID.Eq(templateID)).Take()
 }
 
 // UpdateWithTx Update one template instance with transaction.

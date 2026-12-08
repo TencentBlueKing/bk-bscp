@@ -210,6 +210,10 @@ func (s *Service) ListTmplRevisionNamesByTmplIDs(ctx context.Context, req *pbds.
 	// get the map of template id => template revision detail
 	tmplRevisionMap := make(map[uint32]*pbtr.TemplateRevisionNamesDetail)
 	for _, t := range tmplRevisions {
+		// 草稿版本仅用于配置模板编辑态，不参与配置下发，不能作为可绑定的版本
+		if t.Spec == nil || t.Spec.IsDraft {
+			continue
+		}
 		if _, ok := tmplRevisionMap[t.Attachment.TemplateID]; !ok {
 			tmplRevisionMap[t.Attachment.TemplateID] = &pbtr.TemplateRevisionNamesDetail{}
 		}
@@ -230,15 +234,23 @@ func (s *Service) ListTmplRevisionNamesByTmplIDs(ctx context.Context, req *pbds.
 
 	details := make([]*pbtr.TemplateRevisionNamesDetail, 0)
 	for _, t := range tmpls {
-		details = append(details, &pbtr.TemplateRevisionNamesDetail{
-			TemplateId:               t.ID,
-			TemplateName:             t.Spec.Name,
-			LatestTemplateRevisionId: latestRevisionMap[t.ID].ID,
-			LatestRevisionName:       latestRevisionMap[t.ID].Spec.RevisionName,
-			LatestSignature:          latestRevisionMap[t.ID].Spec.ContentSpec.Signature,
-			LatestByteSize:           latestRevisionMap[t.ID].Spec.ContentSpec.ByteSize,
-			TemplateRevisions:        tmplRevisionMap[t.ID].TemplateRevisions,
-		})
+		detail := &pbtr.TemplateRevisionNamesDetail{
+			TemplateId:   t.ID,
+			TemplateName: t.Spec.Name,
+		}
+		// 只有草稿、还没有正式版本的模板没有最新正式版本，相关字段保持为零值
+		if latest, ok := latestRevisionMap[t.ID]; ok && latest.Spec != nil {
+			detail.LatestTemplateRevisionId = latest.ID
+			detail.LatestRevisionName = latest.Spec.RevisionName
+			if latest.Spec.ContentSpec != nil {
+				detail.LatestSignature = latest.Spec.ContentSpec.Signature
+				detail.LatestByteSize = latest.Spec.ContentSpec.ByteSize
+			}
+		}
+		if revisions, ok := tmplRevisionMap[t.ID]; ok {
+			detail.TemplateRevisions = revisions.TemplateRevisions
+		}
+		details = append(details, detail)
 	}
 
 	resp := &pbds.ListTmplRevisionNamesByTmplIDsResp{
@@ -247,10 +259,15 @@ func (s *Service) ListTmplRevisionNamesByTmplIDs(ctx context.Context, req *pbds.
 	return resp, nil
 }
 
-// getLatestTmplRevisions get the map: tmplID => latest tmplRevision
+// getLatestTmplRevisions get the map: tmplID => latest formal tmplRevision.
+// 与 DAO 的 GetLatestTemplateRevision 保持一致：草稿版本不参与"最新版本"的判定，
+// 否则按最大 ID 选出的最新版本会是草稿，级联与绑定都可能引用到未生效的内容。
 func getLatestTmplRevisions(tmplRevisions []*table.TemplateRevision) map[uint32]*table.TemplateRevision {
 	latestRevisionMap := make(map[uint32]*table.TemplateRevision)
 	for _, t := range tmplRevisions {
+		if t.Spec == nil || t.Spec.IsDraft {
+			continue
+		}
 		if _, ok := latestRevisionMap[t.Attachment.TemplateID]; !ok {
 			latestRevisionMap[t.Attachment.TemplateID] = t
 		} else if t.ID > latestRevisionMap[t.Attachment.TemplateID].ID {

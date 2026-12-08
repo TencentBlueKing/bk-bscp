@@ -6312,6 +6312,12 @@ message CreateConfigTemplateReq {
   uint32 template_space_id = 15 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
     description: "模板空间ID",
   }];
+  // is_draft 表示本次保存的这条版本记录是否作为草稿（版本级，与 TemplateRevisionSpec.is_draft 同义），
+  // 不是"模板是否存在草稿"，后者见 ConfigTemplate.has_draft / BindTemplate.has_draft。
+  bool is_draft = 16 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+    description: "本次保存的这条版本记录是否作为草稿（版本级），草稿版本不参与配置下发"
+    default: "false"
+  }];
 }
 
 message CreateConfigTemplateResp {
@@ -6340,6 +6346,12 @@ message UpdateConfigTemplateReq {
       [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "高亮风格" }];
   string file_mode = 15
       [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "目标平台: win、unix" }];
+  // is_draft 表示本次保存的这条版本记录是否作为草稿（版本级，与 TemplateRevisionSpec.is_draft 同义），
+  // 不是"模板是否存在草稿"，后者见 ConfigTemplate.has_draft / BindTemplate.has_draft。
+  bool is_draft = 16 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+    description: "本次保存的这条版本记录是否作为草稿（版本级），草稿版本不参与配置下发"
+    default: "false"
+  }];
 }
 
 message UpdateConfigTemplateResp {}

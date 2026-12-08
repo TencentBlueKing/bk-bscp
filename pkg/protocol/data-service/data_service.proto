@@ -3016,6 +3016,9 @@ message CreateConfigTemplateReq {
   string highlight_style = 13;
   string file_mode = 14;
   uint32 template_space_id = 15;
+  // is_draft 表示本次保存的这条版本记录是否作为草稿（版本级，与 TemplateRevisionSpec.is_draft 同义），
+  // 不是"模板是否存在草稿"。
+  bool is_draft = 16;
 }
 
 message CreateConfigTemplateResp {
@@ -3067,6 +3070,9 @@ message UpdateConfigTemplateReq {
   string charset = 13;
   string highlight_style = 14;
   string file_mode = 15;
+  // is_draft 表示本次保存的这条版本记录是否作为草稿（版本级，与 TemplateRevisionSpec.is_draft 同义），
+  // 不是"模板是否存在草稿"。
+  bool is_draft = 16;
 }
 
 message UpdateConfigTemplateResp {}

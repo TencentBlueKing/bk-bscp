@@ -127,8 +127,19 @@ func (s *Service) ListConfigTemplate(ctx context.Context, req *pbds.ListConfigTe
 		fullPaths[template.ID] = fmt.Sprintf("%s%s", template.Spec.Path, template.Spec.Name)
 	}
 
+	// 标记配置模板当前是否存在草稿版本，供前端提示存在未发布的草稿修改
+	draftRevisions, err := s.dao.TemplateRevision().ListDraftsByTemplateIDs(grpcKit, req.GetBizId(), templateIDs)
+	if err != nil {
+		return nil, errf.Errorf(errf.DBOpFailed, "%s",
+			i18n.T(grpcKit, "list draft template revisions failed, err: %v", err))
+	}
+	draftMap := make(map[uint32]bool, len(draftRevisions))
+	for _, revision := range draftRevisions {
+		draftMap[revision.Attachment.TemplateID] = true
+	}
+
 	resp.Count = uint32(count)
-	resp.Details = pbct.PbConfigTemplates(configTemplates, fullPaths, releasedMap)
+	resp.Details = pbct.PbConfigTemplates(configTemplates, fullPaths, releasedMap, draftMap)
 
 	return resp, nil
 }
@@ -187,8 +198,9 @@ func (s *Service) ListConfigTemplateRevisions(ctx context.Context,
 	}, nil
 }
 
-// latestConfigTemplateRevision 返回配置模板最新创建的版本。生成、检查、下发都以它为准（见 runConfigTask），
-// 两处必须用同一个查询，否则返回的版本和实际生效的版本可能不一致。模板还没有版本时返回空列表。
+// latestConfigTemplateRevision 返回配置模板最新的正式版本，草稿版本不参与生成、检查与下发。
+// 生成、检查、下发都以它为准（见 runConfigTask），两处必须用同一个查询，
+// 否则返回的版本和实际生效的版本可能不一致。模板还没有正式版本时返回空列表。
 func (s *Service) latestConfigTemplateRevision(kt *kit.Kit, bizID uint32, configTemplate *table.ConfigTemplate) (
 	*pbds.ListTemplateRevisionsResp, error) {
 	templateID := configTemplate.Attachment.TemplateID
@@ -577,12 +589,13 @@ func (s *Service) createTemplateAndRevision(kit *kit.Kit, tx *gen.QueryTx, templ
 	}
 	templateRevision := &table.TemplateRevision{
 		Spec: &table.TemplateRevisionSpec{
-			RevisionName: revisionName,
-			RevisionMemo: req.GetTemplateMemo(),
-			Name:         fileName,
-			Path:         filePath,
-			FileType:     table.Text,
-			FileMode:     table.FileMode(req.GetFileMode()),
+			RevisionName:       revisionName,
+			RevisionMemo:       req.GetTemplateMemo(),
+			Name:               fileName,
+			Path:               filePath,
+			ConfigTemplateName: req.GetTemplateName(),
+			FileType:           table.Text,
+			FileMode:           table.FileMode(req.GetFileMode()),
 			Permission: &table.FilePermission{
 				User:      req.GetUser(),
 				UserGroup: req.GetUserGroup(),
@@ -594,6 +607,7 @@ func (s *Service) createTemplateAndRevision(kit *kit.Kit, tx *gen.QueryTx, templ
 				Md5:       req.GetMd5(),
 			},
 			Charset: table.FileCharset(req.GetCharset()),
+			IsDraft: req.GetIsDraft(),
 		},
 		Attachment: &table.TemplateRevisionAttachment{
 			BizID:           req.GetBizId(),
@@ -1046,6 +1060,7 @@ func (s *Service) PreviewBindProcessInstance(ctx context.Context, req *pbds.Prev
 }
 
 // UpdateConfigTemplate implements pbds.DataServer.
+// nolint:funlen
 func (s *Service) UpdateConfigTemplate(ctx context.Context, req *pbds.UpdateConfigTemplateReq) (*pbds.UpdateConfigTemplateResp, error) {
 	grpcKit := kit.FromGrpcContext(ctx)
 	// 同一业务下不能出现同名的模板
@@ -1075,33 +1090,11 @@ func (s *Service) UpdateConfigTemplate(ctx context.Context, req *pbds.UpdateConf
 			i18n.T(grpcKit, "get template failed, err: %v", err))
 	}
 
-	// 3. 获取最新模板版本文件
-	revision, err := s.dao.TemplateRevision().GetLatestTemplateRevision(grpcKit, req.GetBizId(), template.ID)
-	if err != nil {
-		return nil, errf.Errorf(errf.DBOpFailed, "%s",
-			i18n.T(grpcKit, "get latest template revision failed, err: %v", err))
-	}
-
 	if err = validatePath(grpcKit, req.GetFullPath()); err != nil {
 		return nil, err
 	}
 
 	filePath, fileName := splitFullPath(req.GetFullPath())
-
-	spec := *revision.Spec
-	spec.Path = filePath
-	spec.Name = fileName
-	spec.RevisionName = req.GetRevisionName()
-	spec.RevisionMemo = req.GetRevisionMemo()
-	spec.Charset = table.FileCharset(req.GetCharset())
-	spec.FileMode = table.FileMode(req.GetFileMode())
-	spec.ContentSpec = &table.ContentSpec{Signature: req.GetSign(), ByteSize: req.GetByteSize(), Md5: req.GetMd5()}
-	spec.Permission = &table.FilePermission{User: req.GetUser(), UserGroup: req.GetUserGroup(), Privilege: req.GetPrivilege()}
-	templateRevision := &table.TemplateRevision{
-		Spec:       &spec,
-		Attachment: revision.Attachment,
-		Revision:   &table.CreatedRevision{Creator: grpcKit.User, CreatedAt: now},
-	}
 
 	tx := s.dao.GenQuery().Begin()
 
@@ -1115,45 +1108,83 @@ func (s *Service) UpdateConfigTemplate(ctx context.Context, req *pbds.UpdateConf
 		}
 	}()
 
-	// 生成新的版本文件
-	_, err = s.dao.TemplateRevision().CreateWithTx(grpcKit, tx, templateRevision, true, false)
-	if err != nil {
-		logs.Errorf("create template revision failed, err: %v, rid: %s", err, grpcKit.Rid)
-		if mysqlErr, ok := err.(*mysql.MySQLError); ok && mysqlErr.Number == 1062 {
-			return nil, errf.Errorf(errf.AlreadyExists, "%s",
-				i18n.T(grpcKit, "version number %s already exists. Please change it and try again.",
-					templateRevision.Spec.RevisionName))
-		}
+	// 3. 锁定模板行，串行化同一模板的保存。
+	//    "一个配置模板最多一个草稿版本" 没有唯一索引兜底，必须在事务内先锁定再判断，
+	//    否则并发暂存会各自判定为「无草稿」而各插入一条草稿。
+	if _, err = s.dao.Template().LockByIDWithTx(grpcKit, tx, req.GetBizId(), template.ID); err != nil {
+		logs.Errorf("lock template failed, err: %v, rid: %s", err, grpcKit.Rid)
 		return nil, errf.Errorf(errf.DBOpFailed, "%s",
-			i18n.T(grpcKit, "create template revision failed, err: %v", err))
-	}
-	template.Revision.Reviser = grpcKit.User
-	template.Revision.UpdatedAt = now
-	// 更新模板文件
-	err = s.dao.Template().UpdateWithTx(grpcKit, tx, &table.Template{
-		ID: template.ID,
-		Spec: &table.TemplateSpec{
-			Memo:               req.GetRevisionMemo(),
-			Path:               filePath,
-			Name:               fileName,
-			ConfigTemplateName: req.GetTemplateName(),
-		},
-		Attachment: template.Attachment,
-		Revision:   template.Revision,
-	})
-	if err != nil {
-		logs.Errorf("update template failed, err: %v, rid: %s", err, grpcKit.Rid)
-		return nil, errf.Errorf(errf.DBOpFailed, "%s",
-			i18n.T(grpcKit, "update template failed, err: %v", err))
+			i18n.T(grpcKit, "get template failed, err: %v", err))
 	}
 
-	// 更新配置模板
+	// 4. 事务内查询草稿版本：一个配置模板最多只存在一个草稿版本
+	draft, err := s.dao.TemplateRevision().GetDraftByTemplateIDWithTx(grpcKit, tx, req.GetBizId(), template.ID)
+	hasDraft := err == nil
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		logs.Errorf("get draft template revision failed, err: %v, rid: %s", err, grpcKit.Rid)
+		return nil, errf.Errorf(errf.DBOpFailed, "%s",
+			i18n.T(grpcKit, "get draft template revision failed, err: %v", err))
+	}
+
+	// 5. 确定版本保存方式：不存在草稿时可保存正式版本或暂存草稿，已存在草稿时针对当前草稿版本原地更新
+	action := resolveDraftSaveAction(hasDraft, req.GetIsDraft())
+
+	// 6. 确定本次编辑的基准版本：存在草稿版本时基于草稿版本，否则基于最新的正式版本
+	base := draft
+	if !hasDraft {
+		base, err = s.dao.TemplateRevision().GetLatestTemplateRevision(grpcKit, req.GetBizId(), template.ID)
+		if err != nil {
+			logs.Errorf("get latest template revision failed, err: %v, rid: %s", err, grpcKit.Rid)
+			return nil, errf.Errorf(errf.DBOpFailed, "%s",
+				i18n.T(grpcKit, "get latest template revision failed, err: %v", err))
+		}
+	}
+
+	spec := newConfigTemplateRevisionSpec(req, base, filePath, fileName, action)
+
+	// 7. 版本记录落库：草稿版本转正时原地更新草稿版本，保存草稿时新增草稿版本
+	if err = s.saveConfigTemplateRevision(grpcKit, tx, action, base, spec); err != nil {
+		logs.Errorf("save template revision failed, err: %v, rid: %s", err, grpcKit.Rid)
+		return nil, err
+	}
+
+	// 8. 主表回写：名称、路径只在正式版本上生效（新增正式版本或草稿转正），
+	//    暂存草稿只落在版本记录上，避免主表提前变成草稿里的名称和路径，
+	//    否则 ginclude 按名称查找模板、列表展示路径都会与真正下发的内容错位。
+	if action.isFormal() {
+		template.Revision.Reviser = grpcKit.User
+		template.Revision.UpdatedAt = now
+		// 更新模板文件
+		err = s.dao.Template().UpdateWithTx(grpcKit, tx, &table.Template{
+			ID: template.ID,
+			Spec: &table.TemplateSpec{
+				Memo:               req.GetRevisionMemo(),
+				Path:               filePath,
+				Name:               fileName,
+				ConfigTemplateName: spec.ConfigTemplateName,
+			},
+			Attachment: template.Attachment,
+			Revision:   template.Revision,
+		})
+		if err != nil {
+			logs.Errorf("update template failed, err: %v, rid: %s", err, grpcKit.Rid)
+			return nil, errf.Errorf(errf.DBOpFailed, "%s",
+				i18n.T(grpcKit, "update template failed, err: %v", err))
+		}
+	}
+
+	// 更新配置模板：名称只随正式版本回写，草稿态仅保留高亮风格这类编辑偏好。
+	// 草稿态沿用主表现有名称，既不改名也不清空，同时保证审计记录里的资源名称可用。
+	configTemplateSpec := &table.ConfigTemplateSpec{
+		Name:           configTemplate.Spec.Name,
+		HighlightStyle: table.HighlightStyle(req.GetHighlightStyle()),
+	}
+	if action.isFormal() {
+		configTemplateSpec.Name = spec.ConfigTemplateName
+	}
 	err = s.dao.ConfigTemplate().UpdateWithTx(grpcKit, tx, &table.ConfigTemplate{
-		ID: configTemplate.ID,
-		Spec: &table.ConfigTemplateSpec{
-			Name:           req.GetTemplateName(),
-			HighlightStyle: table.HighlightStyle(req.GetHighlightStyle()),
-		},
+		ID:         configTemplate.ID,
+		Spec:       configTemplateSpec,
 		Attachment: configTemplate.Attachment,
 		Revision: &table.Revision{
 			Reviser:   grpcKit.User,
@@ -1176,6 +1207,153 @@ func (s *Service) UpdateConfigTemplate(ctx context.Context, req *pbds.UpdateConf
 	return &pbds.UpdateConfigTemplateResp{}, nil
 }
 
+// draftSaveAction 描述本次保存动作对版本记录的处理方式
+type draftSaveAction int
+
+const (
+	// draftSaveActionCreateFormal 当前配置模板不存在草稿版本，直接保存新增一条正式版本记录
+	draftSaveActionCreateFormal draftSaveAction = iota
+	// draftSaveActionCreateDraft 当前配置模板不存在草稿版本，暂存草稿新增一条草稿版本记录
+	draftSaveActionCreateDraft
+	// draftSaveActionPromote 当前配置模板已存在草稿版本，保存时原地将草稿版本转为正式版本
+	draftSaveActionPromote
+	// draftSaveActionUpdateDraft 当前配置模板已存在草稿版本，暂存草稿时原地更新当前草稿版本
+	draftSaveActionUpdateDraft
+)
+
+// resolveDraftSaveAction 结合草稿版本是否存在以及本次保存类型，确定版本记录的处理方式。
+// 不存在草稿版本时，新建版本既可以直接保存为正式版本，也可以暂存为草稿版本；
+// 已存在草稿版本时，保存与暂存草稿都针对当前草稿版本原地更新，区别仅在于是否将草稿转为正式版本。
+func resolveDraftSaveAction(hasDraft, saveAsDraft bool) draftSaveAction {
+	if hasDraft {
+		if saveAsDraft {
+			return draftSaveActionUpdateDraft
+		}
+		return draftSaveActionPromote
+	}
+
+	if saveAsDraft {
+		return draftSaveActionCreateDraft
+	}
+
+	return draftSaveActionCreateFormal
+}
+
+// isFormal 本次保存是否产出正式版本，只有正式版本才回写配置模板主表的名称与路径。
+func (a draftSaveAction) isFormal() bool {
+	return a == draftSaveActionCreateFormal || a == draftSaveActionPromote
+}
+
+// newConfigTemplateRevisionSpec 构建本次保存的模板版本内容。
+// 草稿版本转正时未指定版本号则沿用草稿版本原有版本号，避免产生新的版本号。
+func newConfigTemplateRevisionSpec(req *pbds.UpdateConfigTemplateReq, base *table.TemplateRevision,
+	filePath, fileName string, action draftSaveAction) *table.TemplateRevisionSpec {
+
+	spec := *base.Spec
+	spec.Path = filePath
+	spec.Name = fileName
+	spec.RevisionMemo = req.GetRevisionMemo()
+	spec.Charset = table.FileCharset(req.GetCharset())
+	spec.FileMode = table.FileMode(req.GetFileMode())
+	// 配置模板名称只记录在版本上，转正时才回写主表；请求未指定时沿用基准版本的名称，避免把已有名称清空
+	if req.GetTemplateName() != "" {
+		spec.ConfigTemplateName = req.GetTemplateName()
+	}
+	spec.ContentSpec = &table.ContentSpec{Signature: req.GetSign(), ByteSize: req.GetByteSize(), Md5: req.GetMd5()}
+	spec.Permission = &table.FilePermission{User: req.GetUser(), UserGroup: req.GetUserGroup(), Privilege: req.GetPrivilege()}
+	spec.IsDraft = req.GetIsDraft()
+
+	// 草稿版本原地更新（转正或继续暂存）时沿用草稿版本原有版本号；新增版本记录时未指定版本号则由系统生成
+	if req.GetRevisionName() != "" {
+		spec.RevisionName = req.GetRevisionName()
+	} else if action == draftSaveActionCreateFormal || action == draftSaveActionCreateDraft {
+		spec.RevisionName = tools.GenerateRevisionName()
+	}
+
+	return &spec
+}
+
+// saveConfigTemplateRevision 保存模板版本：草稿版本转正或继续暂存时原地更新草稿版本，不产生新的版本记录；
+// 其余场景新增版本记录，新增前先清理历史草稿，保证一个配置模板最多只有一个草稿版本。
+func (s *Service) saveConfigTemplateRevision(kt *kit.Kit, tx *gen.QueryTx, action draftSaveAction,
+	base *table.TemplateRevision, spec *table.TemplateRevisionSpec) error {
+
+	if err := spec.ValidateCreate(kt, false); err != nil {
+		return errf.Errorf(errf.InvalidParameter, "%s", i18n.T(kt, "%s", err.Error()))
+	}
+
+	if action == draftSaveActionPromote || action == draftSaveActionUpdateDraft {
+		// 原地更新草稿版本（转正或继续暂存），保留原有版本记录、版本号与创建信息
+		revision := &table.TemplateRevision{
+			ID:         base.ID,
+			Spec:       spec,
+			Attachment: base.Attachment,
+			Revision:   base.Revision,
+		}
+		if err := s.dao.TemplateRevision().UpdateWithTx(kt, tx, revision); err != nil {
+			logs.Errorf("update template revision failed, err: %v, rid: %s", err, kt.Rid)
+			if mysqlErr, ok := err.(*mysql.MySQLError); ok && mysqlErr.Number == 1062 {
+				return errf.Errorf(errf.AlreadyExists, "%s",
+					i18n.T(kt, "version number %s already exists. Please change it and try again.", spec.RevisionName))
+			}
+			return errf.Errorf(errf.DBOpFailed, "%s",
+				i18n.T(kt, "update template revision failed, err: %v", err))
+		}
+
+		// 清理历史遗留的重复草稿：正常路径只会有一个草稿，并发暂存过的模板可能残留多条，
+		// 转正只更新当前这条，更早的草稿会一直留着并可能被当成编辑态版本。
+		if err := s.dao.TemplateRevision().DeleteOtherDraftsWithTx(kt, tx, base.Attachment.BizID,
+			base.Attachment.TemplateID, base.ID); err != nil {
+			logs.Errorf("delete other draft template revisions failed, err: %v, rid: %s", err, kt.Rid)
+			return errf.Errorf(errf.DBOpFailed, "%s",
+				i18n.T(kt, "delete template revision failed, err: %v", err))
+		}
+		return nil
+	}
+
+	if err := s.dao.TemplateRevision().DeleteDraftForTmplWithTx(kt, tx, base.Attachment.BizID,
+		base.Attachment.TemplateID); err != nil {
+		logs.Errorf("delete template revision draft failed, err: %v, rid: %s", err, kt.Rid)
+		return errf.Errorf(errf.DBOpFailed, "%s",
+			i18n.T(kt, "delete template revision failed, err: %v", err))
+	}
+
+	revision := &table.TemplateRevision{
+		Spec:       spec,
+		Attachment: base.Attachment,
+		Revision:   &table.CreatedRevision{Creator: kt.User, CreatedAt: time.Now().UTC()},
+	}
+	if _, err := s.dao.TemplateRevision().CreateWithTx(kt, tx, revision, true, false); err != nil {
+		logs.Errorf("create template revision failed, err: %v, rid: %s", err, kt.Rid)
+		if mysqlErr, ok := err.(*mysql.MySQLError); ok && mysqlErr.Number == 1062 {
+			return errf.Errorf(errf.AlreadyExists, "%s",
+				i18n.T(kt, "version number %s already exists. Please change it and try again.", spec.RevisionName))
+		}
+		return errf.Errorf(errf.DBOpFailed, "%s",
+			i18n.T(kt, "create template revision failed, err: %v", err))
+	}
+
+	return nil
+}
+
+// resolveDisplayRevision 确定配置模板详情展示用的版本。
+// 展示内容始终以最新的正式版本为准，草稿版本不参与展示与配置下发；
+// 模板仅暂存过草稿、尚无正式版本时，退化为展示草稿版本内容，保证详情可用。
+// hasDraft 表示模板当前是否存在草稿版本，两者都不存在时返回错误。
+func resolveDisplayRevision(draft, formal *table.TemplateRevision) (
+	revision *table.TemplateRevision, hasDraft bool, err error) {
+
+	hasDraft = draft != nil
+	if formal != nil {
+		return formal, hasDraft, nil
+	}
+	if draft != nil {
+		return draft, hasDraft, nil
+	}
+
+	return nil, false, errors.New("no template revision to display")
+}
+
 // GetConfigTemplate implements pbds.DataServer.
 func (s *Service) GetConfigTemplate(ctx context.Context, req *pbds.GetConfigTemplateReq) (*pbds.GetConfigTemplateResp, error) {
 	grpcKit := kit.FromGrpcContext(ctx)
@@ -1194,11 +1372,30 @@ func (s *Service) GetConfigTemplate(ctx context.Context, req *pbds.GetConfigTemp
 			i18n.T(grpcKit, "get template by ID failed, err: %v", err))
 	}
 
-	// 3. 获取最新模板版本文件
-	revision, err := s.dao.TemplateRevision().GetLatestTemplateRevision(grpcKit, req.GetBizId(), template.ID)
+	// 3. 查询草稿版本：草稿版本不参与配置下发，仅用于标识模板当前是否存在未发布的修改
+	draft, err := s.dao.TemplateRevision().GetDraftByTemplateID(grpcKit, req.GetBizId(), template.ID)
 	if err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errf.Errorf(errf.DBOpFailed, "%s",
+				i18n.T(grpcKit, "get draft template revision failed, err: %v", err))
+		}
+		draft = nil
+	}
+
+	// 4. 查询最新正式版本：展示内容以最新的正式版本为准
+	formal, formalErr := s.dao.TemplateRevision().GetLatestTemplateRevision(grpcKit, req.GetBizId(), template.ID)
+	if formalErr != nil {
+		if !errors.Is(formalErr, gorm.ErrRecordNotFound) {
+			return nil, errf.Errorf(errf.DBOpFailed, "%s",
+				i18n.T(grpcKit, "get latest template revision failed, err: %v", formalErr))
+		}
+		formal = nil
+	}
+
+	revision, hasDraft, rErr := resolveDisplayRevision(draft, formal)
+	if rErr != nil {
 		return nil, errf.Errorf(errf.DBOpFailed, "%s",
-			i18n.T(grpcKit, "get latest template revision failed, err: %v", err))
+			i18n.T(grpcKit, "get latest template revision failed, err: %v", formalErr))
 	}
 
 	resp := &pbct.BindTemplate{
@@ -1219,6 +1416,8 @@ func (s *Service) GetConfigTemplate(ctx context.Context, req *pbds.GetConfigTemp
 		FileMode:             string(revision.Spec.FileMode),
 		CcTemplateProcessIds: configTemplate.Attachment.CcTemplateProcessIDs,
 		CcProcessIds:         configTemplate.Attachment.CcProcessIDs,
+		// has_draft 表示该配置模板是否存在未发布的草稿版本，供前端提示，不是"这条版本是草稿"
+		HasDraft: hasDraft,
 	}
 
 	return &pbds.GetConfigTemplateResp{

@@ -746,6 +746,11 @@ func (s *Service) getPBSForCascade(kt *kit.Kit, tx *gen.QueryTx, bindings []*tab
 		b := new(table.TemplateBinding)
 		b.TemplateSetID = tsID
 		for _, tID := range tmpls {
+			// 只有草稿、没有正式版本的模版没有可绑定版本，跳过而不是把 revision id 0 写进绑定关系
+			if allTmplRevisionMap[tID] == 0 {
+				logs.Warnf("template %d has no formal revision, skip it in cascade binding, rid: %s", tID, kt.Rid)
+				continue
+			}
 			b.TemplateRevisions = append(b.TemplateRevisions, &table.TemplateRevisionBinding{
 				TemplateID:         tID,
 				TemplateRevisionID: allTmplRevisionMap[tID],

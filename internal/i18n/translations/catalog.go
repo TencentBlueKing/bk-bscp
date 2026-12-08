@@ -39,92 +39,93 @@ func init() {
 }
 
 var messageKeyToIndex = map[string]int{
-	"%s and %s path file conflict":                             501,
-	"%s sub path is system reserved path, do not allow to use": 419,
-	"%s type not supported":                                    29,
-	"Abnormal":                                                 289,
-	"ConfigCheck":                                              482,
-	"ConfigFile":                                               471,
-	"ConfigGenerate":                                           481,
-	"ConfigPublish":                                            480,
-	"Delete":                                                   484,
-	"Deleted":                                                  287,
-	"Executing":                                                485,
-	"ExecutionFailed":                                          487,
-	"ExecutionSuccessful":                                      486,
-	"Kill":                                                     477,
-	"Managed":                                                  283,
-	"Normal":                                                   286,
-	"NotRunning":                                               280,
-	"PartialFailure":                                           488,
-	"PartiallyManaged":                                         285,
-	"PartiallyRunning":                                         275,
-	"Process":                                                  472,
-	"Register":                                                 478,
-	"Reload":                                                   476,
-	"Reloading":                                                279,
-	"Restart":                                                  475,
-	"Restarting":                                               277,
-	"Running":                                                  274,
-	"Start":                                                    473,
-	"Starting":                                                 276,
-	"StartingManagement":                                       281,
-	"Stop":                                                     474,
-	"Stopping":                                                 278,
-	"StoppingManagement":                                       282,
-	"Unmanaged":                                                284,
-	"Unnamed Version":                                          372,
-	"Unregister":                                               479,
-	"UpdateRegister":                                           483,
-	"Updated":                                                  288,
-	"app %d not found":                                         58,
-	"app %s is not file type":                                  75,
-	"app alias %s already exists":                              53,
-	"app does not exist":                                       294,
-	"app is nil":                                               358,
-	"app name %s already exists":                               52,
-	"app query failed":                                         295,
-	"app related biz %d is not exist":                          60,
-	"app spec is nil":                                          442,
-	"app's type can not be updated":                            444,
-	"appID can not be 0":                                       373,
-	"approval has been revoked, invalid tikcet status: %s": 310,
+	"%s":                           207,
+	"%s and %s path file conflict": 523,
+	"%s sub path is system reserved path, do not allow to use": 441,
+	"%s type not supported":           29,
+	"Abnormal":                        295,
+	"ConfigCheck":                     504,
+	"ConfigFile":                      493,
+	"ConfigGenerate":                  503,
+	"ConfigPublish":                   502,
+	"Delete":                          506,
+	"Deleted":                         293,
+	"Executing":                       507,
+	"ExecutionFailed":                 509,
+	"ExecutionSuccessful":             508,
+	"Kill":                            499,
+	"Managed":                         289,
+	"Normal":                          292,
+	"NotRunning":                      286,
+	"PartialFailure":                  510,
+	"PartiallyManaged":                291,
+	"PartiallyRunning":                281,
+	"Process":                         494,
+	"Register":                        500,
+	"Reload":                          498,
+	"Reloading":                       285,
+	"Restart":                         497,
+	"Restarting":                      283,
+	"Running":                         280,
+	"Start":                           495,
+	"Starting":                        282,
+	"StartingManagement":              287,
+	"Stop":                            496,
+	"Stopping":                        284,
+	"StoppingManagement":              288,
+	"Unmanaged":                       290,
+	"Unnamed Version":                 394,
+	"Unregister":                      501,
+	"UpdateRegister":                  505,
+	"Updated":                         294,
+	"app %d not found":                58,
+	"app %s is not file type":         75,
+	"app alias %s already exists":     53,
+	"app does not exist":              300,
+	"app is nil":                      380,
+	"app name %s already exists":      52,
+	"app query failed":                301,
+	"app related biz %d is not exist": 60,
+	"app spec is nil":                 464,
+	"app's type can not be updated":   466,
+	"appID can not be 0":              395,
+	"approval has been revoked, invalid tikcet status: %s": 316,
 	"at least one config template group is required":       80,
-	"attachment not set":                      407,
-	"attachment should be set":                489,
-	"authorize failed":                        400,
-	"batch %d is not a config generate batch": 117,
-	"batch %s has %s failed task(s) (success %s), please regenerate the config before pushing":                 123,
-	"batch %s is still running (completed %s), please wait for the config generation to finish before pushing": 122,
-	"batch %s total count is 0, there is no task to push":                                                      119,
-	"batch add templates to template sets failed, err: %s":                                                     186,
-	"batch create contents failed, err: %s":                                                                    156,
+	"attachment not set":                      429,
+	"attachment should be set":                511,
+	"authorize failed":                        422,
+	"batch %d is not a config generate batch": 119,
+	"batch %s has %s failed task(s) (success %s), please regenerate the config before pushing":                 125,
+	"batch %s is still running (completed %s), please wait for the config generation to finish before pushing": 124,
+	"batch %s total count is 0, there is no task to push":                                                      121,
+	"batch add templates to template sets failed, err: %s":                                                     190,
+	"batch create contents failed, err: %s":                                                                    158,
 	"batch create of KV config failed, err: %v":                                                                62,
 	"batch delete config items failed":                                                                         18,
 	"batch delete failed":                                                                                      24,
 	"batch delete groups failed":                                                                               20,
-	"batch import of KV config failed, err: %v":                                                                231,
-	"batch process by service templates failed, err: %v":                                                       192,
-	"batch process count by service instances failed, err: %v":                                                 195,
+	"batch import of KV config failed, err: %v":                                                                237,
+	"batch process by service templates failed, err: %v":                                                       196,
+	"batch process count by service instances failed, err: %v":                                                 199,
 	"batch recovery config items failed":                                                                       19,
 	"batch recovery kv failed":                                                                                 43,
-	"batch update app template binding's failed, err: %s":                                                      335,
-	"batch update app template binding's failed, err: %v":                                                      340,
-	"batch update of template permissions failed, err: %s":                                                     343,
-	"batch upsert vault failed, err: %v":                                                                       234,
+	"batch update app template binding's failed, err: %s":                                                      357,
+	"batch update app template binding's failed, err: %v":                                                      362,
+	"batch update of template permissions failed, err: %s":                                                     365,
+	"batch upsert vault failed, err: %v":                                                                       240,
 	"biz id is required":                                                                                       79,
-	"bizID can not be 0":                                                                                       374,
-	"biz_id is required":                                                                                       108,
-	"build process operate task failed, err: %v":                                                               261,
+	"bizID can not be 0":                                                                                       396,
+	"biz_id is required":                                                                                       109,
+	"build process operate task failed, err: %v":                                                               267,
 	"business query failed, err: %v":                                                                           59,
-	"calculate relative path failed, base: %s, dst: %s, err: %v":                                               496,
-	"cc_process_id is required":                                                                                110,
-	"check running config push tasks failed, err: %v":                                                          126,
-	"clearing draft area failed, err: %v":                                                                      233,
+	"calculate relative path failed, base: %s, dst: %s, err: %v":                                               518,
+	"cc_process_id is required":                                                                                111,
+	"check running config push tasks failed, err: %v":                                                          128,
+	"clearing draft area failed, err: %v":                                                                      239,
 	"client ids is empty":                                                                                      17,
-	"commit spec's content is empty":                                                                           451,
-	"commit transaction failed, err: %v":                                                                       208,
-	"config instance not found, biz_id=%d, config_template_id=%d, cc_process_id=%d, module_inst_seq=%d": 150,
+	"commit spec's content is empty":                                                                           473,
+	"commit transaction failed, err: %v":                                                                       214,
+	"config instance not found, biz_id=%d, config_template_id=%d, cc_process_id=%d, module_inst_seq=%d": 152,
 	"config item %s format error":               32,
 	"config item %s json format error":          33,
 	"config item %s kv type error":              30,
@@ -132,418 +133,439 @@ var messageKeyToIndex = map[string]int{
 	"config item %s secret type error, err: %v": 37,
 	"config item %s value error":                38,
 	"config item %s yaml format error":          34,
-	"config payload is nil for task %s":         131,
-	"config payload not found in task":          107,
-	"config template %d version is not the latest, current: %d, latest: %d, please regenerate config": 130,
-	"config template already has running push tasks, please wait for completion":                      127,
-	"config template id is not valid for task %s":                                                     133,
+	"config payload is nil for task %s":         133,
+	"config payload not found in task":          108,
+	"config template %d version is not the latest, current: %d, latest: %d, please regenerate config": 132,
+	"config template %s has no formal revision, draft version can not be delivered":                   99,
+	"config template already has running push tasks, please wait for completion":                      129,
+	"config template id is not valid for task %s":                                                     135,
 	"config template id is required":                                                                  81,
-	"config template version id is not latest":                                                        142,
+	"config template version id is not latest":                                                        144,
 	"config template version id is required":                                                          82,
+	"config templates have no formal revision, draft version can not be delivered: %s":                89,
 	"config templates not found for ids: %s":                                                          92,
-	"content id can not set":                                                                          458,
-	"content signature should be lowercase":                                                           460,
-	"count app %d's config items failed, err: %v":                                                     362,
-	"count applications by environment failed":                                                        355,
-	"count applications under projects failed":                                                        356,
-	"count the number of app configs failed, err: %s":                                                 348,
-	"count the number of kV files that have not been deleted failed, err: %v":                         237,
+	"content id can not set":                                                                          480,
+	"content signature should be lowercase":                                                           482,
+	"count app %d's config items failed, err: %v":                                                     384,
+	"count applications by environment failed":                                                        377,
+	"count applications under projects failed":                                                        378,
+	"count task status failed, err: %v":                                                               341,
+	"count the number of app configs failed, err: %s":                                                 370,
+	"count the number of kV files that have not been deleted failed, err: %v":                         243,
 	"count the number of service configurations failed, err: %s":                                      74,
-	"create app failed, err: %v":                                                                      360,
-	"create batch failed, err: %v":                                                                    125,
-	"create config template failed, err: %v":                                                          182,
-	"create data failed, err: %v":                                                                     359,
-	"create default template configuration space failed, err: %v":                                     188,
-	"create default template set failed, err: %v":                                                     190,
+	"create app failed, err: %v":                                                                      382,
+	"create batch failed, err: %v":                                                                    127,
+	"create config template failed, err: %v":                                                          186,
+	"create data failed, err: %v":                                                                     381,
+	"create default template configuration space failed, err: %v":                                     192,
+	"create default template set failed, err: %v":                                                     194,
 	"create directory failed, err: %v":                                                                3,
-	"create file failed, path: %s, err: %v":                                                           499,
-	"create kv failed, err: %v":                                                                       225,
-	"create parent directory failed, dir: %s, err: %v":                                                498,
-	"create release failed there is a certificate expiration exists":                                  314,
-	"create release failed there is a file conflict":                                                  313,
-	"create run config generation or verification task failed, err: %v":                               148,
-	"create sync cmdb task failed, err: %v":                                                           318,
-	"create task batch failed, err: %v":                                                               252,
-	"create template and revision failed, err: %v":                                                    181,
-	"create template failed, err: %v":                                                                 183,
-	"create template revision failed, err: %v":                                                        185,
+	"create file failed, path: %s, err: %v":                                                           521,
+	"create kv failed, err: %v":                                                                       231,
+	"create parent directory failed, dir: %s, err: %v":                                                520,
+	"create release failed there is a certificate expiration exists":                                  320,
+	"create release failed there is a file conflict":                                                  319,
+	"create run config generation or verification task failed, err: %v":                               150,
+	"create sync cmdb task failed, err: %v":                                                           324,
+	"create task batch failed, err: %v":                                                               258,
+	"create template and revision failed, err: %v":                                                    185,
+	"create template failed, err: %v":                                                                 187,
+	"create template revision failed, err: %v":                                                        189,
 	"create temporary directory failed, err: %v":                                                      4,
-	"db operation failed":                                                                             403,
+	"creators cannot exceed %d":                                                                       340,
+	"creators must be within the base filter range: %s":                                               349,
+	"db operation failed":                                                                             425,
 	"decompress file failed, exceeding the maximum file limit threshold of %d":                        13,
 	"decompress the file. The size of file %s exceeds the maximum limit of %s":                        5,
 	"decompression failed, err: %v":                                                                   6,
-	"default_val %s is not a number type":                                                             492,
+	"default_val %s is not a number type":                                                             514,
 	"delete app failed, err: %v":                                                                      57,
 	"delete app related resources failed, err: %v":                                                    56,
-	"delete config template failed, err: %v":                                                          207,
-	"delete one app template binding instance by app id failed, err: %s":                              155,
-	"delete one app template variable failed, err: %s":                                                157,
-	"delete process instance %d failed, err: %v":                                                      260,
-	"delete template failed, err: %v":                                                                 204,
-	"delete template from all sets failed, err: %v":                                                   206,
+	"delete config template failed, err: %v":                                                          213,
+	"delete one app template binding instance by app id failed, err: %s":                              157,
+	"delete one app template variable failed, err: %s":                                                159,
+	"delete process instance %d failed, err: %v":                                                      266,
+	"delete template failed, err: %v":                                                                 211,
+	"delete template from all sets failed, err: %v":                                                   212,
 	"delete template from template sets failed":                                                       47,
-	"delete template from template sets failed, err: %v":                                              338,
-	"delete template revision failed, err: %v":                                                        205,
-	"dispatch process operate task group failed, err: %v":                                             264,
-	"download template config failed, template id: %d, name: %s, path: %s, err: %v":                   152,
-	"environment application count failed":                                                            354,
-	"environment count failed":                                                                        365,
-	"environment creation failed":                                                                     368,
-	"environment deletion failed":                                                                     367,
-	"environment does not exist":                                                                      218,
-	"environment is nil":                                                                              366,
-	"environment is protected, cannot be deleted":                                                     214,
-	"environment list failed":                                                                         217,
-	"environment name %s already exists":                                                              213,
-	"environment query failed":                                                                        370,
-	"environment update failed":                                                                       369,
-	"expand ginclude failed, err: %v":                                                                 114,
-	"fetch all module details failed, err: %v":                                                        176,
-	"fetch all service template failed, err: %v":                                                      191,
-	"find topo brief failed, err: %v":                                                                 173,
+	"delete template from template sets failed, err: %v":                                              360,
+	"delete template revision failed, err: %v":                                                        209,
+	"dispatch process operate task group failed, err: %v":                                             270,
+	"download template config failed, template id: %d, name: %s, path: %s, err: %v":                   154,
+	"end_time must be within the time range, range start: %s":                                         347,
+	"end_time must not be earlier than start_time":                                                    348,
+	"environment application count failed":                                                            376,
+	"environment count failed":                                                                        387,
+	"environment creation failed":                                                                     390,
+	"environment deletion failed":                                                                     389,
+	"environment does not exist":                                                                      224,
+	"environment is nil":                                                                              388,
+	"environment is protected, cannot be deleted":                                                     220,
+	"environment list failed":                                                                         223,
+	"environment name %s already exists":                                                              219,
+	"environment query failed":                                                                        392,
+	"environment update failed":                                                                       391,
+	"expand ginclude failed, err: %v":                                                                 115,
+	"fetch all module details failed, err: %v":                                                        180,
+	"fetch all service template failed, err: %v":                                                      195,
+	"find topo brief failed, err: %v":                                                                 177,
 	"format error, please check the key: %s":                                                          31,
-	"get 'kv_type' as a string \n\t\tfrom kv.Data failed, err: %v":                                    398,
-	"get a list of expired certificates failed, err: %v":                                              227,
-	"get absolute base path failed, baseDir: %s, err: %v":                                             494,
-	"get absolute destination path failed, path: %s, err: %v":                                         495,
+	"get 'kv_type' as a string \n\t\tfrom kv.Data failed, err: %v":                                    420,
+	"get a list of expired certificates failed, err: %v":                                              233,
+	"get absolute base path failed, baseDir: %s, err: %v":                                             516,
+	"get absolute destination path failed, path: %s, err: %v":                                         517,
 	"get all config templates failed, err: %v":                                                        86,
-	"get app %d's template binding failed, err: %v":                                                   363,
-	"get app fail, key: %s, err: %v":                                                                  223,
+	"get app %d's template binding failed, err: %v":                                                   385,
+	"get app fail, key: %s, err: %v":                                                                  229,
 	"get app failed, err: %v":                                                                         54,
-	"get app template bindings by template set ids, err: %s":                                          334,
-	"get app template bindings by template set ids, err: %v":                                          339,
-	"get batch failed, batch_id: %d, err: %v":                                                         116,
-	"get biz object attributes failed, err: %v":                                                       197,
-	"get common payload failed, err: %v":                                                              104,
-	"get common payload from task failed, err: %v":                                                    326,
-	"get config item failed, err: %v":                                                                 153,
-	"get config template %d failed, err: %v":                                                          128,
-	"get config template by ID failed, err: %v":                                                       198,
-	"get config template by unique key failed, err: %v":                                               178,
+	"get app template bindings by template set ids, err: %s":                                          356,
+	"get app template bindings by template set ids, err: %v":                                          361,
+	"get batch failed, batch_id: %d, err: %v":                                                         118,
+	"get biz object attributes failed, err: %v":                                                       201,
+	"get common payload failed, err: %v":                                                              105,
+	"get common payload from task failed, err: %v":                                                    332,
+	"get config item failed, err: %v":                                                                 155,
+	"get config template %d failed, err: %v":                                                          130,
+	"get config template by ID failed, err: %v":                                                       176,
+	"get config template by unique key failed, err: %v":                                               182,
 	"get config template failed, err: %v":                                                             78,
-	"get default template configuration space failed, err: %v":                                        187,
-	"get default template set failed, err: %v":                                                        189,
-	"get environment by name failed":                                                                  212,
-	"get excluded hook failed, err: %s":                                                               220,
-	"get excluded kv failed, err: %s":                                                                 236,
-	"get key value failed, err: %v":                                                                   228,
-	"get kv (%d) failed, err: %v":                                                                     222,
-	"get latest template revision failed, err: %v":                                                    99,
-	"get latest template revision for config template %d failed, err: %v":                             129,
-	"get permission to apply failed, err: %v":                                                         401,
-	"get process failed, err: %v":                                                                     143,
-	"get process instances by IDs failed, err: %v":                                                    246,
-	"get process instances by process IDs failed, err: %v":                                            239,
+	"get default template configuration space failed, err: %v":                                        191,
+	"get default template set failed, err: %v":                                                        193,
+	"get draft template revision failed, err: %v":                                                     205,
+	"get environment by name failed":                                                                  218,
+	"get excluded hook failed, err: %s":                                                               226,
+	"get excluded kv failed, err: %s":                                                                 242,
+	"get key value failed, err: %v":                                                                   234,
+	"get kv (%d) failed, err: %v":                                                                     228,
+	"get latest template revision failed, err: %v":                                                    100,
+	"get latest template revision for config template %d failed, err: %v":                             131,
+	"get permission to apply failed, err: %v":                                                         423,
+	"get process failed, err: %v":                                                                     145,
+	"get process instances by IDs failed, err: %v":                                                    252,
+	"get process instances by process IDs failed, err: %v":                                            245,
 	"get process instances failed, err: %v":                                                           95,
 	"get processes by operate range failed, err: %v":                                                  84,
-	"get processes failed, err: %v":                                                                   249,
-	"get records greater than the latest released version failed, err: %v":                            163,
-	"get reference template set under this app failed, err: %s":                                       167,
-	"get source batch task data failed, err: %v":                                                      124,
-	"get task batch %d failed, err: %v":                                                               322,
-	"get task batch failed, err: %v":                                                                  135,
-	"get task common payload failed, err: %v":                                                         262,
-	"get task failed, err: %v":                                                                        105,
-	"get template binding relationships through business and service IDs failed, err: %s":             166,
-	"get template by ID failed, err: %v":                                                              203,
-	"get template count failed, err: %v":                                                              394,
+	"get processes failed, err: %v":                                                                   255,
+	"get records greater than the latest released version failed, err: %v":                            165,
+	"get reference template set under this app failed, err: %s":                                       169,
+	"get source batch task data failed, err: %v":                                                      126,
+	"get task batch %d failed, err: %v":                                                               328,
+	"get task batch failed, err: %v":                                                                  137,
+	"get task common payload failed, err: %v":                                                         268,
+	"get task failed, err: %v":                                                                        106,
+	"get template binding relationships through business and service IDs failed, err: %s":             168,
+	"get template by ID failed, err: %v":                                                              210,
+	"get template count failed, err: %v":                                                              416,
 	"get template failed, err: %v":                                                                    97,
-	"get template file failed, err: %v":                                                               316,
-	"get template release failed, err: %v":                                                            390,
-	"get template set count failed, err: %v":                                                          392,
-	"get template set data failed, err: %s":                                                           336,
-	"get template set failed, err: %s":                                                                345,
-	"get template set failed, err: %v":                                                                180,
+	"get template file failed, err: %v":                                                               322,
+	"get template release failed, err: %v":                                                            412,
+	"get template set count failed, err: %v":                                                          414,
+	"get template set data failed, err: %s":                                                           358,
+	"get template set failed, err: %s":                                                                367,
+	"get template set failed, err: %v":                                                                184,
 	"get the current number of service config items failed, err: %v":                                  12,
-	"get the latest released version failed, err: %v":                                                 159,
-	"get the package associated with the app failed, err: %v":                                         315,
-	"get the published config failed, err: %v":                                                        160,
+	"get the latest released version failed, err: %v":                                                 161,
+	"get the package associated with the app failed, err: %v":                                         321,
+	"get the published config failed, err: %v":                                                        162,
 	"gray_percent key must be equal":                                                                  21,
 	"gray_percent value must be a valid percentage (1-99)":                                            22,
-	"grpc status with details failed, err: %v":                                                        402,
-	"hook is nil":                 371,
-	"hook name %s already exists": 219,
-	"id can not be set":           439,
+	"grpc status with details failed, err: %v":                                                        424,
+	"hook is nil":                 393,
+	"hook name %s already exists": 225,
+	"id can not be set":           461,
 	"id is required":              0,
-	"id should be set":            469,
-	"id should not be set":        405,
+	"id should be set":            491,
+	"id should not be set":        427,
 	"if gray_percent groups exist, all groups must contain gray_percent label": 44,
-	"invalid %s format: %v":            328,
-	"invalid app id":                   463,
-	"invalid argument":                 404,
-	"invalid attachment biz id":        467,
-	"invalid attachment project id":    468,
-	"invalid base directory":           493,
-	"invalid binding relationship":     145,
-	"invalid biz id":                   440,
-	"invalid biz_id":                   290,
-	"invalid commit spec's content id": 450,
-	"invalid config item id":           464,
-	"invalid content signature, should be config's sha256 value": 459,
-	"invalid data-type": 448,
-	"invalid environment name, length should be greater than 0":                                                                              436,
-	"invalid environment name, length should be less than or equal to 255":                                                                   437,
-	"invalid environment name, only letters, numbers, underscores and hyphens are allowed,and it must start and end with a letter or number": 438,
-	"invalid environment type":                465,
+	"invalid %s format: %s":            350,
+	"invalid %s format: %v":            334,
+	"invalid app id":                   485,
+	"invalid argument":                 426,
+	"invalid attachment biz id":        489,
+	"invalid attachment project id":    490,
+	"invalid base directory":           515,
+	"invalid binding relationship":     147,
+	"invalid biz id":                   462,
+	"invalid biz_id":                   296,
+	"invalid biz_id: %s":               345,
+	"invalid commit spec's content id": 472,
+	"invalid config item id":           486,
+	"invalid content signature, should be config's sha256 value": 481,
+	"invalid data-type": 470,
+	"invalid environment name, length should be greater than 0":                                                                              458,
+	"invalid environment name, length should be less than or equal to 255":                                                                   459,
+	"invalid environment name, only letters, numbers, underscores and hyphens are allowed,and it must start and end with a letter or number": 460,
+	"invalid environment type":                487,
 	"invalid file name":                       1,
-	"invalid file path":                       497,
-	"invalid memo, length should <= 200":      421,
-	"invalid name %s, name cannot all be '.'": 430,
-	"invalid name %s, only allows Chinese, English, numbers, underscore (_), hyphen (-), dot (.) and space": 431,
-	"invalid name, length should <= 128":                                                 424,
-	"invalid name, length should <= 64":                                                  429,
-	"invalid name, length should >= 1":                                                   423,
-	"invalid name, length should >= 9 and must start with prefix bk_bscp_ (ignore case)": 426,
-	"invalid name: %s, only allows to include Chinese, English,numbers, underscore (_),hyphen (-), and must start and end with Chinese, English, or a number": 428,
-	"invalid name: %s, only allows to include english、numbers、underscore (_), and must start with prefix bk_bscp_ (ignore case)":                              427,
-	"invalid name: %s, only allows to include english、numbers、underscore (_)、hyphen (-), and must start and end with an english、numbers":                      425,
-	"invalid namespace, length should <= 128":                                               433,
-	"invalid namespace, length should >= 1":                                                 432,
-	"invalid origin content signature, should be config's sha256 value":                     461,
-	"invalid path %s, length should <= 1024":                                                410,
-	"invalid path %s, length should >= 1":                                                   409,
-	"invalid path %s, the path must start with '/'":                                         411,
-	"invalid path %s, the pathcannot contain consecutive '/'":                               412,
-	"invalid path, length should <= 256":                                                    414,
-	"invalid path, length should >= 1":                                                      413,
-	"invalid path,path does not conform to the win file path format specification":          415,
-	"invalid publish_status: %s":                                                            299,
-	"invalid reload file path, should <= 128":                                               417,
-	"invalid spec, is nil":                                                                  441,
-	"invalid username, length should <= 32":                                                 435,
-	"invalid username, length should >= 1":                                                  434,
-	"json format error, err: %v":                                                            27,
-	"key should be set":                                                                     470,
-	"keys is required":                                                                      42,
-	"kv type does not match the data type defined in the application":                       224,
-	"latest revision not found for template %d":                                             89,
-	"list app template bindings by app ids failed, err: %s":                                 344,
-	"list applications by environment ids failed":                                           357,
-	"list apps by app ids failed, err: %s":                                                  347,
-	"list config instances by template ID failed, err: %v":                                  171,
-	"list config instances failed, err: %v":                                                 96,
-	"list config item failed, err: %v":                                                      11,
-	"list config templates by CC process ID failed, err: %v":                                240,
-	"list config templates by CC template process ID failed, err: %v":                       241,
-	"list config templates by ids failed, err: %v":                                          91,
-	"list config templates failed, err: %v":                                                 90,
-	"list distinct executors failed, err: %v":                                               320,
-	"list failed tasks from task storage failed, err: %v":                                   271,
-	"list filtered processes failed, err: %v":                                               94,
-	"list kv failed, err: %v":                                                               230,
-	"list latest revisions failed, err: %v":                                                 88,
-	"list proc template failed, err: %v":                                                    193,
-	"list process filter options (CC process IDs) failed, err: %v":                          269,
-	"list process filter options (aliases) failed, err: %v":                                 270,
-	"list process filter options (inner IP) failed, err: %v":                                273,
-	"list process filter options (modules) failed, err: %v":                                 267,
-	"list process filter options (service instances) failed, err: %v":                       268,
-	"list process filter options (sets) failed, err: %v":                                    266,
-	"list process instance failed, err: %v":                                                 196,
-	"list processes by cc process IDs failed, err: %v":                                      200,
-	"list processes by process template IDs failed, err: %v":                                201,
-	"list processes by template process ids failed, err: %v":                                93,
-	"list processes failed for process instance topo, err: %v":                              272,
-	"list processes failed, err: %v":                                                        177,
-	"list service instance failed, err: %v":                                                 194,
-	"list task batch failed, err: %v":                                                       319,
-	"list task failed, err: %v":                                                             118,
-	"list tasks failed, err: %v":                                                            103,
-	"list tasks from task storage failed for status %s, err: %v":                            327,
-	"list tasks from task storage failed, err: %v":                                          323,
-	"list tasks returned nil pagination":                                                    324,
-	"list template config failed, err: %v":                                                  8,
-	"list template revisions by ids failed, err: %v":                                        100,
-	"list template revisions failed, err: %v":                                               71,
-	"list template sets by template set ids failed, err: %s":                                168,
-	"list template sets by template set ids failed, err: %v":                                64,
-	"list template spaces failed, err: %v":                                                  66,
-	"list templates by IDs failed, err: %v":                                                 172,
-	"list templates by tuple failed, err: %v":                                               341,
-	"list templates data failed, err: %s":                                                   350,
-	"list templates failed, err: %v":                                                        15,
-	"list templates of template set failed, err: %v":                                        69,
-	"list templates revisions data failed, err: %s":                                         352,
-	"lists the latest version by template ids failed, err: %s":                              342,
-	"memo is required, can not be empty":                                                    420,
-	"name should be set":                                                                    466,
-	"no available space or packages":                                                        170,
-	"no available topo nodes":                                                               174,
-	"no executable config bindings in the operate range":                                    87,
-	"no permission to approve":                                                              305,
-	"no permission to approve this ticket":                                                  300,
-	"no process instances found for process IDs %v":                                         251,
-	"no process instances found for processes matching operate range":                       245,
-	"no process instances need to operate":                                                  244,
-	"no processes found for biz %d with provided operate range":                             85,
-	"no processes found for biz %d with provided process IDs":                               250,
-	"no scaled down process instances to delete, processID: %d":                             257,
-	"no tasks to create":                                                                    146,
-	"no valid module IDs found":                                                             175,
-	"no valid tasks found for batch %d":                                                     134,
-	"non-gray_percent labels must be consistent across all gray_percent groups":             45,
-	"not a KV type service":                                                                 229,
-	"not legal JSON data":                                                                   26,
-	"not support table config type for now":                                                 445,
-	"obtain the number of configuration items":                                              165,
-	"operate type is not supported: %s":                                                     242,
-	"origin content signature should be lowercase":                                          462,
-	"pass not allowed, current publish status is: %s":                                       306,
-	"path cannot be empty":                                                                  209,
-	"path cannot contain null character":                                                    210,
-	"path contains invalid segment: %s":                                                     211,
-	"payload not found in task":                                                             149,
-	"please fill in the value of configuration item %s first":                               39,
-	"process %d is not in the config template":                                              101,
-	"process cc sync status is %s, no need to update register":                              254,
-	"process config view is not enabled for biz %d":                                         317,
-	"process configs equal to cmdb latest config, no need to update register":               256,
-	"process instances not found for IDs %v":                                                247,
-	"process list is required":                                                              83,
-	"process not found for cc process id: %d":                                               98,
-	"process not found for cc_process_id: %d":                                               112,
-	"process not found for id %d":                                                           248,
-	"process not found in processMap, processID=%d":                                         243,
-	"process payload is nil for task %s":                                                    132,
-	"project creation failed":                                                               378,
-	"project does not exist":                                                                375,
-	"project is nil":                                                                        377,
-	"project is protected, cannot be deleted":                                               291,
-	"project list failed":                                                                   293,
-	"project query failed":                                                                  376,
-	"project update failed":                                                                 379,
-	"publish not allowed, current publish status is: %s":                                    307,
-	"query failed tasks failed, err: %v":                                                    139,
-	"query process by cc_process_id failed, err: %v":                                        111,
-	"query process instance failed, err: %v":                                                113,
-	"read file failed, err: %v":                                                             2,
-	"reason can not empty":                                                                  304,
-	"recover config item failed, err: %v":                                                   162,
-	"recovery failed. A file with the same path exists and is not in a new state":           161,
-	"refresh retry task %s payload failed, err: %v":                                         331,
-	"regenerate task failed, err: %v":                                                       138,
-	"rejected not allowed, current publish status is: %s":                                   303,
-	"release %s is deprecated, can not be revoke":                                           298,
-	"release %s is deprecated, can not be submited":                                         296,
-	"release name %s already exists":                                                        301,
-	"reload file path is not the absolute path":                                             418,
-	"reload file path is required":                                                          416,
-	"remove the template set bound to the app failed, err: %s":                              169,
-	"render template failed, err: %v":                                                       115,
-	"reset counts for retry failed, err: %v":                                                140,
-	"reset task batch counts for retry failed, batchID: %d, err: %v":                        329,
-	"resource name '%s' is prefixed with '%s' is reserved name, which is not allows to use": 422,
-	"retrieve the referenced script failed, err: %s":                                        221,
-	"retry failed task %s failed, err: %v":                                                  333,
-	"retry failed task failed, err: %v":                                                     141,
-	"retry task group %s failed, err: %v":                                                   330,
-	"revision not set":                                                                      408,
-	"revision should be set":                                                                490,
-	"revoked not allowed, current publish status is: %s":                                    302,
-	"same template variable name %s already exists":                                         353,
-	"save kv failed":                                                                        61,
-	"sensitive data is not visible, unable to view actual content":                          25,
-	"sensitive information cannot be exported":                                              16,
-	"set task common payload failed, err: %v":                                               263,
-	"set task group payload failed, err: %v":                                                265,
-	"some processes not found for biz %d":                                                   144,
-	"spec not set":                                                                          406,
-	"spec should be set":                                                                    449,
-	"task batch %d does not exist":                                                          136,
-	"task is nil":                                                                           325,
-	"task not found: %s":                                                                    106,
-	"task storage is not initialized":                                                       321,
-	"task storage not initialized":                                                          102,
-	"template %d is not exist":                                                              388,
-	"template data is empty":                                                                351,
-	"template id in %v is not belong to template set id %d":                                 397,
-	"template id in %v is not exist":                                                        383,
-	"template not match template revision, template_id=%d, template_revision_id=%d":         151,
-	"template release %d is not exist":                                                      389,
-	"template revision id in %v is not exist":                                               385,
-	"template set %d is not exist":                                                          391,
-	"template set %s not found":                                                             68,
-	"template set data is empty":                                                            349,
-	"template set id in %v is not exist":                                                    387,
-	"template space %s not found":                                                           67,
-	"template space id in %v is not exist":                                                  382,
-	"template space id should be set":                                                       491,
-	"template variable %s type error":                                                       50,
-	"template variable name must start with %s":                                             48,
+	"invalid file path":                       519,
+	"invalid memo, length should <= 200":      443,
+	"invalid name %s, name cannot all be '.'": 452,
+	"invalid name %s, only allows Chinese, English, numbers, underscore (_), hyphen (-), dot (.) and space": 453,
+	"invalid name, length should <= 128":                                                 446,
+	"invalid name, length should <= 64":                                                  451,
+	"invalid name, length should >= 1":                                                   445,
+	"invalid name, length should >= 9 and must start with prefix bk_bscp_ (ignore case)": 448,
+	"invalid name: %s, only allows to include Chinese, English,numbers, underscore (_),hyphen (-), and must start and end with Chinese, English, or a number": 450,
+	"invalid name: %s, only allows to include english、numbers、underscore (_), and must start with prefix bk_bscp_ (ignore case)":                              449,
+	"invalid name: %s, only allows to include english、numbers、underscore (_)、hyphen (-), and must start and end with an english、numbers":                      447,
+	"invalid namespace, length should <= 128":                                                        455,
+	"invalid namespace, length should >= 1":                                                          454,
+	"invalid origin content signature, should be config's sha256 value":                              483,
+	"invalid path %s, length should <= 1024":                                                         432,
+	"invalid path %s, length should >= 1":                                                            431,
+	"invalid path %s, the path must start with '/'":                                                  433,
+	"invalid path %s, the pathcannot contain consecutive '/'":                                        434,
+	"invalid path, length should <= 256":                                                             436,
+	"invalid path, length should >= 1":                                                               435,
+	"invalid path,path does not conform to the win file path format specification":                   437,
+	"invalid publish_status: %s":                                                                     305,
+	"invalid reload file path, should <= 128":                                                        439,
+	"invalid spec, is nil":                                                                           463,
+	"invalid username, length should <= 32":                                                          457,
+	"invalid username, length should >= 1":                                                           456,
+	"json format error, err: %v":                                                                     27,
+	"key should be set":                                                                              492,
+	"keys is required":                                                                               42,
+	"kv type does not match the data type defined in the application":                                230,
+	"list app template bindings by app ids failed, err: %s":                                          366,
+	"list applications by environment ids failed":                                                    379,
+	"list apps by app ids failed, err: %s":                                                           369,
+	"list config instances by template ID failed, err: %v":                                           173,
+	"list config instances failed, err: %v":                                                          96,
+	"list config item failed, err: %v":                                                               11,
+	"list config templates by CC process ID failed, err: %v":                                         246,
+	"list config templates by CC template process ID failed, err: %v":                                247,
+	"list config templates by ids failed, err: %v":                                                   91,
+	"list config templates failed, err: %v":                                                          90,
+	"list distinct executors failed, err: %v":                                                        326,
+	"list draft template revisions failed, err: %v":                                                  175,
+	"list failed task detail failed, err: %v":                                                        343,
+	"list failed task for statistics failed, err: %v":                                                342,
+	"list failed task payload failed, err: %v":                                                       351,
+	"list failed tasks from task storage failed, err: %v":                                            277,
+	"list filtered processes failed, err: %v":                                                        94,
+	"list kv failed, err: %v":                                                                        236,
+	"list latest revisions failed, err: %v":                                                          88,
+	"list proc template failed, err: %v":                                                             197,
+	"list process filter options (CC process IDs) failed, err: %v":                                   275,
+	"list process filter options (aliases) failed, err: %v":                                          276,
+	"list process filter options (inner IP) failed, err: %v":                                         279,
+	"list process filter options (modules) failed, err: %v":                                          273,
+	"list process filter options (service instances) failed, err: %v":                                274,
+	"list process filter options (sets) failed, err: %v":                                             272,
+	"list process instance failed, err: %v":                                                          200,
+	"list processes by cc process IDs failed, err: %v":                                               203,
+	"list processes by process template IDs failed, err: %v":                                         204,
+	"list processes by template process ids failed, err: %v":                                         93,
+	"list processes failed for process instance topo, err: %v":                                       278,
+	"list processes failed, err: %v":                                                                 181,
+	"list service instance failed, err: %v":                                                          198,
+	"list task batch failed, err: %v":                                                                325,
+	"list task batch refs failed, err: %v":                                                           352,
+	"list task failed, err: %v":                                                                      120,
+	"list tasks failed, err: %v":                                                                     104,
+	"list tasks from task storage failed for status %s, err: %v":                                     333,
+	"list tasks from task storage failed, err: %v":                                                   329,
+	"list tasks returned nil pagination":                                                             330,
+	"list template config failed, err: %v":                                                           8,
+	"list template revisions by ids failed, err: %v":                                                 101,
+	"list template revisions failed, err: %v":                                                        71,
+	"list template sets by template set ids failed, err: %s":                                         170,
+	"list template sets by template set ids failed, err: %v":                                         64,
+	"list template spaces failed, err: %v":                                                           66,
+	"list templates by IDs failed, err: %v":                                                          174,
+	"list templates by tuple failed, err: %v":                                                        363,
+	"list templates data failed, err: %s":                                                            372,
+	"list templates failed, err: %v":                                                                 15,
+	"list templates of template set failed, err: %v":                                                 69,
+	"list templates revisions data failed, err: %s":                                                  374,
+	"lists the latest version by template ids failed, err: %s":                                       364,
+	"memo is required, can not be empty":                                                             442,
+	"name should be set":                                                                             488,
+	"no available space or packages":                                                                 172,
+	"no available topo nodes":                                                                        178,
+	"no executable config bindings in the operate range":                                             87,
+	"no permission to approve":                                                                       311,
+	"no permission to approve this ticket":                                                           306,
+	"no process instances found for process IDs %v":                                                  257,
+	"no process instances found for processes matching operate range":                                251,
+	"no process instances need to operate":                                                           250,
+	"no processes found for biz %d with provided operate range":                                      85,
+	"no processes found for biz %d with provided process IDs":                                        256,
+	"no scaled down process instances to delete, processID: %d":                                      263,
+	"no tasks to create":                                                                             148,
+	"no valid module IDs found":                                                                      179,
+	"no valid tasks found for batch %d":                                                              136,
+	"non-gray_percent labels must be consistent across all gray_percent groups":                      45,
+	"not a KV type service":                                                                          235,
+	"not legal JSON data":                                                                            26,
+	"not support table config type for now":                                                          467,
+	"obtain the number of configuration items":                                                       167,
+	"operate type is not supported: %s":                                                              248,
+	"origin content signature should be lowercase":                                                   484,
+	"pass not allowed, current publish status is: %s":                                                312,
+	"path cannot be empty":                                                                           215,
+	"path cannot contain null character":                                                             216,
+	"path contains invalid segment: %s":                                                              217,
+	"payload not found in task":                                                                      151,
+	"please fill in the value of configuration item %s first":                                        39,
+	"process %d is not in the config template":                                                       102,
+	"process cc sync status is %s, no need to update register":                                       260,
+	"process config view is not enabled for biz %d":                                                  323,
+	"process configs equal to cmdb latest config, no need to update register":                        262,
+	"process instances not found for IDs %v":                                                         253,
+	"process list is required":                                                                       83,
+	"process not found for cc process id: %d":                                                        98,
+	"process not found for cc_process_id: %d":                                                        113,
+	"process not found for id %d":                                                                    254,
+	"process not found in processMap, processID=%d":                                                  249,
+	"process payload is nil for task %s":                                                             134,
+	"project creation failed":                                                                        400,
+	"project does not exist":                                                                         397,
+	"project is nil":                                                                                 399,
+	"project is protected, cannot be deleted":                                                        297,
+	"project list failed":                                                                            299,
+	"project query failed":                                                                           398,
+	"project update failed":                                                                          401,
+	"publish not allowed, current publish status is: %s":                                             313,
+	"query failed tasks failed, err: %v":                                                             141,
+	"query process by cc_process_id failed, err: %v":                                                 112,
+	"query process instance failed, err: %v":                                                         114,
+	"read file failed, err: %v":                                                                      2,
+	"reason can not empty":                                                                           310,
+	"recover config item failed, err: %v":                                                            164,
+	"recovery failed. A file with the same path exists and is not in a new state":                    163,
+	"refresh cmdb render cache failed, biz_id: %d, err: %v":                                          117,
+	"refresh retry task %s payload failed, err: %v":                                                  337,
+	"regenerate task failed, err: %v":                                                                140,
+	"rejected not allowed, current publish status is: %s":                                            309,
+	"release %s is deprecated, can not be revoke":                                                    304,
+	"release %s is deprecated, can not be submited":                                                  302,
+	"release name %s already exists":                                                                 307,
+	"reload file path is not the absolute path":                                                      440,
+	"reload file path is required":                                                                   438,
+	"remove the template set bound to the app failed, err: %s":                                       171,
+	"render template failed, err: %v":                                                                116,
+	"reset counts for retry failed, err: %v":                                                         142,
+	"reset task batch counts for retry failed, batchID: %d, err: %v":                                 335,
+	"resource name '%s' is prefixed with '%s' is reserved name, which is not allows to use":          444,
+	"retrieve the referenced script failed, err: %s":                                                 227,
+	"retry failed task %s failed, err: %v":                                                           339,
+	"retry failed task failed, err: %v":                                                              143,
+	"retry task group %s failed, err: %v":                                                            336,
+	"revision not set":                                                                               430,
+	"revision should be set":                                                                         512,
+	"revoked not allowed, current publish status is: %s":                                             308,
+	"same template variable name %s already exists":                                                  375,
+	"save kv failed":                                                                                 61,
+	"sensitive data is not visible, unable to view actual content":                                   25,
+	"sensitive information cannot be exported":                                                       16,
+	"set task common payload failed, err: %v":                                                        269,
+	"set task group payload failed, err: %v":                                                         271,
+	"some processes not found for biz %d":                                                            146,
+	"spec not set":                                                                                   428,
+	"spec should be set":                                                                             471,
+	"start_time must be within the time range, range end: %s":                                        346,
+	"task batch %d does not exist":                                                                   138,
+	"task is nil":                                                                                    331,
+	"task not found: %s":                                                                             107,
+	"task storage is not initialized":                                                                327,
+	"task storage not initialized":                                                                   103,
+	"template %d is not exist":                                                                       410,
+	"template data is empty":                                                                         373,
+	"template id in %v is not belong to template set id %d":                                          419,
+	"template id in %v is not exist":                                                                 405,
+	"template not match template revision, template_id=%d, template_revision_id=%d":                  153,
+	"template release %d is not exist":                                                               411,
+	"template revision id in %v is not exist":                                                        407,
+	"template set %d is not exist":                                                                   413,
+	"template set %s not found":                                                                      68,
+	"template set data is empty":                                                                     371,
+	"template set id in %v is not exist":                                                             409,
+	"template space %s not found":                                                                    67,
+	"template space id in %v is not exist":                                                           404,
+	"template space id should be set":                                                                513,
+	"template variable %s type error":                                                                50,
+	"template variable name must start with %s":                                                      48,
 	"template version %s in template file %s\n\t\t\t\thas been removed. Please import the set again": 72,
-	"template_content is required": 109,
-	"the certificate format is incorrect, only X.509 format is supported, err: %v":     41,
-	"the config file %s already exists in this space and cannot be created again":      63,
-	"the config item %s under this service already exists and cannot be created again": 154,
-	"the data has not been deleted":                                                    158,
-	"the default environment under the production space cannot be deleted":             215,
-	"the key type for config item %s cannot be empty":                                  36,
-	"the length of hook ids is %d, it must be within the range of [1,%d]":              23,
-	"the length of template variable ids is %d, it must be within the range of [1,%d]": 49,
+	"template_content is required":                                                                   110,
+	"the certificate format is incorrect, only X.509 format is supported, err: %v":                   41,
+	"the config file %s already exists in this space and cannot be created again":                    63,
+	"the config item %s under this service already exists and cannot be created again":               156,
+	"the data has not been deleted":                                                                  160,
+	"the default environment under the production space cannot be deleted":                           221,
+	"the key type for config item %s cannot be empty":                                                36,
+	"the length of hook ids is %d, it must be within the range of [1,%d]":                            23,
+	"the length of template variable ids is %d, it must be within the range of [1,%d]":               49,
 	"the password of configuration item %s is not complex enough, it must contain at least 3 types of the following: uppercase letters, lowercase letters, numbers and special characters": 40,
-	"the same template name already exists under this %d business: %s":                                                                         179,
+	"the same template name already exists under this %d business: %s":                                                                         183,
 	"the specified type does not match the actual configuration":                                                                               55,
-	"the success task count of batch %s does not match its total count (settled %s), still inconsistent after waiting %s, config push aborted": 121,
+	"the success task count of batch %s does not match its total count (settled %s), still inconsistent after waiting %s, config push aborted": 123,
 	"the template file %s in the template set\n\t\t\t\t%s has been removed. Please import the set again":                                       70,
-	"the total number of app %d's config items(including template and non-template)exceeded the limit %d":                                      364,
+	"the total number of app %d's config items(including template and non-template)exceeded the limit %d":                                      386,
 	"the total number of app %s config items(including template and non-template)exceeded the limit %d":                                        76,
-	"the total number of config items exceeded the limit %d":                                                                                   238,
-	"the total number of config items(including template and non-template)\n\t\t\texceeded the limit %d":                                       164,
-	"the total number of template set %d's templates exceeded the limit %d":                                                                    380,
-	"the total number of template set %s templates exceeded the limit %d":                                                                      346,
-	"the type of config item %s is incorrect":                                                                                                  232,
+	"the total number of config items exceeded the limit %d":                                                                                   244,
+	"the total number of config items(including template and non-template)\n\t\t\texceeded the limit %d":                                       166,
+	"the total number of template set %d's templates exceeded the limit %d":                                                                    402,
+	"the total number of template set %s templates exceeded the limit %d":                                                                      368,
+	"the type of config item %s is incorrect":                                                                                                  238,
 	"the version number %s in the template file %s is not the\n\t\tlatest version. Please import the set again":                                73,
-	"there are duplicate keys %s": 235,
-	"there are still active resources in the environments under this project, cannot be deleted": 292,
-	"there are still app under the environments, please delete the app first":                    216,
-	"there are template sets under the template space, need to delete them first":                393,
-	"there are templates under the template space, need to delete them first":                    395,
-	"there is a release in publishing currently":                                                 297,
-	"there is no template file under this template set":                                          337,
-	"this ticket has been approved, no further processing is required":                           312,
-	"this ticket has been finished, no further processing is required":                           309,
-	"this ticket has been rejected, no further processing is required":                           311,
-	"this ticket has been revoked, no further processing is required":                            308,
+	"there are duplicate keys %s": 241,
+	"there are still active resources in the environments under this project, cannot be deleted": 298,
+	"there are still app under the environments, please delete the app first":                    222,
+	"there are template sets under the template space, need to delete them first":                415,
+	"there are templates under the template space, need to delete them first":                    417,
+	"there is a release in publishing currently":                                                 303,
+	"there is no template file under this template set":                                          359,
+	"this ticket has been approved, no further processing is required":                           318,
+	"this ticket has been finished, no further processing is required":                           315,
+	"this ticket has been rejected, no further processing is required":                           317,
+	"this ticket has been revoked, no further processing is required":                            314,
+	"time range cannot exceed 31 days":                                                           355,
+	"time_range_end must not be earlier than time_range_start":                                   354,
+	"too many failure tasks in the time range, max %d, please narrow it down":                    344,
+	"too many task batches in the time range, max %d, please narrow it down":                     353,
 	"undefined task action":                                             46,
-	"unknown config type: %s":                                           443,
-	"unknown operation type: %s":                                        137,
-	"unsupported app reload type: %s":                                   447,
-	"unsupported config task mode: %v":                                  147,
-	"unsupported config type: %s":                                       446,
-	"unsupported file charset: %s":                                      456,
-	"unsupported file format: %s":                                       454,
-	"unsupported file mode: %s":                                         455,
-	"unsupported highlight style: %s":                                   457,
-	"unsupported managed status for delete: %s":                         258,
-	"unsupported process state for delete: status=%s managedStatus=%s":  259,
+	"unknown config type: %s":                                           465,
+	"unknown operation type: %s":                                        139,
+	"unsupported app reload type: %s":                                   469,
+	"unsupported config task mode: %v":                                  149,
+	"unsupported config type: %s":                                       468,
+	"unsupported file charset: %s":                                      478,
+	"unsupported file format: %s":                                       476,
+	"unsupported file mode: %s":                                         477,
+	"unsupported highlight style: %s":                                   479,
+	"unsupported managed status for delete: %s":                         264,
+	"unsupported process state for delete: status=%s managedStatus=%s":  265,
 	"unsupported variable type: %s":                                     51,
-	"update app failed, err: %s":                                        361,
+	"update app failed, err: %s":                                        383,
 	"update app template binding failed, err: %v":                       65,
-	"update config template failed, err: %v":                            199,
-	"update kv failed, err: %v":                                         226,
-	"update process cc sync status failed, err: %v":                     255,
-	"update process instance status failed, err: %v":                    253,
-	"update retry task %s payload failed, err: %v":                      332,
-	"update template failed, err: %v":                                   202,
+	"update config template failed, err: %v":                            202,
+	"update kv failed, err: %v":                                         232,
+	"update process cc sync status failed, err: %v":                     261,
+	"update process instance status failed, err: %v":                    259,
+	"update retry task %s payload failed, err: %v":                      338,
+	"update template failed, err: %v":                                   206,
+	"update template revision failed, err: %v":                          208,
 	"upload completed":                                                  9,
 	"upload completed, %d failed":                                       10,
 	"upload failed, please make sure the file size does not exceed %s":  14,
 	"upload file failed, err: %v":                                       7,
 	"validate page parameters failed, err: %v":                          77,
-	"validate template releases exist failed, err: %v":                  384,
-	"validate template sets exist failed, err: %v":                      386,
-	"validate templates exist failed, err: %v":                          381,
-	"validate templates in a template set failed, err: %v":              396,
-	"value type assertion failed, err: %v":                              399,
-	"verify Unix file paths failed, path: %s, err: %v":                  453,
-	"verify Windows file paths failed, path: %s, err: %v":               452,
-	"version number %s already exists. Please change it and try again.": 184,
-	"waiting for tasks of batch %s to settle is canceled, err: %v":      120,
-	"write file failed, path: %s, err: %v":                              500,
+	"validate template releases exist failed, err: %v":                  406,
+	"validate template sets exist failed, err: %v":                      408,
+	"validate templates exist failed, err: %v":                          403,
+	"validate templates in a template set failed, err: %v":              418,
+	"value type assertion failed, err: %v":                              421,
+	"verify Unix file paths failed, path: %s, err: %v":                  475,
+	"verify Windows file paths failed, path: %s, err: %v":               474,
+	"version number %s already exists. Please change it and try again.": 188,
+	"waiting for tasks of batch %s to settle is canceled, err: %v":      122,
+	"write file failed, path: %s, err: %v":                              522,
 	"yaml format error, err: %v":                                        28,
 }
 
-var enIndex = []uint32{ // 503 elements
+var enIndex = []uint32{ // 525 elements
 	// Entry 0 - 1F
 	0x00000000, 0x0000000f, 0x00000021, 0x0000003e,
 	0x00000062, 0x00000090, 0x000000df, 0x00000100,
@@ -569,126 +591,133 @@ var enIndex = []uint32{ // 503 elements
 	0x00000d5c, 0x00000dc4, 0x00000df0, 0x00000e17,
 	0x00000e2a, 0x00000e59, 0x00000e78, 0x00000e9f,
 	0x00000eb8, 0x00000eea, 0x00000f27, 0x00000f53,
-	0x00000f86, 0x00000faf, 0x00000fdc, 0x00001005,
-	0x00001035, 0x0000105f, 0x00001099, 0x000010c4,
+	0x00000f86, 0x00000faf, 0x00001003, 0x0000102c,
+	0x0000105c, 0x00001086, 0x000010c0, 0x000010eb,
 	// Entry 60 - 7F
-	0x000010ed, 0x00001116, 0x00001136, 0x00001161,
-	0x00001191, 0x000011c3, 0x000011ef, 0x0000120c,
-	0x0000122a, 0x00001250, 0x0000126c, 0x00001282,
-	0x000012a3, 0x000012b6, 0x000012d3, 0x000012ed,
-	0x0000131f, 0x0000134a, 0x00001374, 0x00001397,
-	0x000013ba, 0x000013e8, 0x00001413, 0x00001430,
-	0x00001467, 0x000014aa, 0x0000153c, 0x000015ab,
-	0x0000160d, 0x0000163b, 0x0000165b, 0x0000168e,
+	0x00001114, 0x0000113d, 0x0000115d, 0x00001188,
+	0x000011d9, 0x00001209, 0x0000123b, 0x00001267,
+	0x00001284, 0x000012a2, 0x000012c8, 0x000012e4,
+	0x000012fa, 0x0000131b, 0x0000132e, 0x0000134b,
+	0x00001365, 0x00001397, 0x000013c2, 0x000013ec,
+	0x0000140f, 0x00001432, 0x0000146e, 0x0000149c,
+	0x000014c7, 0x000014e4, 0x0000151b, 0x0000155e,
+	0x000015f0, 0x0000165f, 0x000016c1, 0x000016ef,
 	// Entry 80 - 9F
-	0x000016d9, 0x00001706, 0x00001750, 0x000017b9,
-	0x000017de, 0x00001804, 0x00001833, 0x00001858,
-	0x0000187a, 0x0000189a, 0x000018b8, 0x000018db,
-	0x00001901, 0x0000192b, 0x00001950, 0x00001979,
-	0x00001998, 0x000019bf, 0x000019dc, 0x000019ef,
-	0x00001a13, 0x00001a58, 0x00001a72, 0x00001ae0,
-	0x00001b34, 0x00001b8e, 0x00001bb1, 0x00001c05,
-	0x00001c4b, 0x00001c74, 0x00001ca8, 0x00001cc6,
+	0x0000170f, 0x00001742, 0x0000178d, 0x000017ba,
+	0x00001804, 0x0000186d, 0x00001892, 0x000018b8,
+	0x000018e7, 0x0000190c, 0x0000192e, 0x0000194e,
+	0x0000196c, 0x0000198f, 0x000019b5, 0x000019df,
+	0x00001a04, 0x00001a2d, 0x00001a4c, 0x00001a73,
+	0x00001a90, 0x00001aa3, 0x00001ac7, 0x00001b0c,
+	0x00001b26, 0x00001b94, 0x00001be8, 0x00001c42,
+	0x00001c65, 0x00001cb9, 0x00001cff, 0x00001d28,
 	// Entry A0 - BF
-	0x00001cf9, 0x00001d25, 0x00001d71, 0x00001d98,
-	0x00001de0, 0x00001e42, 0x00001e6b, 0x00001ec2,
-	0x00001eff, 0x00001f39, 0x00001f75, 0x00001f94,
-	0x00001fcc, 0x00001ff5, 0x00002018, 0x00002030,
-	0x0000204a, 0x00002076, 0x00002098, 0x000020cd,
-	0x00002114, 0x00002138, 0x00002168, 0x00002192,
-	0x000021b5, 0x000021fa, 0x00002226, 0x0000225e,
-	0x0000229a, 0x000022d9, 0x00002305, 0x00002334,
+	0x00001d5c, 0x00001d7a, 0x00001dad, 0x00001dd9,
+	0x00001e25, 0x00001e4c, 0x00001e94, 0x00001ef6,
+	0x00001f1f, 0x00001f76, 0x00001fb3, 0x00001fed,
+	0x00002029, 0x00002048, 0x00002080, 0x000020a9,
+	0x000020da, 0x00002107, 0x0000212a, 0x00002142,
+	0x0000215c, 0x00002188, 0x000021aa, 0x000021df,
+	0x00002226, 0x0000224a, 0x0000227a, 0x000022a4,
+	0x000022c7, 0x0000230c, 0x00002338, 0x00002370,
 	// Entry C0 - DF
-	0x00002362, 0x00002398, 0x000023be, 0x000023e7,
-	0x00002423, 0x0000244c, 0x00002479, 0x000024a6,
-	0x000024d0, 0x00002504, 0x0000253e, 0x00002561,
-	0x00002587, 0x000025aa, 0x000025d6, 0x00002607,
-	0x00002631, 0x00002657, 0x0000266c, 0x0000268f,
-	0x000026b4, 0x000026d3, 0x000026f9, 0x00002725,
-	0x0000276a, 0x000027b2, 0x000027ca, 0x000027e5,
-	0x00002804, 0x00002829, 0x0000285b, 0x0000287d,
+	0x000023ac, 0x000023eb, 0x00002417, 0x00002446,
+	0x00002474, 0x000024aa, 0x000024d0, 0x000024f9,
+	0x00002535, 0x0000255e, 0x0000258b, 0x000025b5,
+	0x000025e9, 0x00002623, 0x00002652, 0x00002675,
+	0x0000267b, 0x000026a7, 0x000026d3, 0x000026f9,
+	0x0000271c, 0x0000274d, 0x00002777, 0x0000279d,
+	0x000027b2, 0x000027d5, 0x000027fa, 0x00002819,
+	0x0000283f, 0x0000286b, 0x000028b0, 0x000028f8,
 	// Entry E0 - FF
-	0x000028a2, 0x000028e2, 0x000028ff, 0x0000291c,
-	0x00002952, 0x00002973, 0x00002989, 0x000029a4,
-	0x000029d1, 0x000029fc, 0x00002a23, 0x00002a49,
-	0x00002a68, 0x00002a8b, 0x00002ad6, 0x00002b10,
-	0x00002b48, 0x00002b82, 0x00002bc5, 0x00002bea,
-	0x00002c1b, 0x00002c40, 0x00002c80, 0x00002cb0,
-	0x00002cda, 0x00002cf9, 0x00002d1a, 0x00002d55,
-	0x00002d86, 0x00002dab, 0x00002ddd, 0x00002e19,
+	0x00002910, 0x0000292b, 0x0000294a, 0x0000296f,
+	0x000029a1, 0x000029c3, 0x000029e8, 0x00002a28,
+	0x00002a45, 0x00002a62, 0x00002a98, 0x00002ab9,
+	0x00002acf, 0x00002aea, 0x00002b17, 0x00002b42,
+	0x00002b69, 0x00002b8f, 0x00002bae, 0x00002bd1,
+	0x00002c1c, 0x00002c56, 0x00002c8e, 0x00002cc8,
+	0x00002d0b, 0x00002d30, 0x00002d61, 0x00002d86,
+	0x00002dc6, 0x00002df6, 0x00002e20, 0x00002e3f,
 	// Entry 100 - 11F
-	0x00002e4a, 0x00002e92, 0x00002ecf, 0x00002efc,
-	0x00002f43, 0x00002f74, 0x00002fa2, 0x00002fcd,
-	0x00002ff8, 0x0000302f, 0x00003059, 0x0000308f,
-	0x000030c8, 0x0000310b, 0x0000314b, 0x00003184,
-	0x000031bb, 0x000031f7, 0x00003231, 0x00003239,
-	0x0000324a, 0x00003253, 0x0000325e, 0x00003267,
-	0x00003271, 0x0000327c, 0x0000328f, 0x000032a2,
-	0x000032aa, 0x000032b4, 0x000032c5, 0x000032cc,
+	0x00002e60, 0x00002e9b, 0x00002ecc, 0x00002ef1,
+	0x00002f23, 0x00002f5f, 0x00002f90, 0x00002fd8,
+	0x00003015, 0x00003042, 0x00003089, 0x000030ba,
+	0x000030e8, 0x00003113, 0x0000313e, 0x00003175,
+	0x0000319f, 0x000031d5, 0x0000320e, 0x00003251,
+	0x00003291, 0x000032ca, 0x00003301, 0x0000333d,
+	0x00003377, 0x0000337f, 0x00003390, 0x00003399,
+	0x000033a4, 0x000033ad, 0x000033b7, 0x000033c2,
 	// Entry 120 - 13F
-	0x000032d4, 0x000032dc, 0x000032e5, 0x000032f4,
-	0x0000331c, 0x00003377, 0x0000338b, 0x0000339e,
-	0x000033af, 0x000033e0, 0x0000340b, 0x0000343a,
-	0x00003458, 0x0000347d, 0x0000349f, 0x000034d5,
-	0x0000350c, 0x00003521, 0x0000353a, 0x0000356d,
-	0x000035a3, 0x000035e3, 0x00003624, 0x0000365c,
-	0x0000369d, 0x000036de, 0x0000370d, 0x0000374c,
-	0x00003787, 0x000037ac, 0x000037dd, 0x00003806,
+	0x000033d5, 0x000033e8, 0x000033f0, 0x000033fa,
+	0x0000340b, 0x00003412, 0x0000341a, 0x00003422,
+	0x0000342b, 0x0000343a, 0x00003462, 0x000034bd,
+	0x000034d1, 0x000034e4, 0x000034f5, 0x00003526,
+	0x00003551, 0x00003580, 0x0000359e, 0x000035c3,
+	0x000035e5, 0x0000361b, 0x00003652, 0x00003667,
+	0x00003680, 0x000036b3, 0x000036e9, 0x00003729,
+	0x0000376a, 0x000037a2, 0x000037e3, 0x00003824,
 	// Entry 140 - 15F
-	0x00003829, 0x00003854, 0x00003874, 0x0000389c,
-	0x000038cc, 0x000038ef, 0x000038fb, 0x0000392b,
-	0x0000396c, 0x00003988, 0x000039cd, 0x000039f7,
-	0x00003a2b, 0x00003a5e, 0x00003a89, 0x00003ac3,
-	0x00003afa, 0x00003b23, 0x00003b55, 0x00003b8b,
-	0x00003bc5, 0x00003bfc, 0x00003c27, 0x00003c63,
-	0x00003c9b, 0x00003cd4, 0x00003cf8, 0x00003d42,
-	0x00003d6a, 0x00003d9d, 0x00003db8, 0x00003ddf,
+	0x00003853, 0x00003892, 0x000038cd, 0x000038f2,
+	0x00003923, 0x0000394c, 0x0000396f, 0x0000399a,
+	0x000039ba, 0x000039e2, 0x00003a12, 0x00003a35,
+	0x00003a41, 0x00003a71, 0x00003ab2, 0x00003ace,
+	0x00003b13, 0x00003b3d, 0x00003b71, 0x00003ba4,
+	0x00003bcf, 0x00003bec, 0x00003c11, 0x00003c44,
+	0x00003c6f, 0x00003cba, 0x00003cd0, 0x00003d0b,
+	0x00003d46, 0x00003d73, 0x00003da8, 0x00003dc4,
 	// Entry 160 - 17F
-	0x00003df6, 0x00003e27, 0x00003e58, 0x00003e7d,
-	0x00003ea6, 0x00003ecf, 0x00003efb, 0x00003f06,
-	0x00003f25, 0x00003f43, 0x00003f61, 0x00003f93,
-	0x00003fc7, 0x00004031, 0x0000404a, 0x0000405d,
-	0x00004079, 0x00004095, 0x000040af, 0x000040c8,
-	0x000040d4, 0x000040e4, 0x000040f7, 0x0000410a,
-	0x00004121, 0x00004136, 0x00004145, 0x0000415d,
-	0x00004173, 0x000041bf, 0x000041eb, 0x00004213,
+	0x00003df0, 0x00003e18, 0x00003e62, 0x00003e9b,
+	0x00003ebc, 0x00003ef6, 0x00003f2d, 0x00003f56,
+	0x00003f88, 0x00003fbe, 0x00003ff8, 0x0000402f,
+	0x0000405a, 0x00004096, 0x000040ce, 0x00004107,
+	0x0000412b, 0x00004175, 0x0000419d, 0x000041d0,
+	0x000041eb, 0x00004212, 0x00004229, 0x0000425a,
+	0x0000428b, 0x000042b0, 0x000042d9, 0x00004302,
+	0x0000432e, 0x00004339, 0x00004358, 0x00004376,
 	// Entry 180 - 19F
-	0x00004235, 0x00004269, 0x00004294, 0x000042c4,
-	0x000042ea, 0x00004306, 0x0000432a, 0x00004352,
-	0x00004372, 0x0000439c, 0x000043e8, 0x0000440e,
-	0x00004456, 0x0000448e, 0x000044ca, 0x00004507,
-	0x0000452f, 0x00004540, 0x0000456b, 0x00004597,
-	0x000045ab, 0x000045bc, 0x000045d1, 0x000045de,
-	0x000045f1, 0x00004602, 0x00004629, 0x00004653,
-	0x00004684, 0x000046bf, 0x000046e0, 0x00004703,
+	0x00004394, 0x000043c6, 0x000043fa, 0x00004464,
+	0x0000447d, 0x00004490, 0x000044ac, 0x000044c8,
+	0x000044e2, 0x000044fb, 0x00004507, 0x00004517,
+	0x0000452a, 0x0000453d, 0x00004554, 0x00004569,
+	0x00004578, 0x00004590, 0x000045a6, 0x000045f2,
+	0x0000461e, 0x00004646, 0x00004668, 0x0000469c,
+	0x000046c7, 0x000046f7, 0x0000471d, 0x00004739,
+	0x0000475d, 0x00004785, 0x000047a5, 0x000047cf,
 	// Entry 1A0 - 1BF
-	0x00004750, 0x0000476d, 0x00004795, 0x000047bf,
-	0x000047fb, 0x0000481e, 0x00004841, 0x0000489d,
-	0x000048be, 0x000048e1, 0x0000496f, 0x000049c2,
-	0x00004a44, 0x00004adf, 0x00004b01, 0x00004b2c,
-	0x00004b95, 0x00004bbb, 0x00004be3, 0x00004c08,
-	0x00004c2e, 0x00004c68, 0x00004cad, 0x00004d34,
-	0x00004d46, 0x00004d55, 0x00004d6a, 0x00004d7a,
-	0x00004d95, 0x00004db3, 0x00004dd9, 0x00004df8,
+	0x0000481b, 0x00004841, 0x00004889, 0x000048c1,
+	0x000048fd, 0x0000493a, 0x00004962, 0x00004973,
+	0x0000499e, 0x000049ca, 0x000049de, 0x000049ef,
+	0x00004a04, 0x00004a11, 0x00004a24, 0x00004a35,
+	0x00004a5c, 0x00004a86, 0x00004ab7, 0x00004af2,
+	0x00004b13, 0x00004b36, 0x00004b83, 0x00004ba0,
+	0x00004bc8, 0x00004bf2, 0x00004c2e, 0x00004c51,
+	0x00004c74, 0x00004cd0, 0x00004cf1, 0x00004d14,
 	// Entry 1C0 - 1DF
-	0x00004e1b, 0x00004e2d, 0x00004e40, 0x00004e61,
-	0x00004e80, 0x00004eba, 0x00004ef1, 0x00004f10,
-	0x00004f2d, 0x00004f4d, 0x00004f70, 0x00004f87,
-	0x00004fc2, 0x00004fe8, 0x0000502a, 0x00005057,
-	0x00005066, 0x0000507d, 0x00005096, 0x000050a9,
-	0x000050c3, 0x000050e1, 0x000050f2, 0x00005104,
-	0x0000510f, 0x00005117, 0x0000511d, 0x00005122,
-	0x0000512a, 0x00005131, 0x00005136, 0x0000513f,
+	0x00004da2, 0x00004df5, 0x00004e77, 0x00004f12,
+	0x00004f34, 0x00004f5f, 0x00004fc8, 0x00004fee,
+	0x00005016, 0x0000503b, 0x00005061, 0x0000509b,
+	0x000050e0, 0x00005167, 0x00005179, 0x00005188,
+	0x0000519d, 0x000051ad, 0x000051c8, 0x000051e6,
+	0x0000520c, 0x0000522b, 0x0000524e, 0x00005260,
+	0x00005273, 0x00005294, 0x000052b3, 0x000052ed,
+	0x00005324, 0x00005343, 0x00005360, 0x00005380,
 	// Entry 1E0 - 1FF
-	0x0000514a, 0x00005158, 0x00005167, 0x00005173,
-	0x00005182, 0x00005189, 0x00005193, 0x000051a7,
-	0x000051b7, 0x000051c6, 0x000051df, 0x000051f6,
-	0x00005216, 0x0000523d, 0x00005254, 0x0000528e,
-	0x000052cc, 0x00005310, 0x00005322, 0x00005359,
-	0x00005385, 0x000053b0, 0x000053d3,
-} // Size: 2036 bytes
+	0x000053a3, 0x000053ba, 0x000053f5, 0x0000541b,
+	0x0000545d, 0x0000548a, 0x00005499, 0x000054b0,
+	0x000054c9, 0x000054dc, 0x000054f6, 0x00005514,
+	0x00005525, 0x00005537, 0x00005542, 0x0000554a,
+	0x00005550, 0x00005555, 0x0000555d, 0x00005564,
+	0x00005569, 0x00005572, 0x0000557d, 0x0000558b,
+	0x0000559a, 0x000055a6, 0x000055b5, 0x000055bc,
+	0x000055c6, 0x000055da, 0x000055ea, 0x000055f9,
+	// Entry 200 - 21F
+	0x00005612, 0x00005629, 0x00005649, 0x00005670,
+	0x00005687, 0x000056c1, 0x000056ff, 0x00005743,
+	0x00005755, 0x0000578c, 0x000057b8, 0x000057e3,
+	0x00005806,
+} // Size: 2124 bytes
 
-const enData string = "" + // Size: 21459 bytes
+const enData string = "" + // Size: 22534 bytes
 	"\x02id is required\x02invalid file name\x02read file failed, err: %[1]v" +
 	"\x02create directory failed, err: %[1]v\x02create temporary directory fa" +
 	"iled, err: %[1]v\x02decompress the file. The size of file %[1]s exceeds " +
@@ -749,182 +778,198 @@ const enData string = "" + // Size: 21459 bytes
 	"d, err: %[1]v\x02no processes found for biz %[1]d with provided operate " +
 	"range\x02get all config templates failed, err: %[1]v\x02no executable co" +
 	"nfig bindings in the operate range\x02list latest revisions failed, err:" +
-	" %[1]v\x02latest revision not found for template %[1]d\x02list config te" +
-	"mplates failed, err: %[1]v\x02list config templates by ids failed, err: " +
-	"%[1]v\x02config templates not found for ids: %[1]s\x02list processes by " +
-	"template process ids failed, err: %[1]v\x02list filtered processes faile" +
-	"d, err: %[1]v\x02get process instances failed, err: %[1]v\x02list config" +
-	" instances failed, err: %[1]v\x02get template failed, err: %[1]v\x02proc" +
-	"ess not found for cc process id: %[1]d\x02get latest template revision f" +
-	"ailed, err: %[1]v\x02list template revisions by ids failed, err: %[1]v" +
-	"\x02process %[1]d is not in the config template\x02task storage not init" +
-	"ialized\x02list tasks failed, err: %[1]v\x02get common payload failed, e" +
-	"rr: %[1]v\x02get task failed, err: %[1]v\x02task not found: %[1]s\x02con" +
-	"fig payload not found in task\x02biz_id is required\x02template_content " +
-	"is required\x02cc_process_id is required\x02query process by cc_process_" +
-	"id failed, err: %[1]v\x02process not found for cc_process_id: %[1]d\x02q" +
-	"uery process instance failed, err: %[1]v\x02expand ginclude failed, err:" +
-	" %[1]v\x02render template failed, err: %[1]v\x02get batch failed, batch_" +
-	"id: %[1]d, err: %[2]v\x02batch %[1]d is not a config generate batch\x02l" +
-	"ist task failed, err: %[1]v\x02batch %[1]s total count is 0, there is no" +
-	" task to push\x02waiting for tasks of batch %[1]s to settle is canceled," +
-	" err: %[2]v\x02the success task count of batch %[1]s does not match its " +
-	"total count (settled %[2]s), still inconsistent after waiting %[3]s, con" +
-	"fig push aborted\x02batch %[1]s is still running (completed %[2]s), plea" +
-	"se wait for the config generation to finish before pushing\x02batch %[1]" +
-	"s has %[2]s failed task(s) (success %[3]s), please regenerate the config" +
-	" before pushing\x02get source batch task data failed, err: %[1]v\x02crea" +
-	"te batch failed, err: %[1]v\x02check running config push tasks failed, e" +
-	"rr: %[1]v\x02config template already has running push tasks, please wait" +
-	" for completion\x02get config template %[1]d failed, err: %[2]v\x02get l" +
-	"atest template revision for config template %[1]d failed, err: %[2]v\x02" +
-	"config template %[1]d version is not the latest, current: %[2]d, latest:" +
-	" %[3]d, please regenerate config\x02config payload is nil for task %[1]s" +
-	"\x02process payload is nil for task %[1]s\x02config template id is not v" +
-	"alid for task %[1]s\x02no valid tasks found for batch %[1]d\x02get task " +
-	"batch failed, err: %[1]v\x02task batch %[1]d does not exist\x02unknown o" +
-	"peration type: %[1]s\x02regenerate task failed, err: %[1]v\x02query fail" +
-	"ed tasks failed, err: %[1]v\x02reset counts for retry failed, err: %[1]v" +
-	"\x02retry failed task failed, err: %[1]v\x02config template version id i" +
-	"s not latest\x02get process failed, err: %[1]v\x02some processes not fou" +
-	"nd for biz %[1]d\x02invalid binding relationship\x02no tasks to create" +
-	"\x02unsupported config task mode: %[1]v\x02create run config generation " +
-	"or verification task failed, err: %[1]v\x02payload not found in task\x02" +
-	"config instance not found, biz_id=%[1]d, config_template_id=%[2]d, cc_pr" +
-	"ocess_id=%[3]d, module_inst_seq=%[4]d\x02template not match template rev" +
-	"ision, template_id=%[1]d, template_revision_id=%[2]d\x02download templat" +
-	"e config failed, template id: %[1]d, name: %[2]s, path: %[3]s, err: %[4]" +
-	"v\x02get config item failed, err: %[1]v\x02the config item %[1]s under t" +
-	"his service already exists and cannot be created again\x02delete one app" +
-	" template binding instance by app id failed, err: %[1]s\x02batch create " +
-	"contents failed, err: %[1]s\x02delete one app template variable failed, " +
-	"err: %[1]s\x02the data has not been deleted\x02get the latest released v" +
-	"ersion failed, err: %[1]v\x02get the published config failed, err: %[1]v" +
-	"\x02recovery failed. A file with the same path exists and is not in a ne" +
-	"w state\x02recover config item failed, err: %[1]v\x02get records greater" +
-	" than the latest released version failed, err: %[1]v\x02the total number" +
-	" of config items(including template and non-template)\x0a\x09\x09\x09exc" +
-	"eeded the limit %[1]d\x02obtain the number of configuration items\x02get" +
-	" template binding relationships through business and service IDs failed," +
-	" err: %[1]s\x02get reference template set under this app failed, err: %[" +
-	"1]s\x02list template sets by template set ids failed, err: %[1]s\x02remo" +
-	"ve the template set bound to the app failed, err: %[1]s\x02no available " +
-	"space or packages\x02list config instances by template ID failed, err: %" +
-	"[1]v\x02list templates by IDs failed, err: %[1]v\x02find topo brief fail" +
-	"ed, err: %[1]v\x02no available topo nodes\x02no valid module IDs found" +
-	"\x02fetch all module details failed, err: %[1]v\x02list processes failed" +
-	", err: %[1]v\x02get config template by unique key failed, err: %[1]v\x02" +
-	"the same template name already exists under this %[1]d business: %[2]s" +
-	"\x02get template set failed, err: %[1]v\x02create template and revision " +
-	"failed, err: %[1]v\x02create config template failed, err: %[1]v\x02creat" +
-	"e template failed, err: %[1]v\x02version number %[1]s already exists. Pl" +
-	"ease change it and try again.\x02create template revision failed, err: %" +
-	"[1]v\x02batch add templates to template sets failed, err: %[1]s\x02get d" +
-	"efault template configuration space failed, err: %[1]v\x02create default" +
-	" template configuration space failed, err: %[1]v\x02get default template" +
-	" set failed, err: %[1]v\x02create default template set failed, err: %[1]" +
-	"v\x02fetch all service template failed, err: %[1]v\x02batch process by s" +
-	"ervice templates failed, err: %[1]v\x02list proc template failed, err: %" +
-	"[1]v\x02list service instance failed, err: %[1]v\x02batch process count " +
-	"by service instances failed, err: %[1]v\x02list process instance failed," +
-	" err: %[1]v\x02get biz object attributes failed, err: %[1]v\x02get confi" +
-	"g template by ID failed, err: %[1]v\x02update config template failed, er" +
-	"r: %[1]v\x02list processes by cc process IDs failed, err: %[1]v\x02list " +
-	"processes by process template IDs failed, err: %[1]v\x02update template " +
-	"failed, err: %[1]v\x02get template by ID failed, err: %[1]v\x02delete te" +
-	"mplate failed, err: %[1]v\x02delete template revision failed, err: %[1]v" +
-	"\x02delete template from all sets failed, err: %[1]v\x02delete config te" +
-	"mplate failed, err: %[1]v\x02commit transaction failed, err: %[1]v\x02pa" +
-	"th cannot be empty\x02path cannot contain null character\x02path contain" +
-	"s invalid segment: %[1]s\x02get environment by name failed\x02environmen" +
-	"t name %[1]s already exists\x02environment is protected, cannot be delet" +
-	"ed\x02the default environment under the production space cannot be delet" +
-	"ed\x02there are still app under the environments, please delete the app " +
-	"first\x02environment list failed\x02environment does not exist\x02hook n" +
-	"ame %[1]s already exists\x02get excluded hook failed, err: %[1]s\x02retr" +
-	"ieve the referenced script failed, err: %[1]s\x02get kv (%[1]d) failed, " +
-	"err: %[2]v\x02get app fail, key: %[1]s, err: %[2]v\x02kv type does not m" +
-	"atch the data type defined in the application\x02create kv failed, err: " +
-	"%[1]v\x02update kv failed, err: %[1]v\x02get a list of expired certifica" +
-	"tes failed, err: %[1]v\x02get key value failed, err: %[1]v\x02not a KV t" +
-	"ype service\x02list kv failed, err: %[1]v\x02batch import of KV config f" +
-	"ailed, err: %[1]v\x02the type of config item %[1]s is incorrect\x02clear" +
-	"ing draft area failed, err: %[1]v\x02batch upsert vault failed, err: %[1" +
-	"]v\x02there are duplicate keys %[1]s\x02get excluded kv failed, err: %[1" +
-	"]s\x02count the number of kV files that have not been deleted failed, er" +
-	"r: %[1]v\x02the total number of config items exceeded the limit %[1]d" +
-	"\x02get process instances by process IDs failed, err: %[1]v\x02list conf" +
-	"ig templates by CC process ID failed, err: %[1]v\x02list config template" +
-	"s by CC template process ID failed, err: %[1]v\x02operate type is not su" +
-	"pported: %[1]s\x02process not found in processMap, processID=%[1]d\x02no" +
-	" process instances need to operate\x02no process instances found for pro" +
-	"cesses matching operate range\x02get process instances by IDs failed, er" +
-	"r: %[1]v\x02process instances not found for IDs %[1]v\x02process not fou" +
-	"nd for id %[1]d\x02get processes failed, err: %[1]v\x02no processes foun" +
-	"d for biz %[1]d with provided process IDs\x02no process instances found " +
-	"for process IDs %[1]v\x02create task batch failed, err: %[1]v\x02update " +
-	"process instance status failed, err: %[1]v\x02process cc sync status is " +
-	"%[1]s, no need to update register\x02update process cc sync status faile" +
-	"d, err: %[1]v\x02process configs equal to cmdb latest config, no need to" +
-	" update register\x02no scaled down process instances to delete, processI" +
-	"D: %[1]d\x02unsupported managed status for delete: %[1]s\x02unsupported " +
-	"process state for delete: status=%[1]s managedStatus=%[2]s\x02delete pro" +
-	"cess instance %[1]d failed, err: %[2]v\x02build process operate task fai" +
-	"led, err: %[1]v\x02get task common payload failed, err: %[1]v\x02set tas" +
-	"k common payload failed, err: %[1]v\x02dispatch process operate task gro" +
-	"up failed, err: %[1]v\x02set task group payload failed, err: %[1]v\x02li" +
-	"st process filter options (sets) failed, err: %[1]v\x02list process filt" +
-	"er options (modules) failed, err: %[1]v\x02list process filter options (" +
-	"service instances) failed, err: %[1]v\x02list process filter options (CC" +
-	" process IDs) failed, err: %[1]v\x02list process filter options (aliases" +
-	") failed, err: %[1]v\x02list failed tasks from task storage failed, err:" +
-	" %[1]v\x02list processes failed for process instance topo, err: %[1]v" +
-	"\x02list process filter options (inner IP) failed, err: %[1]v\x02Running" +
-	"\x02PartiallyRunning\x02Starting\x02Restarting\x02Stopping\x02Reloading" +
-	"\x02NotRunning\x02StartingManagement\x02StoppingManagement\x02Managed" +
-	"\x02Unmanaged\x02PartiallyManaged\x02Normal\x02Deleted\x02Updated\x02Abn" +
-	"ormal\x02invalid biz_id\x02project is protected, cannot be deleted\x02th" +
-	"ere are still active resources in the environments under this project, c" +
-	"annot be deleted\x02project list failed\x02app does not exist\x02app que" +
-	"ry failed\x02release %[1]s is deprecated, can not be submited\x02there i" +
-	"s a release in publishing currently\x02release %[1]s is deprecated, can " +
-	"not be revoke\x02invalid publish_status: %[1]s\x02no permission to appro" +
-	"ve this ticket\x02release name %[1]s already exists\x02revoked not allow" +
-	"ed, current publish status is: %[1]s\x02rejected not allowed, current pu" +
-	"blish status is: %[1]s\x02reason can not empty\x02no permission to appro" +
-	"ve\x02pass not allowed, current publish status is: %[1]s\x02publish not " +
-	"allowed, current publish status is: %[1]s\x02this ticket has been revoke" +
-	"d, no further processing is required\x02this ticket has been finished, n" +
-	"o further processing is required\x02approval has been revoked, invalid t" +
-	"ikcet status: %[1]s\x02this ticket has been rejected, no further process" +
-	"ing is required\x02this ticket has been approved, no further processing " +
-	"is required\x02create release failed there is a file conflict\x02create " +
-	"release failed there is a certificate expiration exists\x02get the packa" +
-	"ge associated with the app failed, err: %[1]v\x02get template file faile" +
-	"d, err: %[1]v\x02process config view is not enabled for biz %[1]d\x02cre" +
-	"ate sync cmdb task failed, err: %[1]v\x02list task batch failed, err: %[" +
-	"1]v\x02list distinct executors failed, err: %[1]v\x02task storage is not" +
-	" initialized\x02get task batch %[1]d failed, err: %[2]v\x02list tasks fr" +
-	"om task storage failed, err: %[1]v\x02list tasks returned nil pagination" +
-	"\x02task is nil\x02get common payload from task failed, err: %[1]v\x02li" +
-	"st tasks from task storage failed for status %[1]s, err: %[2]v\x02invali" +
-	"d %[1]s format: %[2]v\x02reset task batch counts for retry failed, batch" +
-	"ID: %[1]d, err: %[2]v\x02retry task group %[1]s failed, err: %[2]v\x02re" +
-	"fresh retry task %[1]s payload failed, err: %[2]v\x02update retry task %" +
-	"[1]s payload failed, err: %[2]v\x02retry failed task %[1]s failed, err: " +
-	"%[2]v\x02get app template bindings by template set ids, err: %[1]s\x02ba" +
-	"tch update app template binding's failed, err: %[1]s\x02get template set" +
-	" data failed, err: %[1]s\x02there is no template file under this templat" +
-	"e set\x02delete template from template sets failed, err: %[1]v\x02get ap" +
-	"p template bindings by template set ids, err: %[1]v\x02batch update app " +
-	"template binding's failed, err: %[1]v\x02list templates by tuple failed," +
-	" err: %[1]v\x02lists the latest version by template ids failed, err: %[1" +
-	"]s\x02batch update of template permissions failed, err: %[1]s\x02list ap" +
-	"p template bindings by app ids failed, err: %[1]s\x02get template set fa" +
-	"iled, err: %[1]s\x02the total number of template set %[1]s templates exc" +
-	"eeded the limit %[2]d\x02list apps by app ids failed, err: %[1]s\x02coun" +
-	"t the number of app configs failed, err: %[1]s\x02template set data is e" +
-	"mpty\x02list templates data failed, err: %[1]s\x02template data is empty" +
+	" %[1]v\x02config templates have no formal revision, draft version can no" +
+	"t be delivered: %[1]s\x02list config templates failed, err: %[1]v\x02lis" +
+	"t config templates by ids failed, err: %[1]v\x02config templates not fou" +
+	"nd for ids: %[1]s\x02list processes by template process ids failed, err:" +
+	" %[1]v\x02list filtered processes failed, err: %[1]v\x02get process inst" +
+	"ances failed, err: %[1]v\x02list config instances failed, err: %[1]v\x02" +
+	"get template failed, err: %[1]v\x02process not found for cc process id: " +
+	"%[1]d\x02config template %[1]s has no formal revision, draft version can" +
+	" not be delivered\x02get latest template revision failed, err: %[1]v\x02" +
+	"list template revisions by ids failed, err: %[1]v\x02process %[1]d is no" +
+	"t in the config template\x02task storage not initialized\x02list tasks f" +
+	"ailed, err: %[1]v\x02get common payload failed, err: %[1]v\x02get task f" +
+	"ailed, err: %[1]v\x02task not found: %[1]s\x02config payload not found i" +
+	"n task\x02biz_id is required\x02template_content is required\x02cc_proce" +
+	"ss_id is required\x02query process by cc_process_id failed, err: %[1]v" +
+	"\x02process not found for cc_process_id: %[1]d\x02query process instance" +
+	" failed, err: %[1]v\x02expand ginclude failed, err: %[1]v\x02render temp" +
+	"late failed, err: %[1]v\x02refresh cmdb render cache failed, biz_id: %[1" +
+	"]d, err: %[2]v\x02get batch failed, batch_id: %[1]d, err: %[2]v\x02batch" +
+	" %[1]d is not a config generate batch\x02list task failed, err: %[1]v" +
+	"\x02batch %[1]s total count is 0, there is no task to push\x02waiting fo" +
+	"r tasks of batch %[1]s to settle is canceled, err: %[2]v\x02the success " +
+	"task count of batch %[1]s does not match its total count (settled %[2]s)" +
+	", still inconsistent after waiting %[3]s, config push aborted\x02batch %" +
+	"[1]s is still running (completed %[2]s), please wait for the config gene" +
+	"ration to finish before pushing\x02batch %[1]s has %[2]s failed task(s) " +
+	"(success %[3]s), please regenerate the config before pushing\x02get sour" +
+	"ce batch task data failed, err: %[1]v\x02create batch failed, err: %[1]v" +
+	"\x02check running config push tasks failed, err: %[1]v\x02config templat" +
+	"e already has running push tasks, please wait for completion\x02get conf" +
+	"ig template %[1]d failed, err: %[2]v\x02get latest template revision for" +
+	" config template %[1]d failed, err: %[2]v\x02config template %[1]d versi" +
+	"on is not the latest, current: %[2]d, latest: %[3]d, please regenerate c" +
+	"onfig\x02config payload is nil for task %[1]s\x02process payload is nil " +
+	"for task %[1]s\x02config template id is not valid for task %[1]s\x02no v" +
+	"alid tasks found for batch %[1]d\x02get task batch failed, err: %[1]v" +
+	"\x02task batch %[1]d does not exist\x02unknown operation type: %[1]s\x02" +
+	"regenerate task failed, err: %[1]v\x02query failed tasks failed, err: %[" +
+	"1]v\x02reset counts for retry failed, err: %[1]v\x02retry failed task fa" +
+	"iled, err: %[1]v\x02config template version id is not latest\x02get proc" +
+	"ess failed, err: %[1]v\x02some processes not found for biz %[1]d\x02inva" +
+	"lid binding relationship\x02no tasks to create\x02unsupported config tas" +
+	"k mode: %[1]v\x02create run config generation or verification task faile" +
+	"d, err: %[1]v\x02payload not found in task\x02config instance not found," +
+	" biz_id=%[1]d, config_template_id=%[2]d, cc_process_id=%[3]d, module_ins" +
+	"t_seq=%[4]d\x02template not match template revision, template_id=%[1]d, " +
+	"template_revision_id=%[2]d\x02download template config failed, template " +
+	"id: %[1]d, name: %[2]s, path: %[3]s, err: %[4]v\x02get config item faile" +
+	"d, err: %[1]v\x02the config item %[1]s under this service already exists" +
+	" and cannot be created again\x02delete one app template binding instance" +
+	" by app id failed, err: %[1]s\x02batch create contents failed, err: %[1]" +
+	"s\x02delete one app template variable failed, err: %[1]s\x02the data has" +
+	" not been deleted\x02get the latest released version failed, err: %[1]v" +
+	"\x02get the published config failed, err: %[1]v\x02recovery failed. A fi" +
+	"le with the same path exists and is not in a new state\x02recover config" +
+	" item failed, err: %[1]v\x02get records greater than the latest released" +
+	" version failed, err: %[1]v\x02the total number of config items(includin" +
+	"g template and non-template)\x0a\x09\x09\x09exceeded the limit %[1]d\x02" +
+	"obtain the number of configuration items\x02get template binding relatio" +
+	"nships through business and service IDs failed, err: %[1]s\x02get refere" +
+	"nce template set under this app failed, err: %[1]s\x02list template sets" +
+	" by template set ids failed, err: %[1]s\x02remove the template set bound" +
+	" to the app failed, err: %[1]s\x02no available space or packages\x02list" +
+	" config instances by template ID failed, err: %[1]v\x02list templates by" +
+	" IDs failed, err: %[1]v\x02list draft template revisions failed, err: %[" +
+	"1]v\x02get config template by ID failed, err: %[1]v\x02find topo brief f" +
+	"ailed, err: %[1]v\x02no available topo nodes\x02no valid module IDs foun" +
+	"d\x02fetch all module details failed, err: %[1]v\x02list processes faile" +
+	"d, err: %[1]v\x02get config template by unique key failed, err: %[1]v" +
+	"\x02the same template name already exists under this %[1]d business: %[2" +
+	"]s\x02get template set failed, err: %[1]v\x02create template and revisio" +
+	"n failed, err: %[1]v\x02create config template failed, err: %[1]v\x02cre" +
+	"ate template failed, err: %[1]v\x02version number %[1]s already exists. " +
+	"Please change it and try again.\x02create template revision failed, err:" +
+	" %[1]v\x02batch add templates to template sets failed, err: %[1]s\x02get" +
+	" default template configuration space failed, err: %[1]v\x02create defau" +
+	"lt template configuration space failed, err: %[1]v\x02get default templa" +
+	"te set failed, err: %[1]v\x02create default template set failed, err: %[" +
+	"1]v\x02fetch all service template failed, err: %[1]v\x02batch process by" +
+	" service templates failed, err: %[1]v\x02list proc template failed, err:" +
+	" %[1]v\x02list service instance failed, err: %[1]v\x02batch process coun" +
+	"t by service instances failed, err: %[1]v\x02list process instance faile" +
+	"d, err: %[1]v\x02get biz object attributes failed, err: %[1]v\x02update " +
+	"config template failed, err: %[1]v\x02list processes by cc process IDs f" +
+	"ailed, err: %[1]v\x02list processes by process template IDs failed, err:" +
+	" %[1]v\x02get draft template revision failed, err: %[1]v\x02update templ" +
+	"ate failed, err: %[1]v\x02%[1]s\x02update template revision failed, err:" +
+	" %[1]v\x02delete template revision failed, err: %[1]v\x02get template by" +
+	" ID failed, err: %[1]v\x02delete template failed, err: %[1]v\x02delete t" +
+	"emplate from all sets failed, err: %[1]v\x02delete config template faile" +
+	"d, err: %[1]v\x02commit transaction failed, err: %[1]v\x02path cannot be" +
+	" empty\x02path cannot contain null character\x02path contains invalid se" +
+	"gment: %[1]s\x02get environment by name failed\x02environment name %[1]s" +
+	" already exists\x02environment is protected, cannot be deleted\x02the de" +
+	"fault environment under the production space cannot be deleted\x02there " +
+	"are still app under the environments, please delete the app first\x02env" +
+	"ironment list failed\x02environment does not exist\x02hook name %[1]s al" +
+	"ready exists\x02get excluded hook failed, err: %[1]s\x02retrieve the ref" +
+	"erenced script failed, err: %[1]s\x02get kv (%[1]d) failed, err: %[2]v" +
+	"\x02get app fail, key: %[1]s, err: %[2]v\x02kv type does not match the d" +
+	"ata type defined in the application\x02create kv failed, err: %[1]v\x02u" +
+	"pdate kv failed, err: %[1]v\x02get a list of expired certificates failed" +
+	", err: %[1]v\x02get key value failed, err: %[1]v\x02not a KV type servic" +
+	"e\x02list kv failed, err: %[1]v\x02batch import of KV config failed, err" +
+	": %[1]v\x02the type of config item %[1]s is incorrect\x02clearing draft " +
+	"area failed, err: %[1]v\x02batch upsert vault failed, err: %[1]v\x02ther" +
+	"e are duplicate keys %[1]s\x02get excluded kv failed, err: %[1]s\x02coun" +
+	"t the number of kV files that have not been deleted failed, err: %[1]v" +
+	"\x02the total number of config items exceeded the limit %[1]d\x02get pro" +
+	"cess instances by process IDs failed, err: %[1]v\x02list config template" +
+	"s by CC process ID failed, err: %[1]v\x02list config templates by CC tem" +
+	"plate process ID failed, err: %[1]v\x02operate type is not supported: %[" +
+	"1]s\x02process not found in processMap, processID=%[1]d\x02no process in" +
+	"stances need to operate\x02no process instances found for processes matc" +
+	"hing operate range\x02get process instances by IDs failed, err: %[1]v" +
+	"\x02process instances not found for IDs %[1]v\x02process not found for i" +
+	"d %[1]d\x02get processes failed, err: %[1]v\x02no processes found for bi" +
+	"z %[1]d with provided process IDs\x02no process instances found for proc" +
+	"ess IDs %[1]v\x02create task batch failed, err: %[1]v\x02update process " +
+	"instance status failed, err: %[1]v\x02process cc sync status is %[1]s, n" +
+	"o need to update register\x02update process cc sync status failed, err: " +
+	"%[1]v\x02process configs equal to cmdb latest config, no need to update " +
+	"register\x02no scaled down process instances to delete, processID: %[1]d" +
+	"\x02unsupported managed status for delete: %[1]s\x02unsupported process " +
+	"state for delete: status=%[1]s managedStatus=%[2]s\x02delete process ins" +
+	"tance %[1]d failed, err: %[2]v\x02build process operate task failed, err" +
+	": %[1]v\x02get task common payload failed, err: %[1]v\x02set task common" +
+	" payload failed, err: %[1]v\x02dispatch process operate task group faile" +
+	"d, err: %[1]v\x02set task group payload failed, err: %[1]v\x02list proce" +
+	"ss filter options (sets) failed, err: %[1]v\x02list process filter optio" +
+	"ns (modules) failed, err: %[1]v\x02list process filter options (service " +
+	"instances) failed, err: %[1]v\x02list process filter options (CC process" +
+	" IDs) failed, err: %[1]v\x02list process filter options (aliases) failed" +
+	", err: %[1]v\x02list failed tasks from task storage failed, err: %[1]v" +
+	"\x02list processes failed for process instance topo, err: %[1]v\x02list " +
+	"process filter options (inner IP) failed, err: %[1]v\x02Running\x02Parti" +
+	"allyRunning\x02Starting\x02Restarting\x02Stopping\x02Reloading\x02NotRun" +
+	"ning\x02StartingManagement\x02StoppingManagement\x02Managed\x02Unmanaged" +
+	"\x02PartiallyManaged\x02Normal\x02Deleted\x02Updated\x02Abnormal\x02inva" +
+	"lid biz_id\x02project is protected, cannot be deleted\x02there are still" +
+	" active resources in the environments under this project, cannot be dele" +
+	"ted\x02project list failed\x02app does not exist\x02app query failed\x02" +
+	"release %[1]s is deprecated, can not be submited\x02there is a release i" +
+	"n publishing currently\x02release %[1]s is deprecated, can not be revoke" +
+	"\x02invalid publish_status: %[1]s\x02no permission to approve this ticke" +
+	"t\x02release name %[1]s already exists\x02revoked not allowed, current p" +
+	"ublish status is: %[1]s\x02rejected not allowed, current publish status " +
+	"is: %[1]s\x02reason can not empty\x02no permission to approve\x02pass no" +
+	"t allowed, current publish status is: %[1]s\x02publish not allowed, curr" +
+	"ent publish status is: %[1]s\x02this ticket has been revoked, no further" +
+	" processing is required\x02this ticket has been finished, no further pro" +
+	"cessing is required\x02approval has been revoked, invalid tikcet status:" +
+	" %[1]s\x02this ticket has been rejected, no further processing is requir" +
+	"ed\x02this ticket has been approved, no further processing is required" +
+	"\x02create release failed there is a file conflict\x02create release fai" +
+	"led there is a certificate expiration exists\x02get the package associat" +
+	"ed with the app failed, err: %[1]v\x02get template file failed, err: %[1" +
+	"]v\x02process config view is not enabled for biz %[1]d\x02create sync cm" +
+	"db task failed, err: %[1]v\x02list task batch failed, err: %[1]v\x02list" +
+	" distinct executors failed, err: %[1]v\x02task storage is not initialize" +
+	"d\x02get task batch %[1]d failed, err: %[2]v\x02list tasks from task sto" +
+	"rage failed, err: %[1]v\x02list tasks returned nil pagination\x02task is" +
+	" nil\x02get common payload from task failed, err: %[1]v\x02list tasks fr" +
+	"om task storage failed for status %[1]s, err: %[2]v\x02invalid %[1]s for" +
+	"mat: %[2]v\x02reset task batch counts for retry failed, batchID: %[1]d, " +
+	"err: %[2]v\x02retry task group %[1]s failed, err: %[2]v\x02refresh retry" +
+	" task %[1]s payload failed, err: %[2]v\x02update retry task %[1]s payloa" +
+	"d failed, err: %[2]v\x02retry failed task %[1]s failed, err: %[2]v\x02cr" +
+	"eators cannot exceed %[1]d\x02count task status failed, err: %[1]v\x02li" +
+	"st failed task for statistics failed, err: %[1]v\x02list failed task det" +
+	"ail failed, err: %[1]v\x02too many failure tasks in the time range, max " +
+	"%[1]d, please narrow it down\x02invalid biz_id: %[1]s\x02start_time must" +
+	" be within the time range, range end: %[1]s\x02end_time must be within t" +
+	"he time range, range start: %[1]s\x02end_time must not be earlier than s" +
+	"tart_time\x02creators must be within the base filter range: %[1]s\x02inv" +
+	"alid %[1]s format: %[2]s\x02list failed task payload failed, err: %[1]v" +
+	"\x02list task batch refs failed, err: %[1]v\x02too many task batches in " +
+	"the time range, max %[1]d, please narrow it down\x02time_range_end must " +
+	"not be earlier than time_range_start\x02time range cannot exceed 31 days" +
+	"\x02get app template bindings by template set ids, err: %[1]s\x02batch u" +
+	"pdate app template binding's failed, err: %[1]s\x02get template set data" +
+	" failed, err: %[1]s\x02there is no template file under this template set" +
+	"\x02delete template from template sets failed, err: %[1]v\x02get app tem" +
+	"plate bindings by template set ids, err: %[1]v\x02batch update app templ" +
+	"ate binding's failed, err: %[1]v\x02list templates by tuple failed, err:" +
+	" %[1]v\x02lists the latest version by template ids failed, err: %[1]s" +
+	"\x02batch update of template permissions failed, err: %[1]s\x02list app " +
+	"template bindings by app ids failed, err: %[1]s\x02get template set fail" +
+	"ed, err: %[1]s\x02the total number of template set %[1]s templates excee" +
+	"ded the limit %[2]d\x02list apps by app ids failed, err: %[1]s\x02count " +
+	"the number of app configs failed, err: %[1]s\x02template set data is emp" +
+	"ty\x02list templates data failed, err: %[1]s\x02template data is empty" +
 	"\x02list templates revisions data failed, err: %[1]s\x02same template va" +
 	"riable name %[1]s already exists\x02environment application count failed" +
 	"\x02count applications by environment failed\x02count applications under" +
@@ -1011,7 +1056,7 @@ const enData string = "" + // Size: 21459 bytes
 	"\x02write file failed, path: %[1]s, err: %[2]v\x02%[1]s and %[2]s path f" +
 	"ile conflict"
 
-var zhIndex = []uint32{ // 503 elements
+var zhIndex = []uint32{ // 525 elements
 	// Entry 0 - 1F
 	0x00000000, 0x0000000f, 0x00000022, 0x00000041,
 	0x00000060, 0x00000085, 0x000000d1, 0x000000ea,
@@ -1037,126 +1082,133 @@ var zhIndex = []uint32{ // 503 elements
 	0x00000ba9, 0x00000c1a, 0x00000c3f, 0x00000c64,
 	0x00000c79, 0x00000c9b, 0x00000cb6, 0x00000cd7,
 	0x00000cf0, 0x00000d21, 0x00000d54, 0x00000d7f,
-	0x00000da7, 0x00000dcc, 0x00000ded, 0x00000e12,
-	0x00000e3f, 0x00000e67, 0x00000e9a, 0x00000ec2,
+	0x00000da7, 0x00000dcc, 0x00000dcc, 0x00000df1,
+	0x00000e1e, 0x00000e46, 0x00000e79, 0x00000ea1,
 	// Entry 60 - 7F
-	0x00000ee7, 0x00000f0c, 0x00000f2b, 0x00000f52,
-	0x00000f7d, 0x00000faa, 0x00000fcb, 0x00000fe4,
-	0x00001003, 0x00001028, 0x00001047, 0x0000105e,
-	0x0000107d, 0x00001090, 0x000010ad, 0x000010c7,
-	0x000010f9, 0x00001123, 0x00001148, 0x00001169,
-	0x00001188, 0x000011b8, 0x000011dc, 0x000011fb,
-	0x00001238, 0x00001276, 0x000012f1, 0x0000134b,
-	0x000013ac, 0x000013da, 0x000013f9, 0x00001430,
+	0x00000ec6, 0x00000eeb, 0x00000f0a, 0x00000f31,
+	0x00000f31, 0x00000f5c, 0x00000f89, 0x00000faa,
+	0x00000fc3, 0x00000fe2, 0x00001007, 0x00001026,
+	0x0000103d, 0x0000105c, 0x0000106f, 0x0000108c,
+	0x000010a6, 0x000010d8, 0x00001102, 0x00001127,
+	0x00001148, 0x00001167, 0x00001167, 0x00001197,
+	0x000011bb, 0x000011da, 0x00001217, 0x00001255,
+	0x000012d0, 0x0000132a, 0x0000138b, 0x000013b9,
 	// Entry 80 - 9F
-	0x0000146d, 0x00001497, 0x000014d0, 0x0000152c,
-	0x0000154d, 0x0000156e, 0x00001591, 0x000015b2,
-	0x000015d7, 0x000015f2, 0x0000160c, 0x00001631,
-	0x00001656, 0x0000167b, 0x000016a0, 0x000016c4,
-	0x000016e3, 0x00001704, 0x0000171a, 0x00001733,
-	0x00001759, 0x0000178d, 0x000017a6, 0x00001810,
-	0x0000185e, 0x000018ae, 0x000018d0, 0x0000190e,
-	0x00001939, 0x0000195e, 0x00001983, 0x0000199c,
+	0x000013d8, 0x0000140f, 0x0000144c, 0x00001476,
+	0x000014af, 0x0000150b, 0x0000152c, 0x0000154d,
+	0x00001570, 0x00001591, 0x000015b6, 0x000015d1,
+	0x000015eb, 0x00001610, 0x00001635, 0x0000165a,
+	0x0000167f, 0x000016a3, 0x000016c2, 0x000016e3,
+	0x000016f9, 0x00001712, 0x00001738, 0x0000176c,
+	0x00001785, 0x000017ef, 0x0000183d, 0x0000188d,
+	0x000018af, 0x000018ed, 0x00001918, 0x0000193d,
 	// Entry A0 - BF
-	0x000019c7, 0x000019f2, 0x00001a3e, 0x00001a60,
-	0x00001a9a, 0x00001ad9, 0x00001aef, 0x00001b31,
-	0x00001b68, 0x00001b9e, 0x00001bbd, 0x00001bdc,
-	0x00001c0f, 0x00001c36, 0x00001c5b, 0x00001c77,
-	0x00001c92, 0x00001cbd, 0x00001cdc, 0x00001d10,
-	0x00001d3e, 0x00001d60, 0x00001d88, 0x00001dad,
-	0x00001dcc, 0x00001dfb, 0x00001e20, 0x00001e4e,
-	0x00001e7f, 0x00001eb0, 0x00001ed8, 0x00001f00,
+	0x00001962, 0x0000197b, 0x000019a6, 0x000019d1,
+	0x00001a1d, 0x00001a3f, 0x00001a79, 0x00001ab8,
+	0x00001ace, 0x00001b10, 0x00001b47, 0x00001b7d,
+	0x00001b9c, 0x00001bbb, 0x00001bee, 0x00001c15,
+	0x00001c15, 0x00001c42, 0x00001c67, 0x00001c83,
+	0x00001c9e, 0x00001cc9, 0x00001ce8, 0x00001d1c,
+	0x00001d4a, 0x00001d6c, 0x00001d94, 0x00001db9,
+	0x00001dd8, 0x00001e07, 0x00001e2c, 0x00001e5a,
 	// Entry C0 - DF
-	0x00001f2b, 0x00001f5f, 0x00001f84, 0x00001fa9,
-	0x00001fe0, 0x00002005, 0x00002030, 0x0000205d,
-	0x00002082, 0x000020b1, 0x000020e4, 0x00002103,
-	0x0000212a, 0x00002149, 0x0000216e, 0x000021a2,
-	0x000021c7, 0x000021e6, 0x000021f9, 0x00002216,
-	0x00002233, 0x0000224f, 0x0000226a, 0x00002289,
-	0x000022b4, 0x000022e2, 0x000022fb, 0x0000230b,
-	0x00002328, 0x00002353, 0x0000237b, 0x000023a0,
+	0x00001e8b, 0x00001ebc, 0x00001ee4, 0x00001f0c,
+	0x00001f37, 0x00001f6b, 0x00001f90, 0x00001fb5,
+	0x00001fec, 0x00002011, 0x0000203c, 0x00002061,
+	0x00002090, 0x000020c3, 0x000020c3, 0x000020e2,
+	0x000020e2, 0x000020e2, 0x00002107, 0x0000212e,
+	0x0000214d, 0x00002181, 0x000021a6, 0x000021c5,
+	0x000021d8, 0x000021f5, 0x00002212, 0x0000222e,
+	0x00002249, 0x00002268, 0x00002293, 0x000022c1,
 	// Entry E0 - FF
-	0x000023cb, 0x00002405, 0x00002420, 0x0000243b,
-	0x0000246b, 0x0000248a, 0x000024a2, 0x000024c3,
-	0x000024ea, 0x0000250d, 0x0000252f, 0x00002558,
-	0x0000256e, 0x00002595, 0x000025cd, 0x000025ef,
-	0x00002622, 0x00002657, 0x00002692, 0x00002692,
-	0x000026c0, 0x000026c0, 0x000026ee, 0x0000271c,
-	0x00002744, 0x00002763, 0x00002782, 0x000027b1,
-	0x000027dc, 0x00002801, 0x0000282c, 0x0000282c,
+	0x000022da, 0x000022ea, 0x00002307, 0x00002332,
+	0x0000235a, 0x0000237f, 0x000023aa, 0x000023e4,
+	0x000023ff, 0x0000241a, 0x0000244a, 0x00002469,
+	0x00002481, 0x000024a2, 0x000024c9, 0x000024ec,
+	0x0000250e, 0x00002537, 0x0000254d, 0x00002574,
+	0x000025ac, 0x000025ce, 0x00002601, 0x00002636,
+	0x00002671, 0x00002671, 0x0000269f, 0x0000269f,
+	0x000026cd, 0x000026fb, 0x00002723, 0x00002742,
 	// Entry 100 - 11F
-	0x0000285b, 0x0000285b, 0x0000285b, 0x00002881,
-	0x000028c2, 0x000028ec, 0x00002917, 0x00002917,
-	0x00002917, 0x00002917, 0x00002917, 0x0000294a,
-	0x0000297d, 0x000029b6, 0x000029ed, 0x00002a20,
-	0x00002a54, 0x00002a88, 0x00002abd, 0x00002ac7,
-	0x00002ad7, 0x00002ae1, 0x00002aeb, 0x00002af5,
-	0x00002aff, 0x00002b09, 0x00002b16, 0x00002b23,
-	0x00002b2d, 0x00002b37, 0x00002b44, 0x00002b4b,
+	0x00002761, 0x00002790, 0x000027bb, 0x000027e0,
+	0x0000280b, 0x0000280b, 0x0000283a, 0x0000283a,
+	0x0000283a, 0x00002860, 0x000028a1, 0x000028cb,
+	0x000028f6, 0x000028f6, 0x000028f6, 0x000028f6,
+	0x000028f6, 0x00002929, 0x0000295c, 0x00002995,
+	0x000029cc, 0x000029ff, 0x00002a33, 0x00002a67,
+	0x00002a9c, 0x00002aa6, 0x00002ab6, 0x00002ac0,
+	0x00002aca, 0x00002ad4, 0x00002ade, 0x00002ae8,
 	// Entry 120 - 13F
-	0x00002b55, 0x00002b5f, 0x00002b66, 0x00002b72,
-	0x00002b91, 0x00002bce, 0x00002be7, 0x00002bf7,
-	0x00002c0a, 0x00002c2e, 0x00002c47, 0x00002c6b,
-	0x00002c86, 0x00002ca2, 0x00002cbd, 0x00002ced,
-	0x00002d1a, 0x00002d2d, 0x00002d3d, 0x00002d6a,
-	0x00002d9a, 0x00002dc5, 0x00002df0, 0x00002e22,
-	0x00002e53, 0x00002e84, 0x00002eac, 0x00002eda,
-	0x00002f08, 0x00002f2d, 0x00002f54, 0x00002f7d,
+	0x00002af5, 0x00002b02, 0x00002b0c, 0x00002b16,
+	0x00002b23, 0x00002b2a, 0x00002b34, 0x00002b3e,
+	0x00002b45, 0x00002b51, 0x00002b70, 0x00002bad,
+	0x00002bc6, 0x00002bd6, 0x00002be9, 0x00002c0d,
+	0x00002c26, 0x00002c4a, 0x00002c65, 0x00002c81,
+	0x00002c9c, 0x00002ccc, 0x00002cf9, 0x00002d0c,
+	0x00002d1c, 0x00002d49, 0x00002d79, 0x00002da4,
+	0x00002dcf, 0x00002e01, 0x00002e32, 0x00002e63,
 	// Entry 140 - 15F
-	0x00002fa2, 0x00002fcd, 0x00002fe6, 0x00003010,
-	0x00003010, 0x0000302c, 0x00003039, 0x00003067,
-	0x000030a3, 0x000030bf, 0x00003100, 0x00003100,
-	0x00003100, 0x00003100, 0x0000312a, 0x00003163,
-	0x00003194, 0x000031bc, 0x000031de, 0x0000320f,
-	0x00003248, 0x00003279, 0x00003298, 0x000032d3,
-	0x00003303, 0x00003339, 0x0000335b, 0x000033a2,
-	0x000033cc, 0x000033f7, 0x00003410, 0x00003435,
+	0x00002e8b, 0x00002eb9, 0x00002ee7, 0x00002f0c,
+	0x00002f33, 0x00002f5c, 0x00002f81, 0x00002fac,
+	0x00002fc5, 0x00002fef, 0x00002fef, 0x0000300b,
+	0x00003018, 0x00003046, 0x00003082, 0x0000309e,
+	0x000030df, 0x000030df, 0x000030df, 0x000030df,
+	0x00003109, 0x00003109, 0x00003109, 0x00003109,
+	0x00003109, 0x00003109, 0x00003109, 0x00003109,
+	0x00003109, 0x00003109, 0x00003109, 0x00003109,
 	// Entry 160 - 17F
-	0x00003448, 0x00003473, 0x0000349d, 0x000034bc,
-	0x000034de, 0x00003500, 0x00003524, 0x00003531,
-	0x0000354a, 0x00003569, 0x00003588, 0x000035ba,
-	0x000035f0, 0x00003640, 0x00003659, 0x00003666,
-	0x00003679, 0x0000368c, 0x0000369f, 0x000036b2,
-	0x000036c2, 0x000036d2, 0x000036e2, 0x000036f2,
-	0x00003702, 0x00003715, 0x00003722, 0x00003735,
-	0x00003748, 0x00003791, 0x000037bc, 0x000037e2,
+	0x00003109, 0x00003109, 0x00003109, 0x00003109,
+	0x00003109, 0x00003142, 0x00003173, 0x0000319b,
+	0x000031bd, 0x000031ee, 0x00003227, 0x00003258,
+	0x00003277, 0x000032b2, 0x000032e2, 0x00003318,
+	0x0000333a, 0x00003381, 0x000033ab, 0x000033d6,
+	0x000033ef, 0x00003414, 0x00003427, 0x00003452,
+	0x0000347c, 0x0000349b, 0x000034bd, 0x000034df,
+	0x00003503, 0x00003510, 0x00003529, 0x00003548,
 	// Entry 180 - 19F
-	0x00003802, 0x00003833, 0x00003859, 0x0000388a,
-	0x000038b0, 0x000038c7, 0x000038e4, 0x00003909,
-	0x00003926, 0x00003951, 0x00003981, 0x000039a6,
-	0x000039d0, 0x00003a01, 0x00003a36, 0x00003a77,
-	0x00003a99, 0x00003aa6, 0x00003ac5, 0x00003aef,
-	0x00003afe, 0x00003b0b, 0x00003b20, 0x00003b34,
-	0x00003b4e, 0x00003b66, 0x00003b8e, 0x00003bb9,
-	0x00003bec, 0x00003c25, 0x00003c45, 0x00003c67,
+	0x00003567, 0x00003599, 0x000035cf, 0x0000361f,
+	0x00003638, 0x00003645, 0x00003658, 0x0000366b,
+	0x0000367e, 0x00003691, 0x000036a1, 0x000036b1,
+	0x000036c1, 0x000036d1, 0x000036e1, 0x000036f4,
+	0x00003701, 0x00003714, 0x00003727, 0x00003770,
+	0x0000379b, 0x000037c1, 0x000037e1, 0x00003812,
+	0x00003838, 0x00003869, 0x0000388f, 0x000038a6,
+	0x000038c3, 0x000038e8, 0x00003905, 0x00003930,
 	// Entry 1A0 - 1BF
-	0x00003ca0, 0x00003cbf, 0x00003ced, 0x00003d18,
-	0x00003d4e, 0x00003d6f, 0x00003d91, 0x00003de2,
-	0x00003e02, 0x00003e22, 0x00003ea9, 0x00003efc,
-	0x00003f75, 0x0000400e, 0x0000402f, 0x00004061,
-	0x000040d3, 0x000040f9, 0x00004121, 0x00004144,
-	0x00004168, 0x0000418e, 0x000041bc, 0x0000422f,
-	0x0000423f, 0x00004254, 0x00004261, 0x00004274,
-	0x00004292, 0x000042ab, 0x000042c7, 0x000042e8,
+	0x00003960, 0x00003985, 0x000039af, 0x000039e0,
+	0x00003a15, 0x00003a56, 0x00003a78, 0x00003a85,
+	0x00003aa4, 0x00003ace, 0x00003add, 0x00003aea,
+	0x00003aff, 0x00003b13, 0x00003b2d, 0x00003b45,
+	0x00003b6d, 0x00003b98, 0x00003bcb, 0x00003c04,
+	0x00003c24, 0x00003c46, 0x00003c7f, 0x00003c9e,
+	0x00003ccc, 0x00003cf7, 0x00003d2d, 0x00003d4e,
+	0x00003d70, 0x00003dc1, 0x00003de1, 0x00003e01,
 	// Entry 1C0 - 1DF
-	0x00004309, 0x00004322, 0x0000432f, 0x00004342,
-	0x0000434f, 0x0000438a, 0x000043c2, 0x000043e3,
-	0x00004404, 0x00004427, 0x00004447, 0x00004454,
-	0x00004483, 0x00004499, 0x000044d1, 0x000044ed,
-	0x000044ff, 0x00004514, 0x00004527, 0x0000453a,
-	0x0000454c, 0x00004561, 0x00004570, 0x00004580,
-	0x0000458d, 0x00004594, 0x0000459b, 0x000045a2,
-	0x000045a9, 0x000045b0, 0x000045bd, 0x000045c4,
+	0x00003e88, 0x00003edb, 0x00003f54, 0x00003fed,
+	0x0000400e, 0x00004040, 0x000040b2, 0x000040d8,
+	0x00004100, 0x00004123, 0x00004147, 0x0000416d,
+	0x0000419b, 0x0000420e, 0x0000421e, 0x00004233,
+	0x00004240, 0x00004253, 0x00004271, 0x0000428a,
+	0x000042a6, 0x000042c7, 0x000042e8, 0x00004301,
+	0x0000430e, 0x00004321, 0x0000432e, 0x00004369,
+	0x000043a1, 0x000043c2, 0x000043e3, 0x00004406,
 	// Entry 1E0 - 1FF
-	0x000045d1, 0x000045de, 0x000045eb, 0x000045f8,
-	0x0000460b, 0x00004612, 0x0000461f, 0x0000462c,
-	0x00004639, 0x00004646, 0x00004659, 0x00004672,
-	0x0000468d, 0x000046b2, 0x000046c5, 0x00004700,
-	0x00004738, 0x00004776, 0x0000478c, 0x000047ba,
-	0x000047e6, 0x00004812, 0x00004835,
-} // Size: 2036 bytes
+	0x00004426, 0x00004433, 0x00004462, 0x00004478,
+	0x000044b0, 0x000044cc, 0x000044de, 0x000044f3,
+	0x00004506, 0x00004519, 0x0000452b, 0x00004540,
+	0x0000454f, 0x0000455f, 0x0000456c, 0x00004573,
+	0x0000457a, 0x00004581, 0x00004588, 0x0000458f,
+	0x0000459c, 0x000045a3, 0x000045b0, 0x000045bd,
+	0x000045ca, 0x000045d7, 0x000045ea, 0x000045f1,
+	0x000045fe, 0x0000460b, 0x00004618, 0x00004625,
+	// Entry 200 - 21F
+	0x00004638, 0x00004651, 0x0000466c, 0x00004691,
+	0x000046a4, 0x000046df, 0x00004717, 0x00004755,
+	0x0000476b, 0x00004799, 0x000047c5, 0x000047f1,
+	0x00004814,
+} // Size: 2124 bytes
 
-const zhData string = "" + // Size: 18485 bytes
+const zhData string = "" + // Size: 18452 bytes
 	"\x02id不能为空\x02无效的文件名\x02读取文件失败, err: %[1]v\x02创建目录失败, err: %[1]v\x02创建临时" +
 	"目录失败, err: %[1]v\x02解压文件失败, 文件 %[1]s 的大小超过了最大限制阈值 %[2]s\x02解压失败, err: " +
 	"%[1]v\x02上传文件失败, err: %[1]v\x02获取模板配置失败, err: %[1]v\x02上传完成\x02上传完成, %[1" +
@@ -1184,129 +1236,129 @@ const zhData string = "" + // Size: 18485 bytes
 	"板和非模板）超过单服务最大配置文件数量限制 %[2]d\x02校验分页参数失败, err: %[1]v\x02获取配置模板失败, err: " +
 	"%[1]v\x02业务ID不能为空\x02至少需要一个配置模板组\x02配置模板ID不能为空\x02配置模板版本ID不能为空\x02进程列表不能" +
 	"为空\x02根据操作范围获取进程失败, err: %[1]v\x02业务%[1]d在指定操作范围内未找到进程\x02获取所有配置模板失败, " +
-	"err: %[1]v\x02范围内没有可执行的配置绑定\x02列出最新版本失败, err: %[1]v\x02模板%[1]d未找到最新版本" +
-	"\x02列出配置模板失败, err: %[1]v\x02根据ID列出配置模板失败, err: %[1]v\x02以下ID的配置模板未找到: %[" +
-	"1]s\x02根据模板进程ID列出进程失败, err: %[1]v\x02列出过滤后进程失败, err: %[1]v\x02获取进程实例失败, " +
-	"err: %[1]v\x02列出配置实例失败, err: %[1]v\x02获取模板失败, err: %[1]v\x02根据cc进程ID未找到进" +
-	"程: %[1]d\x02获取最新模板版本失败, err: %[1]v\x02根据ID列出模板版本失败, err: %[1]v\x02进程%[" +
-	"1]d不在配置模板中\x02任务存储未初始化\x02列出任务失败, err: %[1]v\x02获取公共负载失败, err: %[1]v\x02" +
-	"获取任务失败, err: %[1]v\x02任务未找到: %[1]s\x02任务中未找到配置负载\x02biz_id不能为空\x02temp" +
-	"late_content不能为空\x02cc_process_id不能为空\x02根据cc_process_id查询进程失败, err: %[1" +
-	"]v\x02根据cc_process_id未找到进程: %[1]d\x02查询进程实例失败, err: %[1]v\x02展开ginclude失" +
-	"败, err: %[1]v\x02渲染模板失败, err: %[1]v\x02获取批次失败, batch_id: %[1]d, err: %" +
-	"[2]v\x02批次%[1]d不是配置生成批次\x02列出任务失败, err: %[1]v\x02批次 %[1]s 的任务总数为 0，没有可下发" +
-	"的任务\x02等待批次 %[1]s 的任务状态落库被取消, err: %[2]v\x02批次 %[1]s 的成功任务数与批次总数不一致（已落" +
-	"库 %[2]s）,等待 %[3]s 后仍不一致, 已终止下发\x02批次 %[1]s 仍在执行中（已完成 %[2]s）,请等待配置生成结束后" +
-	"再下发\x02批次 %[1]s 存在 %[2]s 个失败任务（成功 %[3]s）,需先重新生成配置后再下发\x02获取源批次任务数据失败, " +
-	"err: %[1]v\x02创建批次失败, err: %[1]v\x02检查运行中的配置下发任务失败, err: %[1]v\x02配置模板已有" +
-	"运行中的下发任务，请等待完成\x02获取配置模板%[1]d失败, err: %[2]v\x02获取配置模板%[1]d的最新版本失败, err" +
-	": %[2]v\x02配置模板%[1]d版本不是最新的, 当前: %[2]d, 最新: %[3]d, 请重新生成配置\x02任务%[1]s的配置" +
-	"负载为空\x02任务%[1]s的进程负载为空\x02任务%[1]s的配置模板ID无效\x02批次%[1]d未找到有效任务\x02获取任务批次" +
-	"失败, err: %[1]v\x02任务批次%[1]d不存在\x02未知操作类型: %[1]s\x02重新生成任务失败, err: %[1]" +
-	"v\x02查询失败任务失败, err: %[1]v\x02重置重试计数失败, err: %[1]v\x02重试失败任务失败, err: %[1]" +
-	"v\x02配置模板版本ID不是最新的\x02获取进程失败, err: %[1]v\x02业务%[1]d部分进程未找到\x02无效的绑定关系" +
-	"\x02没有可创建的任务\x02不支持的配置任务模式: %[1]v\x02创建配置生成或校验任务失败, err: %[1]v\x02任务中未找到" +
-	"负载\x02配置实例未找到, biz_id=%[1]d, config_template_id=%[2]d, cc_process_id=%" +
-	"[3]d, module_inst_seq=%[4]d\x02模板与模板版本不匹配, template_id=%[1]d, template_r" +
-	"evision_id=%[2]d\x02下载模板配置失败, 模板id: %[1]d, name: %[2]s, path: %[3]s, err" +
-	": %[4]v\x02获取配置项失败, err: %[1]v\x02此服务下的配置项 %[1]s 已存在，无法再次创建\x02移除服务模板套餐失" +
-	"败, err: %[1]s\x02批量创建内容失败, err: %[1]s\x02删除模板变量失败, err: %[1]s\x02配置项没有" +
-	"被删除\x02获取最新发布版本失败, err: %[1]v\x02获取已发布的配置失败, err: %[1]v\x02恢复失败。具有相同路径" +
-	"的文件已存在，但未处于新状态\x02恢复配置项失败, err: %[1]v\x02获取大于最新发布版本的记录失败, err: %[1]v" +
-	"\x02配置项总数（包括模板和非模板）超出限制%[1]d\x02获取配置项数量\x02通过业务和服务ID获取模板绑定关系失败, err: %[1" +
-	"]s\x02获取该服务下的引用模板集失败, err: %[1]s\x02按模板套餐ID列出模板套餐失败, err: %[1]s\x02移除套餐失" +
-	"败, err: %[1]s\x02没有可用的空间或套餐\x02根据模板ID列出配置实例失败, err: %[1]v\x02根据ID列出模板失" +
-	"败, err: %[1]v\x02查找拓扑摘要失败, err: %[1]v\x02没有可用的拓扑节点\x02未找到有效的模块ID\x02获取" +
-	"所有模块详情失败, err: %[1]v\x02列出进程失败, err: %[1]v\x02根据唯一键获取配置模板失败, err: %[1]" +
-	"v\x02此业务%[1]d下已存在同名模板: %[2]s\x02获取模板集失败, err: %[1]v\x02创建模板和版本失败, err: %" +
-	"[1]v\x02创建配置模板失败, err: %[1]v\x02创建模板失败, err: %[1]v\x02版本号 %[1]s 已存在，请更换后" +
-	"重试\x02创建模板版本失败, err: %[1]v\x02模板集批量添加模板失败, err: %[1]s\x02获取默认模板配置空间失败," +
-	" err: %[1]v\x02创建默认模板配置空间失败, err: %[1]v\x02获取默认模板集失败, err: %[1]v\x02创建默认" +
-	"模板集失败, err: %[1]v\x02获取所有服务模板失败, err: %[1]v\x02按服务模板批量处理进程失败, err: %[1" +
-	"]v\x02列出进程模板失败, err: %[1]v\x02列出服务实例失败, err: %[1]v\x02按服务实例批量统计进程数失败, er" +
-	"r: %[1]v\x02列出进程实例失败, err: %[1]v\x02获取业务对象属性失败, err: %[1]v\x02根据ID获取配置模板" +
-	"失败, err: %[1]v\x02更新配置模板失败, err: %[1]v\x02根据CC进程ID列出进程失败, err: %[1]v" +
-	"\x02根据进程模板ID列出进程失败, err: %[1]v\x02更新模板失败, err: %[1]v\x02根据ID获取模板失败, err:" +
-	" %[1]v\x02删除模板失败, err: %[1]v\x02删除模板版本失败, err: %[1]v\x02从所有模板集中删除模板失败, e" +
-	"rr: %[1]v\x02删除配置模板失败, err: %[1]v\x02提交事务失败, err: %[1]v\x02路径不能为空\x02路径不" +
-	"能包含null字符\x02路径包含无效段: %[1]s\x02按名称获取环境失败\x02环境名称%[1]s已存在\x02环境受保护，无法删除" +
-	"\x02生产空间下的默认环境无法删除\x02环境下仍存在服务，请先删除服务\x02环境列表获取失败\x02环境不存在\x02脚本名称 %[1]s" +
-	" 已存在\x02获取排除后的脚本失败, err: %[1]s\x02检索引用的脚本失败, err: %[1]s\x02获取 kv (%[1]d)" +
-	" 失败, err: %[2]v\x02获取服务失败, key: %[1]s, err: %[2]v\x02kv 类型与服务类型中定义的数据类型不" +
-	"匹配\x02创建kv失败, err: %[1]v\x02更新kv失败, err: %[1]v\x02获取过期证书列表失败，错误：%[1]v" +
-	"\x02获取键值失败, err: %[1]v\x02不是kv类型的服务\x02获取kv列表失败, err: %[1]v\x02批量导入KV配置失" +
-	"败, err: %[1]v\x02配置项 %[1]s 的类型不正确\x02清除草稿区失败, err: %[1]v\x02批量更新vault失" +
-	"败，错误：%[1]v\x02存在重复的 %[1]s\x02获取排除后的kv失败, err: %[1]s\x02统计未删除的kV文件数量失败，" +
-	"错误：%[1]v\x02配置项总数超出限制 %[1]d\x02根据进程ID获取进程实例失败, err: %[1]v\x02根据CC进程ID列" +
-	"出配置模板失败, err: %[1]v\x02根据CC模板进程ID列出配置模板失败, err: %[1]v\x02processMap中未找" +
-	"到进程, processID=%[1]d\x02操作范围内未找到匹配的进程实例\x02根据IDs获取进程实例失败, err: %[1]v" +
-	"\x02以下ID的进程实例未找到: %[1]v\x02根据ID未找到进程: %[1]d\x02获取进程失败, err: %[1]v\x02业务%" +
-	"[1]d在指定进程ID下未找到进程\x02以下进程ID未找到进程实例: %[1]v\x02创建任务批次失败, err: %[1]v\x02更新进" +
-	"程实例状态失败, err: %[1]v\x02更新进程 CC 同步状态失败, err: %[1]v\x02不支持删除的管理状态: %[1]s" +
-	"\x02不支持删除的进程状态: status=%[1]s managedStatus=%[2]s\x02删除进程实例%[1]d失败, err: " +
-	"%[2]v\x02构建进程操作任务失败, err: %[1]v\x02列出进程过滤选项(集群)失败, err: %[1]v\x02列出进程过滤选" +
-	"项(模块)失败, err: %[1]v\x02列出进程过滤选项(服务实例)失败, err: %[1]v\x02列出进程过滤选项(CC进程ID" +
-	")失败, err: %[1]v\x02列出进程过滤选项(别名)失败, err: %[1]v\x02从任务存储列出失败任务失败, err: %[1" +
-	"]v\x02为进程实例拓扑列出进程失败, err: %[1]v\x02列出进程过滤选项(内网IP)失败, err: %[1]v\x02运行中" +
-	"\x02部分运行中\x02启动中\x02重启中\x02停止中\x02重载中\x02未运行\x02启动托管\x02停止托管\x02已托管\x02未" +
-	"托管\x02部分托管\x02正常\x02已删除\x02有更新\x02异常\x02bizID无效\x02项目受保护，无法删除\x02该项目下的" +
-	"环境中仍存在活跃资源，无法删除\x02项目列表获取失败\x02服务不存在\x02服务查询失败\x02版本%[1]s已弃用，无法提交\x02当" +
-	"前有版本在上线\x02版本%[1]s已弃用，无法撤消\x02上线状态无效：%[1]s\x02没有权限批准此工单\x02版本名称%[1]s已存" +
-	"在\x02不允许撤销，当前上线状态为：%[1]s\x02无法拒绝，当前上线状态为：%[1]s\x02原因不能为空\x02无权限审批\x02无" +
-	"法通过，当前上线状态为：%[1]s\x02不允许上线，当前上线状态为：%[1]s\x02此单据已撤销，无需进一步处理\x02此单据已结束，无" +
-	"需进一步处理\x02此单据已撤销，无效的单据状态: %[1]s\x02此单据已被拒绝，无需进一步处理。\x02此单据已审批完成，无需进一步处" +
-	"理\x02创建发布失败，存在文件冲突\x02创建发布失败，存在证书过期问题\x02获取服务关联的套餐失败, err: %[1]v\x02获取" +
-	"模板文件失败, err: %[1]v\x02业务%[1]d未开启进程配置视图\x02创建同步CMDB任务失败, err: %[1]v\x02" +
-	"列出任务批次失败, err: %[1]v\x02列出不同的执行者失败, err: %[1]v\x02任务存储未初始化\x02获取任务批次%[" +
-	"1]d失败, err: %[2]v\x02列出任务返回nil分页\x02任务为空\x02从任务获取公共负载失败, err: %[1]v\x02从" +
-	"任务存储按状态%[1]s列出任务失败, err: %[2]v\x02无效的%[1]s格式: %[2]v\x02重置任务批次重试计数失败, b" +
-	"atchID: %[1]d, err: %[2]v\x02重试失败任务%[1]s失败, err: %[2]v\x02按模板集ID获取应用程序模板" +
-	"绑定, err: %[1]s\x02批量更新应用模板绑定失败, err: %[1]s\x02获取模板集数据失败, err: %[1]s" +
-	"\x02此模板集下没有模板文件\x02从模板套餐中删除模板失败, err: %[1]v\x02按模板集ID获取应用程序模板绑定, err: %[" +
-	"1]v\x02批量更新应用模板绑定失败, err: %[1]v\x02列出模板失败, err: %[1]v\x02按模板ID列表获取最新版本失败" +
-	"，错误：%[1]s\x02批量更新模板权限失败，错误：%[1]s\x02按服务ID列出应用模板绑定失败, err: %[1]s\x02获取模" +
-	"板集失败, err: %[1]s\x02模板套餐 %[1]s 超过单套餐最大配置文件数量限制 %[2]d\x02按服务ID列出服务失败, e" +
-	"rr: %[1]s\x02统计服务配置数量失败, err: %[1]s\x02模板套餐数据为空\x02列出模板数据失败, err: %[1]s" +
-	"\x02模板数据为空\x02列出模板版本数据失败, err: %[1]s\x02同名的模版变量名称%[1]s已存在\x02环境应用数量统计失败" +
-	"\x02按环境统计应用数量失败\x02按项目统计应用数量失败\x02按环境ID列表获取应用失败\x02服务为空\x02创建失败, err: %[" +
-	"1]v\x02创建服务失败, err: %[1]v\x02更新服务失败, err: %[1]s\x02统计服务 %[1]d 的配置项失败, er" +
-	"r: %[2]v\x02获取服务 %[1]d 的模板绑定失败,  err: %[2]v\x02服务 %[1]d 的配置项总数（包括模板和非模板）" +
-	"超出限制 %[2]d\x02环境数量统计失败\x02环境为空\x02环境删除失败\x02环境创建失败\x02环境更新失败\x02环境查询失败" +
-	"\x02脚本不存在\x02未命名版本\x02appID不能为0\x02bizID不能为0\x02项目不存在\x02项目查询失败\x02项目为空" +
-	"\x02项目创建失败\x02项目更新失败\x02模板套餐 %[1]d's 超过单套餐最大配置文件数量限制 %[2]d\x02验证模板是否存在失败" +
-	", err: %[1]v\x02%[1]v 中的模板空间 ID 不存在\x02%[1]v 中的模板 ID 不存在\x02验证模板版本是否存在失败" +
-	", err: %[1]v\x02%[1]v 中的模板版本 ID 不存在\x02验证模板套餐是否存在失败, err: %[1]v\x02%[1]v" +
-	" 中的模板套餐 ID 不存在\x02模板 %[1]d 不存在\x02模板版本 %[1]d 不存在\x02获取模板版本失败, err: %[1]v" +
-	"\x02模板套餐 %[1]d 不存在\x02统计模板套餐数量失败, err: %[1]v\x02模板空间下有模板套餐, 需要先删除\x02获取模" +
-	"板数量失败, err: %[1]v\x02模板空间下有模板, 需要先删除\x02验证模板套餐中的模板失败, err: %[1]v\x02%[" +
-	"1]v 中的模板 ID 不属于模板套餐 ID %[2]d\x02从 kv.Data 获取“kv_type”作为字符串失败, err: %[1]v" +
-	"\x02值类型断言失败, err: %[1]v\x02授权失败\x02获取权限失败, err: %[1]v\x02grpc 状态详细信息失败, " +
-	"err: %[1]v\x02db操作失败\x02无效参数\x02id不应该被设置\x02spec没有被设置\x02attachment没有被设置" +
-	"\x02revision没有被设置\x02路径 %[1]s 无效，长度应为 >= 1\x02路径 %[1]s 无效，长度应为 <= 1024" +
-	"\x02路径 %[1]s 无效，路径必须以“/”开头\x02路径 %[1]s 无效，路径不能包含连续的“/”\x02路径无效, 长度应为 >= " +
-	"1\x02路径无效, 长度应为 <= 256\x02路径无效, 路径不符合win文件路径格式规范\x02需要重新加载文件路径\x02重新加载文件" +
-	"路径无效, 应该 <= 128\x02重新加载文件路径不是绝对路径\x02%[1]s 子路径为系统保留路径, 不允许使用\x02描述为必填项" +
-	", 不能为空\x02描述无效, 长度应为 <= 200\x02资源名称“%[1]s”以“%[2]s”为前缀, 是保留名称, 不允许使用\x02名" +
-	"称无效, 长度应为 >= 1\x02无效名称, 长度应该<=128\x02无效名称：%[1]s, 只允许包含英文、数字、下划线（_）、连字符" +
-	"（-）, 且必须以英文、数字开头和结尾\x02无效名称, 长度应该>=9且必须以bk_bscp_前缀开头（忽略大小写）\x02无效名称：%[" +
-	"1]s, 只允许英文、数字、下划线（_）, 且必须以bk_bscp_前缀开头（忽略大小写）\x02无效名称：%[1]s, 只允许包含中文、英文、" +
-	"数字、下划线（_）、连字符（-）, 且必须以中文、英文或数字开头和结尾\x02名称无效, 长度应为 <= 64\x02名称 %[1]s 无效" +
-	", 名称不能全部为“.”\x02无效名称 %[1]s, 只允许中文、英文、数字、下划线（_）、连字符（-）、点（.）和空格\x02命名空间无效," +
-	" 长度应为 >= 1\x02命名空间无效, 长度应为 <= 128\x02用户名无效, 长度应为 >= 1\x02用户名无效, 长度应为 <= " +
-	"32\x02环境名称无效，长度应大于0\x02环境名称无效，长度应小于等于255\x02环境名称无效，仅允许字母、数字、下划线和连字符，且必须以" +
-	"字母或数字开头和结尾\x02ID 不能为空\x02无法验证业务ID\x02参数为空\x02服务参数为空\x02未知的配置类型：%[1]s" +
-	"\x02服务类型不能编辑\x02暂不支持表配置类型\x02不支持的配置类型：%[1]s\x02不支持的服务类型：%[1]s\x02无法验证数据类" +
-	"型\x02参数为空\x02无法验证参数\x02参数为空\x02验证 Windows 文件路径失败, path: %[1]s, err: %[" +
-	"2]v\x02验证 Unix 文件路径失败, path: %[1]s, err: %[2]v\x02不支持的文件格式：%[1]s\x02不支持的" +
-	"文件模式：%[1]s\x02不支持的文件字符集: %[1]s\x02不支持的高亮样式: %[1]s\x02参数为空\x02内容签名无效, 应" +
-	"为配置的 sha256 值\x02内容签名应小写\x02无效的原始内容签名, 应为配置的 sha256 值\x02原始内容签名应小写\x02" +
-	"无效的服务ID\x02无效的配置项ID\x02环境类型无效\x02名称必须设置\x02附件bizID无效\x02附件项目ID无效\x02ID" +
-	"必须设置\x02键必须设置\x02配置文件\x02进程\x02启动\x02停止\x02重启\x02重载\x02强制停止\x02托管\x02取" +
-	"消托管\x02配置下发\x02配置生成\x02配置检查\x02更新托管信息\x02清除\x02正在执行\x02执行成功\x02执行失败" +
-	"\x02部分失败\x02附件必须设置\x02修订版本必须设置\x02模板空间ID必须设置\x02default_val %[1]s 不是数字类型" +
-	"\x02无效的根目录\x02获取绝对基本路径失败, baseDir: %[1]s, err: %[2]v\x02获取绝对目标路径失败, path" +
-	": %[1]s, err: %[2]v\x02计算相对路径失败, base: %[1]s, dst: %[2]s, err: %[3]v\x02" +
-	"无效的文件路径\x02创建父目录失败, dir: %[1]s, err: %[2]v\x02创建文件失败, path: %[1]s, err" +
-	": %[2]v\x02文件写入失败, path: %[1]s, err: %[2]v\x02%[1]s 与 %[2]s 路径文件冲突"
+	"err: %[1]v\x02范围内没有可执行的配置绑定\x02列出最新版本失败, err: %[1]v\x02列出配置模板失败, err: %[" +
+	"1]v\x02根据ID列出配置模板失败, err: %[1]v\x02以下ID的配置模板未找到: %[1]s\x02根据模板进程ID列出进程失败" +
+	", err: %[1]v\x02列出过滤后进程失败, err: %[1]v\x02获取进程实例失败, err: %[1]v\x02列出配置实例失" +
+	"败, err: %[1]v\x02获取模板失败, err: %[1]v\x02根据cc进程ID未找到进程: %[1]d\x02获取最新模板版" +
+	"本失败, err: %[1]v\x02根据ID列出模板版本失败, err: %[1]v\x02进程%[1]d不在配置模板中\x02任务存储未" +
+	"初始化\x02列出任务失败, err: %[1]v\x02获取公共负载失败, err: %[1]v\x02获取任务失败, err: %[1]" +
+	"v\x02任务未找到: %[1]s\x02任务中未找到配置负载\x02biz_id不能为空\x02template_content不能为空" +
+	"\x02cc_process_id不能为空\x02根据cc_process_id查询进程失败, err: %[1]v\x02根据cc_proce" +
+	"ss_id未找到进程: %[1]d\x02查询进程实例失败, err: %[1]v\x02展开ginclude失败, err: %[1]v" +
+	"\x02渲染模板失败, err: %[1]v\x02获取批次失败, batch_id: %[1]d, err: %[2]v\x02批次%[1]d" +
+	"不是配置生成批次\x02列出任务失败, err: %[1]v\x02批次 %[1]s 的任务总数为 0，没有可下发的任务\x02等待批次 %" +
+	"[1]s 的任务状态落库被取消, err: %[2]v\x02批次 %[1]s 的成功任务数与批次总数不一致（已落库 %[2]s）,等待 %[3" +
+	"]s 后仍不一致, 已终止下发\x02批次 %[1]s 仍在执行中（已完成 %[2]s）,请等待配置生成结束后再下发\x02批次 %[1]s 存" +
+	"在 %[2]s 个失败任务（成功 %[3]s）,需先重新生成配置后再下发\x02获取源批次任务数据失败, err: %[1]v\x02创建批" +
+	"次失败, err: %[1]v\x02检查运行中的配置下发任务失败, err: %[1]v\x02配置模板已有运行中的下发任务，请等待完成" +
+	"\x02获取配置模板%[1]d失败, err: %[2]v\x02获取配置模板%[1]d的最新版本失败, err: %[2]v\x02配置模板%" +
+	"[1]d版本不是最新的, 当前: %[2]d, 最新: %[3]d, 请重新生成配置\x02任务%[1]s的配置负载为空\x02任务%[1]s的" +
+	"进程负载为空\x02任务%[1]s的配置模板ID无效\x02批次%[1]d未找到有效任务\x02获取任务批次失败, err: %[1]v" +
+	"\x02任务批次%[1]d不存在\x02未知操作类型: %[1]s\x02重新生成任务失败, err: %[1]v\x02查询失败任务失败, e" +
+	"rr: %[1]v\x02重置重试计数失败, err: %[1]v\x02重试失败任务失败, err: %[1]v\x02配置模板版本ID不是最" +
+	"新的\x02获取进程失败, err: %[1]v\x02业务%[1]d部分进程未找到\x02无效的绑定关系\x02没有可创建的任务\x02不" +
+	"支持的配置任务模式: %[1]v\x02创建配置生成或校验任务失败, err: %[1]v\x02任务中未找到负载\x02配置实例未找到, " +
+	"biz_id=%[1]d, config_template_id=%[2]d, cc_process_id=%[3]d, module_inst" +
+	"_seq=%[4]d\x02模板与模板版本不匹配, template_id=%[1]d, template_revision_id=%[2]d" +
+	"\x02下载模板配置失败, 模板id: %[1]d, name: %[2]s, path: %[3]s, err: %[4]v\x02获取配置项" +
+	"失败, err: %[1]v\x02此服务下的配置项 %[1]s 已存在，无法再次创建\x02移除服务模板套餐失败, err: %[1]s" +
+	"\x02批量创建内容失败, err: %[1]s\x02删除模板变量失败, err: %[1]s\x02配置项没有被删除\x02获取最新发布版本" +
+	"失败, err: %[1]v\x02获取已发布的配置失败, err: %[1]v\x02恢复失败。具有相同路径的文件已存在，但未处于新状态" +
+	"\x02恢复配置项失败, err: %[1]v\x02获取大于最新发布版本的记录失败, err: %[1]v\x02配置项总数（包括模板和非模板" +
+	"）超出限制%[1]d\x02获取配置项数量\x02通过业务和服务ID获取模板绑定关系失败, err: %[1]s\x02获取该服务下的引用模" +
+	"板集失败, err: %[1]s\x02按模板套餐ID列出模板套餐失败, err: %[1]s\x02移除套餐失败, err: %[1]s" +
+	"\x02没有可用的空间或套餐\x02根据模板ID列出配置实例失败, err: %[1]v\x02根据ID列出模板失败, err: %[1]v" +
+	"\x02根据ID获取配置模板失败, err: %[1]v\x02查找拓扑摘要失败, err: %[1]v\x02没有可用的拓扑节点\x02未找到" +
+	"有效的模块ID\x02获取所有模块详情失败, err: %[1]v\x02列出进程失败, err: %[1]v\x02根据唯一键获取配置模板" +
+	"失败, err: %[1]v\x02此业务%[1]d下已存在同名模板: %[2]s\x02获取模板集失败, err: %[1]v\x02创建" +
+	"模板和版本失败, err: %[1]v\x02创建配置模板失败, err: %[1]v\x02创建模板失败, err: %[1]v\x02版" +
+	"本号 %[1]s 已存在，请更换后重试\x02创建模板版本失败, err: %[1]v\x02模板集批量添加模板失败, err: %[1]s" +
+	"\x02获取默认模板配置空间失败, err: %[1]v\x02创建默认模板配置空间失败, err: %[1]v\x02获取默认模板集失败, e" +
+	"rr: %[1]v\x02创建默认模板集失败, err: %[1]v\x02获取所有服务模板失败, err: %[1]v\x02按服务模板批量处" +
+	"理进程失败, err: %[1]v\x02列出进程模板失败, err: %[1]v\x02列出服务实例失败, err: %[1]v\x02按" +
+	"服务实例批量统计进程数失败, err: %[1]v\x02列出进程实例失败, err: %[1]v\x02获取业务对象属性失败, err: " +
+	"%[1]v\x02更新配置模板失败, err: %[1]v\x02根据CC进程ID列出进程失败, err: %[1]v\x02根据进程模板ID列" +
+	"出进程失败, err: %[1]v\x02更新模板失败, err: %[1]v\x02删除模板版本失败, err: %[1]v\x02根据I" +
+	"D获取模板失败, err: %[1]v\x02删除模板失败, err: %[1]v\x02从所有模板集中删除模板失败, err: %[1]v" +
+	"\x02删除配置模板失败, err: %[1]v\x02提交事务失败, err: %[1]v\x02路径不能为空\x02路径不能包含null字符" +
+	"\x02路径包含无效段: %[1]s\x02按名称获取环境失败\x02环境名称%[1]s已存在\x02环境受保护，无法删除\x02生产空间下的默" +
+	"认环境无法删除\x02环境下仍存在服务，请先删除服务\x02环境列表获取失败\x02环境不存在\x02脚本名称 %[1]s 已存在\x02获" +
+	"取排除后的脚本失败, err: %[1]s\x02检索引用的脚本失败, err: %[1]s\x02获取 kv (%[1]d) 失败, er" +
+	"r: %[2]v\x02获取服务失败, key: %[1]s, err: %[2]v\x02kv 类型与服务类型中定义的数据类型不匹配\x02创" +
+	"建kv失败, err: %[1]v\x02更新kv失败, err: %[1]v\x02获取过期证书列表失败，错误：%[1]v\x02获取键值" +
+	"失败, err: %[1]v\x02不是kv类型的服务\x02获取kv列表失败, err: %[1]v\x02批量导入KV配置失败, err" +
+	": %[1]v\x02配置项 %[1]s 的类型不正确\x02清除草稿区失败, err: %[1]v\x02批量更新vault失败，错误：%[1" +
+	"]v\x02存在重复的 %[1]s\x02获取排除后的kv失败, err: %[1]s\x02统计未删除的kV文件数量失败，错误：%[1]v" +
+	"\x02配置项总数超出限制 %[1]d\x02根据进程ID获取进程实例失败, err: %[1]v\x02根据CC进程ID列出配置模板失败, e" +
+	"rr: %[1]v\x02根据CC模板进程ID列出配置模板失败, err: %[1]v\x02processMap中未找到进程, process" +
+	"ID=%[1]d\x02操作范围内未找到匹配的进程实例\x02根据IDs获取进程实例失败, err: %[1]v\x02以下ID的进程实例未找到" +
+	": %[1]v\x02根据ID未找到进程: %[1]d\x02获取进程失败, err: %[1]v\x02业务%[1]d在指定进程ID下未找到进" +
+	"程\x02以下进程ID未找到进程实例: %[1]v\x02创建任务批次失败, err: %[1]v\x02更新进程实例状态失败, err: " +
+	"%[1]v\x02更新进程 CC 同步状态失败, err: %[1]v\x02不支持删除的管理状态: %[1]s\x02不支持删除的进程状态: " +
+	"status=%[1]s managedStatus=%[2]s\x02删除进程实例%[1]d失败, err: %[2]v\x02构建进程操作任" +
+	"务失败, err: %[1]v\x02列出进程过滤选项(集群)失败, err: %[1]v\x02列出进程过滤选项(模块)失败, err: " +
+	"%[1]v\x02列出进程过滤选项(服务实例)失败, err: %[1]v\x02列出进程过滤选项(CC进程ID)失败, err: %[1]v" +
+	"\x02列出进程过滤选项(别名)失败, err: %[1]v\x02从任务存储列出失败任务失败, err: %[1]v\x02为进程实例拓扑列出" +
+	"进程失败, err: %[1]v\x02列出进程过滤选项(内网IP)失败, err: %[1]v\x02运行中\x02部分运行中\x02启动" +
+	"中\x02重启中\x02停止中\x02重载中\x02未运行\x02启动托管\x02停止托管\x02已托管\x02未托管\x02部分托管" +
+	"\x02正常\x02已删除\x02有更新\x02异常\x02bizID无效\x02项目受保护，无法删除\x02该项目下的环境中仍存在活跃资源，无" +
+	"法删除\x02项目列表获取失败\x02服务不存在\x02服务查询失败\x02版本%[1]s已弃用，无法提交\x02当前有版本在上线\x02版" +
+	"本%[1]s已弃用，无法撤消\x02上线状态无效：%[1]s\x02没有权限批准此工单\x02版本名称%[1]s已存在\x02不允许撤销，当" +
+	"前上线状态为：%[1]s\x02无法拒绝，当前上线状态为：%[1]s\x02原因不能为空\x02无权限审批\x02无法通过，当前上线状态为：" +
+	"%[1]s\x02不允许上线，当前上线状态为：%[1]s\x02此单据已撤销，无需进一步处理\x02此单据已结束，无需进一步处理\x02此单据已" +
+	"撤销，无效的单据状态: %[1]s\x02此单据已被拒绝，无需进一步处理。\x02此单据已审批完成，无需进一步处理\x02创建发布失败，存在" +
+	"文件冲突\x02创建发布失败，存在证书过期问题\x02获取服务关联的套餐失败, err: %[1]v\x02获取模板文件失败, err: %" +
+	"[1]v\x02业务%[1]d未开启进程配置视图\x02创建同步CMDB任务失败, err: %[1]v\x02列出任务批次失败, err: %" +
+	"[1]v\x02列出不同的执行者失败, err: %[1]v\x02任务存储未初始化\x02获取任务批次%[1]d失败, err: %[2]v" +
+	"\x02列出任务返回nil分页\x02任务为空\x02从任务获取公共负载失败, err: %[1]v\x02从任务存储按状态%[1]s列出任务失" +
+	"败, err: %[2]v\x02无效的%[1]s格式: %[2]v\x02重置任务批次重试计数失败, batchID: %[1]d, er" +
+	"r: %[2]v\x02重试失败任务%[1]s失败, err: %[2]v\x02按模板集ID获取应用程序模板绑定, err: %[1]s" +
+	"\x02批量更新应用模板绑定失败, err: %[1]s\x02获取模板集数据失败, err: %[1]s\x02此模板集下没有模板文件\x02" +
+	"从模板套餐中删除模板失败, err: %[1]v\x02按模板集ID获取应用程序模板绑定, err: %[1]v\x02批量更新应用模板绑定" +
+	"失败, err: %[1]v\x02列出模板失败, err: %[1]v\x02按模板ID列表获取最新版本失败，错误：%[1]s\x02批量" +
+	"更新模板权限失败，错误：%[1]s\x02按服务ID列出应用模板绑定失败, err: %[1]s\x02获取模板集失败, err: %[1]" +
+	"s\x02模板套餐 %[1]s 超过单套餐最大配置文件数量限制 %[2]d\x02按服务ID列出服务失败, err: %[1]s\x02统计服务" +
+	"配置数量失败, err: %[1]s\x02模板套餐数据为空\x02列出模板数据失败, err: %[1]s\x02模板数据为空\x02列出" +
+	"模板版本数据失败, err: %[1]s\x02同名的模版变量名称%[1]s已存在\x02环境应用数量统计失败\x02按环境统计应用数量失败" +
+	"\x02按项目统计应用数量失败\x02按环境ID列表获取应用失败\x02服务为空\x02创建失败, err: %[1]v\x02创建服务失败, " +
+	"err: %[1]v\x02更新服务失败, err: %[1]s\x02统计服务 %[1]d 的配置项失败, err: %[2]v\x02获取服" +
+	"务 %[1]d 的模板绑定失败,  err: %[2]v\x02服务 %[1]d 的配置项总数（包括模板和非模板）超出限制 %[2]d" +
+	"\x02环境数量统计失败\x02环境为空\x02环境删除失败\x02环境创建失败\x02环境更新失败\x02环境查询失败\x02脚本不存在" +
+	"\x02未命名版本\x02appID不能为0\x02bizID不能为0\x02项目不存在\x02项目查询失败\x02项目为空\x02项目创建失败" +
+	"\x02项目更新失败\x02模板套餐 %[1]d's 超过单套餐最大配置文件数量限制 %[2]d\x02验证模板是否存在失败, err: %[1" +
+	"]v\x02%[1]v 中的模板空间 ID 不存在\x02%[1]v 中的模板 ID 不存在\x02验证模板版本是否存在失败, err: %[1" +
+	"]v\x02%[1]v 中的模板版本 ID 不存在\x02验证模板套餐是否存在失败, err: %[1]v\x02%[1]v 中的模板套餐 ID" +
+	" 不存在\x02模板 %[1]d 不存在\x02模板版本 %[1]d 不存在\x02获取模板版本失败, err: %[1]v\x02模板套餐 %" +
+	"[1]d 不存在\x02统计模板套餐数量失败, err: %[1]v\x02模板空间下有模板套餐, 需要先删除\x02获取模板数量失败, err" +
+	": %[1]v\x02模板空间下有模板, 需要先删除\x02验证模板套餐中的模板失败, err: %[1]v\x02%[1]v 中的模板 ID " +
+	"不属于模板套餐 ID %[2]d\x02从 kv.Data 获取“kv_type”作为字符串失败, err: %[1]v\x02值类型断言失" +
+	"败, err: %[1]v\x02授权失败\x02获取权限失败, err: %[1]v\x02grpc 状态详细信息失败, err: %[1" +
+	"]v\x02db操作失败\x02无效参数\x02id不应该被设置\x02spec没有被设置\x02attachment没有被设置\x02revi" +
+	"sion没有被设置\x02路径 %[1]s 无效，长度应为 >= 1\x02路径 %[1]s 无效，长度应为 <= 1024\x02路径 %[1" +
+	"]s 无效，路径必须以“/”开头\x02路径 %[1]s 无效，路径不能包含连续的“/”\x02路径无效, 长度应为 >= 1\x02路径无效," +
+	" 长度应为 <= 256\x02路径无效, 路径不符合win文件路径格式规范\x02需要重新加载文件路径\x02重新加载文件路径无效, 应该 <" +
+	"= 128\x02重新加载文件路径不是绝对路径\x02%[1]s 子路径为系统保留路径, 不允许使用\x02描述为必填项, 不能为空\x02描述" +
+	"无效, 长度应为 <= 200\x02资源名称“%[1]s”以“%[2]s”为前缀, 是保留名称, 不允许使用\x02名称无效, 长度应为 " +
+	">= 1\x02无效名称, 长度应该<=128\x02无效名称：%[1]s, 只允许包含英文、数字、下划线（_）、连字符（-）, 且必须以英文、" +
+	"数字开头和结尾\x02无效名称, 长度应该>=9且必须以bk_bscp_前缀开头（忽略大小写）\x02无效名称：%[1]s, 只允许英文、数" +
+	"字、下划线（_）, 且必须以bk_bscp_前缀开头（忽略大小写）\x02无效名称：%[1]s, 只允许包含中文、英文、数字、下划线（_）、" +
+	"连字符（-）, 且必须以中文、英文或数字开头和结尾\x02名称无效, 长度应为 <= 64\x02名称 %[1]s 无效, 名称不能全部为“" +
+	".”\x02无效名称 %[1]s, 只允许中文、英文、数字、下划线（_）、连字符（-）、点（.）和空格\x02命名空间无效, 长度应为 >= 1" +
+	"\x02命名空间无效, 长度应为 <= 128\x02用户名无效, 长度应为 >= 1\x02用户名无效, 长度应为 <= 32\x02环境名称" +
+	"无效，长度应大于0\x02环境名称无效，长度应小于等于255\x02环境名称无效，仅允许字母、数字、下划线和连字符，且必须以字母或数字开头和" +
+	"结尾\x02ID 不能为空\x02无法验证业务ID\x02参数为空\x02服务参数为空\x02未知的配置类型：%[1]s\x02服务类型不能" +
+	"编辑\x02暂不支持表配置类型\x02不支持的配置类型：%[1]s\x02不支持的服务类型：%[1]s\x02无法验证数据类型\x02参数为" +
+	"空\x02无法验证参数\x02参数为空\x02验证 Windows 文件路径失败, path: %[1]s, err: %[2]v\x02验" +
+	"证 Unix 文件路径失败, path: %[1]s, err: %[2]v\x02不支持的文件格式：%[1]s\x02不支持的文件模式：%" +
+	"[1]s\x02不支持的文件字符集: %[1]s\x02不支持的高亮样式: %[1]s\x02参数为空\x02内容签名无效, 应为配置的 sha" +
+	"256 值\x02内容签名应小写\x02无效的原始内容签名, 应为配置的 sha256 值\x02原始内容签名应小写\x02无效的服务ID" +
+	"\x02无效的配置项ID\x02环境类型无效\x02名称必须设置\x02附件bizID无效\x02附件项目ID无效\x02ID必须设置\x02键" +
+	"必须设置\x02配置文件\x02进程\x02启动\x02停止\x02重启\x02重载\x02强制停止\x02托管\x02取消托管\x02配置" +
+	"下发\x02配置生成\x02配置检查\x02更新托管信息\x02清除\x02正在执行\x02执行成功\x02执行失败\x02部分失败\x02" +
+	"附件必须设置\x02修订版本必须设置\x02模板空间ID必须设置\x02default_val %[1]s 不是数字类型\x02无效的根目录" +
+	"\x02获取绝对基本路径失败, baseDir: %[1]s, err: %[2]v\x02获取绝对目标路径失败, path: %[1]s, e" +
+	"rr: %[2]v\x02计算相对路径失败, base: %[1]s, dst: %[2]s, err: %[3]v\x02无效的文件路径" +
+	"\x02创建父目录失败, dir: %[1]s, err: %[2]v\x02创建文件失败, path: %[1]s, err: %[2]v" +
+	"\x02文件写入失败, path: %[1]s, err: %[2]v\x02%[1]s 与 %[2]s 路径文件冲突"
 
-	// Total table size 44016 bytes (42KiB); checksum: C42386EF
+	// Total table size 45234 bytes (44KiB); checksum: C353C9A

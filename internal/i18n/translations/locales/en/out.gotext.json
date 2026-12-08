@@ -1309,18 +1309,18 @@
             "fuzzy": true
         },
         {
-            "id": "latest revision not found for template {TemplateID}",
-            "message": "latest revision not found for template {TemplateID}",
-            "translation": "latest revision not found for template {TemplateID}",
+            "id": "config templates have no formal revision, draft version can not be delivered: {JoinnoFormalRevision__}",
+            "message": "config templates have no formal revision, draft version can not be delivered: {JoinnoFormalRevision__}",
+            "translation": "config templates have no formal revision, draft version can not be delivered: {JoinnoFormalRevision__}",
             "translatorComment": "Copied from source.",
             "placeholders": [
                 {
-                    "id": "TemplateID",
-                    "string": "%[1]d",
-                    "type": "uint32",
-                    "underlyingType": "uint32",
+                    "id": "JoinnoFormalRevision__",
+                    "string": "%[1]s",
+                    "type": "string",
+                    "underlyingType": "string",
                     "argNum": 1,
-                    "expr": "configTemplate.Attachment.TemplateID"
+                    "expr": "strings.Join(noFormalRevision, \", \")"
                 }
             ],
             "fuzzy": true
@@ -1474,6 +1474,23 @@
                     "underlyingType": "uint32",
                     "argNum": 1,
                     "expr": "ci.Attachment.CcProcessID"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "config template {Name} has no formal revision, draft version can not be delivered",
+            "message": "config template {Name} has no formal revision, draft version can not be delivered",
+            "translation": "config template {Name} has no formal revision, draft version can not be delivered",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Name",
+                    "string": "%[1]s",
+                    "type": "string",
+                    "underlyingType": "string",
+                    "argNum": 1,
+                    "expr": "configTemplate.Spec.Name"
                 }
             ],
             "fuzzy": true
@@ -1712,6 +1729,31 @@
                     "type": "error",
                     "underlyingType": "interface{Error() string}",
                     "argNum": 1,
+                    "expr": "err"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "refresh cmdb render cache failed, biz_id: {BizID}, err: {Err}",
+            "message": "refresh cmdb render cache failed, biz_id: {BizID}, err: {Err}",
+            "translation": "refresh cmdb render cache failed, biz_id: {BizID}, err: {Err}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "BizID",
+                    "string": "%[1]d",
+                    "type": "uint32",
+                    "underlyingType": "uint32",
+                    "argNum": 1,
+                    "expr": "bizID"
+                },
+                {
+                    "id": "Err",
+                    "string": "%[2]v",
+                    "type": "error",
+                    "underlyingType": "interface{Error() string}",
+                    "argNum": 2,
                     "expr": "err"
                 }
             ],
@@ -2724,6 +2766,40 @@
             "fuzzy": true
         },
         {
+            "id": "list draft template revisions failed, err: {Err}",
+            "message": "list draft template revisions failed, err: {Err}",
+            "translation": "list draft template revisions failed, err: {Err}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Err",
+                    "string": "%[1]v",
+                    "type": "error",
+                    "underlyingType": "interface{Error() string}",
+                    "argNum": 1,
+                    "expr": "err"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "get config template by ID failed, err: {Err}",
+            "message": "get config template by ID failed, err: {Err}",
+            "translation": "get config template by ID failed, err: {Err}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Err",
+                    "string": "%[1]v",
+                    "type": "error",
+                    "underlyingType": "interface{Error() string}",
+                    "argNum": 1,
+                    "expr": "err"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
             "id": "find topo brief failed, err: {Err}",
             "message": "find topo brief failed, err: {Err}",
             "translation": "find topo brief failed, err: {Err}",
@@ -3137,23 +3213,6 @@
             "fuzzy": true
         },
         {
-            "id": "get config template by ID failed, err: {Err}",
-            "message": "get config template by ID failed, err: {Err}",
-            "translation": "get config template by ID failed, err: {Err}",
-            "translatorComment": "Copied from source.",
-            "placeholders": [
-                {
-                    "id": "Err",
-                    "string": "%[1]v",
-                    "type": "error",
-                    "underlyingType": "interface{Error() string}",
-                    "argNum": 1,
-                    "expr": "err"
-                }
-            ],
-            "fuzzy": true
-        },
-        {
             "id": "update config template failed, err: {Err}",
             "message": "update config template failed, err: {Err}",
             "translation": "update config template failed, err: {Err}",
@@ -3205,9 +3264,77 @@
             "fuzzy": true
         },
         {
+            "id": "get draft template revision failed, err: {Err}",
+            "message": "get draft template revision failed, err: {Err}",
+            "translation": "get draft template revision failed, err: {Err}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Err",
+                    "string": "%[1]v",
+                    "type": "error",
+                    "underlyingType": "interface{Error() string}",
+                    "argNum": 1,
+                    "expr": "err"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
             "id": "update template failed, err: {Err}",
             "message": "update template failed, err: {Err}",
             "translation": "update template failed, err: {Err}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Err",
+                    "string": "%[1]v",
+                    "type": "error",
+                    "underlyingType": "interface{Error() string}",
+                    "argNum": 1,
+                    "expr": "err"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "{Error}",
+            "message": "{Error}",
+            "translation": "{Error}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Error",
+                    "string": "%[1]s",
+                    "type": "string",
+                    "underlyingType": "string",
+                    "argNum": 1,
+                    "expr": "err.Error()"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "update template revision failed, err: {Err}",
+            "message": "update template revision failed, err: {Err}",
+            "translation": "update template revision failed, err: {Err}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Err",
+                    "string": "%[1]v",
+                    "type": "error",
+                    "underlyingType": "interface{Error() string}",
+                    "argNum": 1,
+                    "expr": "err"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "delete template revision failed, err: {Err}",
+            "message": "delete template revision failed, err: {Err}",
+            "translation": "delete template revision failed, err: {Err}",
             "translatorComment": "Copied from source.",
             "placeholders": [
                 {
@@ -3242,23 +3369,6 @@
             "id": "delete template failed, err: {Err}",
             "message": "delete template failed, err: {Err}",
             "translation": "delete template failed, err: {Err}",
-            "translatorComment": "Copied from source.",
-            "placeholders": [
-                {
-                    "id": "Err",
-                    "string": "%[1]v",
-                    "type": "error",
-                    "underlyingType": "interface{Error() string}",
-                    "argNum": 1,
-                    "expr": "err"
-                }
-            ],
-            "fuzzy": true
-        },
-        {
-            "id": "delete template revision failed, err: {Err}",
-            "message": "delete template revision failed, err: {Err}",
-            "translation": "delete template revision failed, err: {Err}",
             "translatorComment": "Copied from source.",
             "placeholders": [
                 {
@@ -5058,6 +5168,256 @@
                     "expr": "err"
                 }
             ],
+            "fuzzy": true
+        },
+        {
+            "id": "creators cannot exceed {MaxStatisticsCreators}",
+            "message": "creators cannot exceed {MaxStatisticsCreators}",
+            "translation": "creators cannot exceed {MaxStatisticsCreators}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "MaxStatisticsCreators",
+                    "string": "%[1]d",
+                    "type": "int",
+                    "underlyingType": "int",
+                    "argNum": 1,
+                    "expr": "maxStatisticsCreators"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "count task status failed, err: {Err}",
+            "message": "count task status failed, err: {Err}",
+            "translation": "count task status failed, err: {Err}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Err",
+                    "string": "%[1]v",
+                    "type": "error",
+                    "underlyingType": "interface{Error() string}",
+                    "argNum": 1,
+                    "expr": "err"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "list failed task for statistics failed, err: {Err}",
+            "message": "list failed task for statistics failed, err: {Err}",
+            "translation": "list failed task for statistics failed, err: {Err}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Err",
+                    "string": "%[1]v",
+                    "type": "error",
+                    "underlyingType": "interface{Error() string}",
+                    "argNum": 1,
+                    "expr": "err"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "list failed task detail failed, err: {Err}",
+            "message": "list failed task detail failed, err: {Err}",
+            "translation": "list failed task detail failed, err: {Err}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Err",
+                    "string": "%[1]v",
+                    "type": "error",
+                    "underlyingType": "interface{Error() string}",
+                    "argNum": 1,
+                    "expr": "err"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "too many failure tasks in the time range, max {MaxFailureTaskRows}, please narrow it down",
+            "message": "too many failure tasks in the time range, max {MaxFailureTaskRows}, please narrow it down",
+            "translation": "too many failure tasks in the time range, max {MaxFailureTaskRows}, please narrow it down",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "MaxFailureTaskRows",
+                    "string": "%[1]d",
+                    "type": "int",
+                    "underlyingType": "int",
+                    "argNum": 1,
+                    "expr": "maxFailureTaskRows"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "invalid biz_id: {Id}",
+            "message": "invalid biz_id: {Id}",
+            "translation": "invalid biz_id: {Id}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Id",
+                    "string": "%[1]s",
+                    "type": "string",
+                    "underlyingType": "string",
+                    "argNum": 1,
+                    "expr": "id"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "start_time must be within the time range, range end: {FormatfailureTimeLayout}",
+            "message": "start_time must be within the time range, range end: {FormatfailureTimeLayout}",
+            "translation": "start_time must be within the time range, range end: {FormatfailureTimeLayout}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "FormatfailureTimeLayout",
+                    "string": "%[1]s",
+                    "type": "string",
+                    "underlyingType": "string",
+                    "argNum": 1,
+                    "expr": "end.UTC().Format(failureTimeLayout)"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "end_time must be within the time range, range start: {FormatfailureTimeLayout}",
+            "message": "end_time must be within the time range, range start: {FormatfailureTimeLayout}",
+            "translation": "end_time must be within the time range, range start: {FormatfailureTimeLayout}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "FormatfailureTimeLayout",
+                    "string": "%[1]s",
+                    "type": "string",
+                    "underlyingType": "string",
+                    "argNum": 1,
+                    "expr": "start.UTC().Format(failureTimeLayout)"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "end_time must not be earlier than start_time",
+            "message": "end_time must not be earlier than start_time",
+            "translation": "end_time must not be earlier than start_time",
+            "translatorComment": "Copied from source.",
+            "fuzzy": true
+        },
+        {
+            "id": "creators must be within the base filter range: {Joininvalid_}",
+            "message": "creators must be within the base filter range: {Joininvalid_}",
+            "translation": "creators must be within the base filter range: {Joininvalid_}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Joininvalid_",
+                    "string": "%[1]s",
+                    "type": "string",
+                    "underlyingType": "string",
+                    "argNum": 1,
+                    "expr": "strings.Join(invalid, \",\")"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "invalid {FieldName} format: {Value}",
+            "message": "invalid {FieldName} format: {Value}",
+            "translation": "invalid {FieldName} format: {Value}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "FieldName",
+                    "string": "%[1]s",
+                    "type": "string",
+                    "underlyingType": "string",
+                    "argNum": 1,
+                    "expr": "fieldName"
+                },
+                {
+                    "id": "Value",
+                    "string": "%[2]s",
+                    "type": "string",
+                    "underlyingType": "string",
+                    "argNum": 2,
+                    "expr": "value"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "list failed task payload failed, err: {Err}",
+            "message": "list failed task payload failed, err: {Err}",
+            "translation": "list failed task payload failed, err: {Err}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Err",
+                    "string": "%[1]v",
+                    "type": "error",
+                    "underlyingType": "interface{Error() string}",
+                    "argNum": 1,
+                    "expr": "err"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "list task batch refs failed, err: {Err}",
+            "message": "list task batch refs failed, err: {Err}",
+            "translation": "list task batch refs failed, err: {Err}",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "Err",
+                    "string": "%[1]v",
+                    "type": "error",
+                    "underlyingType": "interface{Error() string}",
+                    "argNum": 1,
+                    "expr": "err"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "too many task batches in the time range, max {MaxStatisticsBatches}, please narrow it down",
+            "message": "too many task batches in the time range, max {MaxStatisticsBatches}, please narrow it down",
+            "translation": "too many task batches in the time range, max {MaxStatisticsBatches}, please narrow it down",
+            "translatorComment": "Copied from source.",
+            "placeholders": [
+                {
+                    "id": "MaxStatisticsBatches",
+                    "string": "%[1]d",
+                    "type": "int",
+                    "underlyingType": "int",
+                    "argNum": 1,
+                    "expr": "maxStatisticsBatches"
+                }
+            ],
+            "fuzzy": true
+        },
+        {
+            "id": "time_range_end must not be earlier than time_range_start",
+            "message": "time_range_end must not be earlier than time_range_start",
+            "translation": "time_range_end must not be earlier than time_range_start",
+            "translatorComment": "Copied from source.",
+            "fuzzy": true
+        },
+        {
+            "id": "time range cannot exceed 31 days",
+            "message": "time range cannot exceed 31 days",
+            "translation": "time range cannot exceed 31 days",
+            "translatorComment": "Copied from source.",
             "fuzzy": true
         },
         {

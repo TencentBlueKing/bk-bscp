@@ -20,8 +20,9 @@ import (
 )
 
 // PbConfigTemplate convert table.ConfigTemplate to pb ConfigTemplate
+// hasDraft 表示该配置模板当前是否存在草稿版本（模板级），与版本级字段 TemplateRevisionSpec.is_draft 不同。
 func PbConfigTemplate(ct *table.ConfigTemplate, fullPath string, isProcBound,
-	isConfigReleased bool) *ConfigTemplate {
+	isConfigReleased, hasDraft bool) *ConfigTemplate {
 	if ct == nil {
 		return nil
 	}
@@ -33,6 +34,7 @@ func PbConfigTemplate(ct *table.ConfigTemplate, fullPath string, isProcBound,
 		Revision:         pbbase.PbRevision(ct.Revision),
 		IsProcBound:      isProcBound,
 		IsConfigReleased: isConfigReleased,
+		HasDraft:         hasDraft,
 	}
 }
 
@@ -65,8 +67,9 @@ func PbConfigTemplateAttachment(att *table.ConfigTemplateAttachment) *ConfigTemp
 }
 
 // PbConfigTemplates convert []*table.ConfigTemplate to []*pb ConfigTemplate
+// draftMap 以模板ID为 key，标记该模板当前是否存在草稿版本
 func PbConfigTemplates(src []*table.ConfigTemplate, fullPath map[uint32]string,
-	releasedMap map[uint32]bool) []*ConfigTemplate {
+	releasedMap map[uint32]bool, draftMap map[uint32]bool) []*ConfigTemplate {
 	if src == nil {
 		return nil
 	}
@@ -74,7 +77,8 @@ func PbConfigTemplates(src []*table.ConfigTemplate, fullPath map[uint32]string,
 	for _, ct := range src {
 		isProcBound := len(ct.Attachment.CcProcessIDs) > 0 || len(ct.Attachment.CcTemplateProcessIDs) > 0
 
-		res = append(res, PbConfigTemplate(ct, fullPath[ct.Attachment.TemplateID], isProcBound, releasedMap[ct.ID]))
+		res = append(res, PbConfigTemplate(ct, fullPath[ct.Attachment.TemplateID], isProcBound, releasedMap[ct.ID],
+			draftMap[ct.Attachment.TemplateID]))
 	}
 	return res
 }
