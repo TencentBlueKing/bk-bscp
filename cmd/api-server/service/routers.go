@@ -221,34 +221,7 @@ func (p *proxy) routers() http.Handler {
 	// 服务下的配置项内容需要进行服务鉴权，模版空间下的模版配置项内容需要进行模版空间鉴权
 	// app_id和template_space_id信息放在header中，用于鉴权，和sign保持一致
 	r.Route("/api/v1/biz/{biz_id}/content", func(r chi.Router) {
-		// 上传类接口: 叠加 app 凭证认证(绕网关直连) + 请求超时。
-		// 超时中间件必须排在认证之前, 使 deadline 透传到 kt.Ctx 再传到 bkrepo 请求。
-		r.Group(func(r chi.Router) {
-			r.Use(middleware.Timeout(uploadTimeout))
-			r.Use(p.authorizer.AppKeyAuthentication)
-			r.Use(p.authorizer.BizVerified)
-			r.Use(p.authorizer.ContentVerified)
-			// 内容上传API
-			r.Route("/upload", func(r chi.Router) {
-				r.Use(p.HttpServerHandledTotal("", "Upload"))
-				r.Put("/", p.repo.UploadFile)
-			})
-		})
-		// 分块内容上传API: 同样叠加 app 凭证认证 + 超时
-		r.Group(func(r chi.Router) {
-			r.Use(middleware.Timeout(multipartTimeout))
-			r.Use(p.authorizer.AppKeyAuthentication)
-			r.Use(p.authorizer.BizVerified)
-			r.Use(p.authorizer.ContentVerified)
-			r.Route("/multipart", func(r chi.Router) {
-				// 初始化分块上传
-				r.With(p.HttpServerHandledTotal("", "InitMultipartUpload")).Post("/init", p.repo.InitMultipartUploadFile)
-				// 分块上传
-				r.With(p.HttpServerHandledTotal("", "MultipartUpload")).Put("/upload", p.repo.MultipartUploadFile)
-				// 完成分块上传
-				r.With(p.HttpServerHandledTotal("", "CompleteMultipartUpload")).Post("/complete", p.repo.CompleteMultipartUploadFile)
-			})
-		})
+		p.contentUploadRoutes(r, p.repo.UploadFile)
 		// 下载、元数据接口: 保持原有统一认证, 不放开直连
 		// (download 走 DownloadFile 内的 IAM 用户级鉴权, 不适合 app 凭证路径)
 		r.Group(func(r chi.Router) {
@@ -271,6 +244,12 @@ func (p *proxy) routers() http.Handler {
 				r.Get("/", p.repo.FileMetadata)
 			})
 		})
+	})
+
+	// inner 上传接口: 网关 inner 资源会去掉 /inner/ 转发到上面的路由, 但通过 ingress 直连的调用方
+	// 不经过网关改写, 因此同样注册 inner 路径
+	r.Route("/api/v1/inner/biz/{biz_id}/content", func(r chi.Router) {
+		p.contentUploadRoutes(r, p.repo.InnerUploadFile)
 	})
 
 	// 导入模板压缩包
@@ -423,4 +402,36 @@ func (p *proxy) routers() http.Handler {
 	})
 
 	return r
+}
+
+// contentUploadRoutes 注册内容上传与分块上传路由
+func (p *proxy) contentUploadRoutes(r chi.Router, upload http.HandlerFunc) {
+	// 上传类接口: 叠加 app 凭证认证(绕网关直连) + 请求超时。
+	// 超时中间件必须排在认证之前, 使 deadline 透传到 kt.Ctx 再传到 bkrepo 请求。
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.Timeout(uploadTimeout))
+		r.Use(p.authorizer.AppKeyAuthentication)
+		r.Use(p.authorizer.BizVerified)
+		r.Use(p.authorizer.ContentVerified)
+		// 内容上传API
+		r.Route("/upload", func(r chi.Router) {
+			r.Use(p.HttpServerHandledTotal("", "Upload"))
+			r.Put("/", upload)
+		})
+	})
+	// 分块内容上传API: 同样叠加 app 凭证认证 + 超时
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.Timeout(multipartTimeout))
+		r.Use(p.authorizer.AppKeyAuthentication)
+		r.Use(p.authorizer.BizVerified)
+		r.Use(p.authorizer.ContentVerified)
+		r.Route("/multipart", func(r chi.Router) {
+			// 初始化分块上传
+			r.With(p.HttpServerHandledTotal("", "InitMultipartUpload")).Post("/init", p.repo.InitMultipartUploadFile)
+			// 分块上传
+			r.With(p.HttpServerHandledTotal("", "MultipartUpload")).Put("/upload", p.repo.MultipartUploadFile)
+			// 完成分块上传
+			r.With(p.HttpServerHandledTotal("", "CompleteMultipartUpload")).Post("/complete", p.repo.CompleteMultipartUploadFile)
+		})
+	})
 }

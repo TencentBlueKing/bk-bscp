@@ -88,8 +88,7 @@ func (s *repoService) UploadFile(w http.ResponseWriter, r *http.Request) {
 	render.Render(w, r, rest.OKRender(metadata))
 }
 
-// InnerUploadFile 上传文件内容的 inner 资源定义, 供内部系统以应用身份调用。
-// 网关将 inner 资源转发到去掉 /inner/ 的后端路径, 由 UploadFile 处理, 本方法不注册路由;
+// InnerUploadFile 上传文件内容的 inner 接口, 供内部系统以应用身份调用。
 // 与 upload_content 共用一个处理函数会使两个资源的 operationId 重复, 因此单独定义。
 // InnerUploadFile godoc
 //
