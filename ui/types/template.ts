@@ -150,6 +150,8 @@ export interface ITemplateVersionItem {
       signature: string;
       byte_size: number;
     };
+    /** 是否为草稿版本 */
+    is_draft?: boolean;
   };
   attachment: {
     biz_id: number;
@@ -177,6 +179,8 @@ export interface ITemplateVersionEditingData {
   template_name?: string;
   full_path?: string;
   is_proc_bound?: boolean;
+  /** 是否保存为草稿，不传表示正式发布 */
+  is_draft?: boolean;
 }
 
 // 业务下所有模板套餐列表（按模板空间分组）

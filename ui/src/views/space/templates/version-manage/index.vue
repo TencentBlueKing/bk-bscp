@@ -32,7 +32,7 @@
         :bound-by-apps-count-loading="boundByAppsCountLoading"
         :bound-by-apps-count-list="boundByAppsCountList"
         :pagination="pagination"
-        @page-value-change="pagination.current = $event"
+        @page-value-change="refreshList($event)"
         @page-limit-change="handlePageLimitChange"
         @deleted="handleVersionDeleted"
         @select="handleOpenDetailTable($event, 'view')" />

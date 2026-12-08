@@ -11,7 +11,11 @@
     </TableColumn>
     <TableColumn :title="t('版本描述')">
       <template #default="{ row }">
-        <span v-if="row.spec">{{ row.spec.revision_memo || '--' }}</span>
+        <div v-if="row.spec" class="revision-memo">
+          <span>{{ row.spec.revision_memo || '--' }}</span>
+          <bk-tag v-if="row.spec.is_draft" theme="info">{{ t('草稿') }}</bk-tag>
+          <bk-tag v-else theme="success">{{ t('可用') }}</bk-tag>
+        </div>
       </template>
     </TableColumn>
     <TableColumn :title="t('创建人')">
@@ -25,19 +29,26 @@
       </template>
     </TableColumn>
     <TableColumn :title="t('操作')" width="337">
-      <template #default="{ row, rowIndex }">
+      <template #default="{ row }">
         <div class="actions-wrapper">
-          <bk-button
-            v-if="rowIndex === 0"
-            :disabled="!row.is_proc_bound"
-            text
-            theme="primary"
-            @click="handleConfigIssue">
-            {{ t('配置下发') }}
+          <!-- 草稿版本：仅可编辑 -->
+          <bk-button v-if="row.spec && row.spec.is_draft" text theme="primary" @click="emits('edit-draft', row.id)">
+            {{ t('编辑') }}
           </bk-button>
-          <bk-button text theme="primary" @click="handleOpenDiffSlider(row)">{{ t('版本对比') }}</bk-button>
-          <bk-button text theme="primary" @click="emits('create', row.id)">{{ t('复制并新建') }}</bk-button>
-          <TableMoreActions :operation-list="operationList" @operation="handleOperation(row, $event)" />
+          <!-- 正式版本：展示完整操作 -->
+          <template v-else>
+            <bk-button
+              v-if="isLatestPublished(row)"
+              :disabled="!row.is_proc_bound"
+              text
+              theme="primary"
+              @click="handleConfigIssue">
+              {{ t('配置下发') }}
+            </bk-button>
+            <bk-button text theme="primary" @click="handleOpenDiffSlider(row)">{{ t('版本对比') }}</bk-button>
+            <bk-button text theme="primary" @click="emits('create', row.id)">{{ t('复制并新建') }}</bk-button>
+            <TableMoreActions :operation-list="operationList" @operation="handleOperation(row, $event)" />
+          </template>
         </div>
       </template>
     </TableColumn>
@@ -100,6 +111,7 @@
     'deleted',
     'create',
     'clear',
+    'edit-draft',
   ]);
 
   const diffSliderData = ref<{ open: boolean; data: DiffSliderDataType }>({
@@ -113,6 +125,12 @@
       id: 'download',
     },
   ];
+
+  // 是否为最新的正式版本（排除草稿，列表首位正式版本可配置下发）
+  const isLatestPublished = (row: ITemplateVersionItem) => {
+    const firstPublished = props.list.find((item) => item.spec && !item.spec.is_draft);
+    return !!firstPublished && firstPublished.id === row.id;
+  };
 
   const handleOpenDiffSlider = (version: ITemplateVersionItem) => {
     const { id, spec } = version;
@@ -164,7 +182,8 @@
   .version-table {
     width: 100%;
     background: #ffffff;
-    .revision_name {
+    .revision_name,
+    .revision-memo {
       display: flex;
       align-items: center;
       gap: 8px;
