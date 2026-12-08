@@ -29,25 +29,27 @@
         :list="versionList"
         :pagination="pagination"
         :is-search-empty="isSearchEmpty"
-        @page-value-change="pagination.current = $event"
+        @page-value-change="refreshList($event)"
         @page-limit-change="handlePageLimitChange"
         @deleted="handleVersionDeleted"
         @select="handleOpenDetailTable($event, 'view')"
         @create="handleCreateVersion"
-        @clear="handleClearSearch" />
+        @clear="handleClearSearch"
+        @edit-draft="handleEditDraft" />
       <VersionDetailTable
         v-else
         :space-id="spaceId"
         :template-space-id="templateSpaceId"
         :template-id="templateId"
         :config-template-id="configTemplateId"
-        :list="versionList"
-        :pagination="pagination"
+        :list="isEditingDraft ? firstPageList : versionList"
+        :pagination="isEditingDraft ? firstPagePagination : pagination"
         :type="versionDetailModeData.type"
         :version-id="versionDetailModeData.id"
+        :is-creating="versionDetailModeData.isCreating"
         @created="handleCreatedVersion"
         @close="versionDetailModeData.open = false"
-        @select="handleOpenDetailTable($event, 'view')" />
+        @select="handleSelectVersion($event)" />
     </div>
     <bk-dialog
       :title="t('新建版本')"
@@ -66,6 +68,18 @@
         </bk-form-item>
       </bk-form>
     </bk-dialog>
+    <!-- 草稿冲突提示弹窗 -->
+    <bk-dialog
+      :title="t('提示')"
+      width="480"
+      dialog-type="operation"
+      :is-show="draftConflictDialog"
+      @confirm="handleContinueDraft"
+      @closed="draftConflictDialog = false">
+      <div class="draft-confirm-content">
+        {{ t('当前已有草稿。是否继续编辑?') }}
+      </div>
+    </bk-dialog>
   </div>
 </template>
 <script lang="ts" setup>
@@ -77,7 +91,7 @@
   import useGlobalStore from '../../../../store/global';
   import useTablePagination from '../../../../utils/hooks/use-table-pagination';
   import { ITemplateVersionItem } from '../../../../../types/template';
-  import { ICommonQuery } from '../../../../../types/index';
+  import { ICommonQuery, IPagination } from '../../../../../types/index';
   import { getTemplateVersionList } from '../../../../api/template';
   import { getConfigTemplateDetail } from '../../../../api/config-template';
   import VersionFullTable from './version-full-table.vue';
@@ -97,6 +111,19 @@
   const templateName = ref('');
   const versionListLoading = ref(false);
   const versionList = ref<ITemplateVersionItem[]>([]);
+  // 草稿固定在第一页第一位，编辑草稿时详情面板展示第一页数据
+  const firstPageList = ref<ITemplateVersionItem[]>([]);
+  const firstPageCount = ref(0);
+  const draftItem = computed(() => (firstPageList.value[0]?.spec?.is_draft ? firstPageList.value[0] : null));
+  const firstPagePagination = computed<IPagination>(() => ({
+    current: 1,
+    limit: pagination.value.limit,
+    count: firstPageCount.value,
+  }));
+  const isBaseList = () => pagination.value.current === 1 && Object.keys(searchQuery.value).length === 0;
+  // 草稿冲突提示弹窗
+  const draftConflictDialog = ref(false);
+
   const allVersionListLoading = ref(false);
   const allVersionList = ref<{ id: number; name: string }[]>([]); // 全量版本列表，选择载入版本使用
   const selectVersionFormRef = ref();
@@ -104,11 +131,19 @@
     open: false,
     id: '',
   });
-  const versionDetailModeData = ref<{ open: boolean; type: string; id: number }>({
+  const versionDetailModeData = ref<{ open: boolean; type: string; id: number; isCreating: boolean }>({
     open: false,
     type: 'view',
     id: 0,
+    isCreating: false,
   });
+  // 仅编辑草稿时详情面板使用第一页数据，查看正式版本仍用当前页数据
+  const isEditingDraft = computed(
+    () =>
+      !!draftItem.value &&
+      versionDetailModeData.value.type === 'create' &&
+      versionDetailModeData.value.id === draftItem.value.id,
+  );
   const searchQuery = ref<{ [key: string]: string }>({});
   const searchField = [
     { field: 'revision_name', label: t('版本号') },
@@ -159,7 +194,22 @@
     const res = await getTemplateVersionList(spaceId.value, '', templateSpaceId.value, templateId.value, params);
     versionList.value = res.details;
     pagination.value.count = res.count;
+    if (isBaseList()) {
+      firstPageList.value = res.details;
+      firstPageCount.value = res.count;
+    }
     versionListLoading.value = false;
+  };
+
+  // 仅在非基准视图时拉取无搜索的第一页，保证详情面板能看到草稿行
+  const ensureDraftChecked = async () => {
+    if (isBaseList()) return;
+    const res = await getTemplateVersionList(spaceId.value, '', templateSpaceId.value, templateId.value, {
+      start: 0,
+      limit: pagination.value.limit,
+    });
+    firstPageList.value = res.details;
+    firstPageCount.value = res.count;
   };
 
   const getAllVersionList = async () => {
@@ -213,14 +263,33 @@
       showApplyPermDialog.value = true;
       return;
     }
+    // 检查是否有草稿，有则弹出冲突提示
+    await ensureDraftChecked();
+    if (draftItem.value) {
+      draftConflictDialog.value = true;
+      return;
+    }
     selectVersionDialog.value.open = true;
     await getAllVersionList();
     selectVersionDialog.value.id = allVersionList.value.length > 0 ? allVersionList.value[0].id : '';
   };
 
+  // 编辑已有草稿
+  const handleEditDraft = () => {
+    if (draftItem.value) {
+      handleOpenDetailTable(draftItem.value.id, 'create');
+    }
+  };
+
+  // 继续编辑已有草稿
+  const handleContinueDraft = () => {
+    draftConflictDialog.value = false;
+    handleEditDraft();
+  };
+
   const handleVersionMenuSelect = (id: number) => {
     if (id === 0) {
-      handleOpenDetailTable(0, 'create');
+      handleOpenDetailTable(0, 'create', true);
     } else {
       handleOpenDetailTable(id, 'view');
     }
@@ -228,27 +297,38 @@
 
   const handleSelectVersionConfirm = async () => {
     await selectVersionFormRef.value.validate();
-    handleOpenDetailTable(selectVersionDialog.value.id as number, 'create');
+    handleOpenDetailTable(selectVersionDialog.value.id as number, 'create', true);
     selectVersionDialog.value.open = false;
   };
 
-  const handleOpenDetailTable = (id: number, type: string) => {
+  // 从版本详情左侧列表选择版本时，检查是否选中草稿
+  const handleSelectVersion = (id: number) => {
+    if (draftItem.value && id === draftItem.value.id) {
+      handleEditDraft();
+    } else {
+      handleOpenDetailTable(id, 'view');
+    }
+  };
+
+  const handleOpenDetailTable = (id: number, type: string, isCreating = false) => {
     versionDetailModeData.value = {
       open: true,
       type,
       id,
+      isCreating,
     };
   };
 
-  const handleVersionDeleted = () => {
+  const handleVersionDeleted = async () => {
     if (versionList.value.length === 1 && pagination.value.current > 1) {
       pagination.value.current -= 1;
     }
-    getVersionList();
+    await getVersionList();
+    await ensureDraftChecked();
   };
 
   // 复制并新建版本
-  const handleCreateVersion = (id: number) => {
+  const handleCreateVersion = async (id: number) => {
     if (!updatePerm.value) {
       permissionQuery.value = {
         resources: [
@@ -264,15 +344,26 @@
       showApplyPermDialog.value = true;
       return;
     }
-    handleOpenDetailTable(id, 'create');
+    // 已有草稿时不允许新建版本
+    await ensureDraftChecked();
+    if (draftItem.value) {
+      draftConflictDialog.value = true;
+      return;
+    }
+    handleOpenDetailTable(id, 'create', true);
     selectVersionDialog.value.open = false;
   };
 
-  // 新建版本成功后，重新拉取版本列表，并选中最新版本
+  // 新建版本/暂存草稿成功后，重新拉取版本列表并选中最新版本
   const handleCreatedVersion = async () => {
-    pagination.value.current = 1;
     await getVersionList();
-    handleVersionMenuSelect(versionList.value[0].id);
+    await ensureDraftChecked();
+    // 草稿存在时定位到草稿行，否则定位到最新正式版本
+    if (draftItem.value) {
+      handleOpenDetailTable(draftItem.value.id, 'create');
+    } else if (versionList.value.length > 0) {
+      handleVersionMenuSelect(versionList.value[0].id);
+    }
   };
 
   const handlePageLimitChange = (val: number) => {

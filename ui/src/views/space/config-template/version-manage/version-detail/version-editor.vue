@@ -67,14 +67,22 @@
     <bk-button v-if="isViewMode && isLatest" :disabled="!data.is_proc_bound" theme="primary" @click="handleConfigIssue">
       {{ t('配置下发') }}
     </bk-button>
-    <bk-button
-      v-else-if="!isViewMode"
-      theme="primary"
-      :disabled="submitPending"
-      :loading="submitPending"
-      @click="handleSubmitClick">
-      {{ t('提交') }}
-    </bk-button>
+    <template v-else-if="!isViewMode">
+      <bk-button
+        theme="primary"
+        :disabled="submitPending"
+        :loading="submitPending"
+        @click="handleSubmitClick">
+        {{ t('提交') }}
+      </bk-button>
+      <bk-button
+        class="default-btn"
+        :disabled="submitPending"
+        :loading="submitPending"
+        @click="handleSaveDraft">
+        {{ t('暂存草稿') }}
+      </bk-button>
+    </template>
     <bk-button class="default-btn" @click="handleDiff">{{ t('对比') }}</bk-button>
     <bk-button class="default-btn" @click="suffix = 'variable'">{{ t('变量') }}</bk-button>
     <bk-button class="default-btn" @click="handlePreview">{{ t('预览') }}</bk-button>
@@ -204,6 +212,7 @@
 
   onMounted(() => {
     if (props.versionId) {
+      // 草稿与正式版本的内容均由服务端按签名下载
       getContent();
     }
   });
@@ -248,7 +257,8 @@
     return true;
   };
 
-  const handleSubmitClick = async () => {
+  // 提交与暂存草稿复用同一接口，由 is_draft 区分
+  const saveVersion = async (isDraft: boolean) => {
     const result = await validate();
     if (!result) return;
     try {
@@ -257,11 +267,12 @@
       await createConfigTemplateVersion(props.spaceId, props.configTemplateId, {
         ...formData.value,
         name: formData.value.template_name,
+        is_draft: isDraft,
       });
       emits('created');
       Message({
         theme: 'success',
-        message: t('创建版本成功'),
+        message: isDraft ? t('草稿保存成功') : t('创建版本成功'),
       });
     } catch (e) {
       console.log(e);
@@ -269,6 +280,10 @@
       submitPending.value = false;
     }
   };
+
+  const handleSubmitClick = () => saveVersion(false);
+
+  const handleSaveDraft = () => saveVersion(true);
 
   // 配置下发
   const handleConfigIssue = () => {

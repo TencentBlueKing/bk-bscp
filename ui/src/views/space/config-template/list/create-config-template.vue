@@ -14,6 +14,9 @@
           <bk-button theme="primary" :disabled="pending" :loading="pending" @click="handleCreateConfirm">
             {{ $t('创建') }}
           </bk-button>
+          <bk-button :disabled="pending" :loading="pending" @click="handleSaveDraft">
+            {{ $t('暂存草稿') }}
+          </bk-button>
           <bk-button @click="handleClose">{{ $t('取消') }}</bk-button>
         </div>
       </section>
@@ -51,7 +54,7 @@
     content.value = formContent;
   };
 
-  const handleCreateConfirm = async () => {
+  const submit = async (isDraft: boolean) => {
     try {
       const isValid = await formRef.value.validate();
       if (!isValid) return;
@@ -59,16 +62,17 @@
       const sign = await formRef.value.getSignature();
       const size = new Blob([content.value]).size;
       await updateTemplateContent(props.bkBizId, props.templateSpaceId, content.value, sign);
-      const params = {
+      await createConfigTemplate(props.bkBizId, {
         ...formData.value,
-        ...{ sign, byte_size: size },
+        sign,
+        byte_size: size,
         template_space_id: props.templateSpaceId,
-      };
-      await createConfigTemplate(props.bkBizId, params);
+        ...(isDraft ? { is_draft: true } : {}),
+      });
       emits('created');
       Message({
         theme: 'success',
-        message: t('新建配置模板成功'),
+        message: isDraft ? t('草稿保存成功') : t('新建配置模板成功'),
       });
       handleClose();
     } catch (e) {
@@ -77,6 +81,9 @@
       pending.value = false;
     }
   };
+
+  const handleCreateConfirm = () => submit(false);
+  const handleSaveDraft = () => submit(true);
 
   const handleClose = () => {
     emits('close', false);

@@ -1647,5 +1647,10 @@ export default {
   执行状态: 'Execution Status',
   业务名称: 'Business Name',
   错误码: 'Error Code',
+  暂存草稿: 'Save Draft',
+  草稿: 'Draft',
+  '当前已有草稿。是否继续编辑?': 'A draft already exists. Continue editing?',
+  草稿保存成功: 'Draft saved successfully',
+  可用: 'Available',
   失败信息: 'Failure Message',
 };

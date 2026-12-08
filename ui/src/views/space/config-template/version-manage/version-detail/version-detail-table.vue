@@ -8,7 +8,8 @@
       <List
         :list="props.list"
         :pagination="props.pagination"
-        :id="props.type === 'create' ? 0 : props.versionId"
+        :is-creating="props.isCreating"
+        :selected-id="props.versionId"
         @select="handleSelect($event)" />
     </div>
     <div class="version-detail-content">
@@ -49,6 +50,7 @@
     pagination: IPagination;
     type: string;
     versionId: number;
+    isCreating: boolean;
   }>();
 
   const emits = defineEmits(['close', 'select', 'created']);
@@ -82,7 +84,9 @@
         const { signature: sign, byte_size } = content_spec;
         const { user, user_group, privilege } = permission;
         data = {
-          revision_name: `v${dayjs().format('YYYYMMDDHHmmss')}`,
+          revision_name: version.spec.is_draft
+            ? version.spec.revision_name
+            : `v${dayjs().format('YYYYMMDDHHmmss')}`,
           revision_memo,
           file_type,
           file_mode,
