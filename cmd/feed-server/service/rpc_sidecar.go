@@ -613,14 +613,9 @@ func (s *Service) PullKvMeta(ctx context.Context, req *pbfs.PullKvMetaReq) (*pbf
 		return nil, status.Errorf(codes.PermissionDenied, "not have app %s permission", req.AppMeta.App)
 	}
 
-	im, err := sfs.ParseFeedIncomingContext(ctx)
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
-	}
-
-	projectID, envID, err := resolveProjectEnvFromReq(im, s.bll.AppCache(), req.GetAppMeta())
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+	projectID, envID, ok := getProjectEnv(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "missing authorized project/env")
 	}
 
 	appID, err := s.bll.AppCache().GetAppID(kt, req.BizId, projectID, envID, req.AppMeta.App)
@@ -714,9 +709,9 @@ func (s *Service) GetKvValue(ctx context.Context, req *pbfs.GetKvValueReq) (*pbf
 		return nil, status.Error(codes.PermissionDenied, "no permission get value")
 	}
 
-	projectID, envID, err := resolveProjectEnvFromReq(im, s.bll.AppCache(), req.GetAppMeta())
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+	projectID, envID, ok := getProjectEnv(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "missing authorized project/env")
 	}
 
 	appID, err := s.bll.AppCache().GetAppID(im.Kit, req.BizId, projectID, envID, req.GetAppMeta().App)
@@ -1056,9 +1051,9 @@ func (s *Service) GetSingleKvMeta(ctx context.Context, req *pbfs.GetSingleKvValu
 		return nil, status.Error(codes.PermissionDenied, "no permission get value")
 	}
 
-	projectID, envID, err := resolveProjectEnvFromReq(im, s.bll.AppCache(), req.GetAppMeta())
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+	projectID, envID, ok := getProjectEnv(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "missing authorized project/env")
 	}
 
 	appID, err := s.bll.AppCache().GetAppID(im.Kit, req.BizId, projectID, envID, req.AppMeta.App)
@@ -1142,9 +1137,9 @@ func (s *Service) GetSingleKvValue(ctx context.Context, req *pbfs.GetSingleKvVal
 	if !credential.MatchKv(req.AppMeta.App, req.Key) {
 		return nil, status.Error(codes.PermissionDenied, "no permission get value")
 	}
-	projectID, envID, err := resolveProjectEnvFromReq(im, s.bll.AppCache(), req.GetAppMeta())
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+	projectID, envID, ok := getProjectEnv(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "missing authorized project/env")
 	}
 	appID, err := s.bll.AppCache().GetAppID(im.Kit, req.BizId, projectID, envID, req.GetAppMeta().App)
 	if err != nil {

@@ -53,6 +53,7 @@ type ctxKey int
 
 const (
 	credentialKey ctxKey = iota
+	projectEnvKey
 )
 
 func withCredential(ctx context.Context, value *types.CredentialCache) context.Context {
@@ -62,6 +63,22 @@ func withCredential(ctx context.Context, value *types.CredentialCache) context.C
 // getCredential 包内私有方法断言, 认为一直可用
 func getCredential(ctx context.Context) *types.CredentialCache {
 	return ctx.Value(credentialKey).(*types.CredentialCache)
+}
+
+// projectEnv 凭据鉴权所在的项目和环境
+type projectEnv struct {
+	projectID uint32
+	envID     uint32
+}
+
+func withProjectEnv(ctx context.Context, projectID, envID uint32) context.Context {
+	return context.WithValue(ctx, projectEnvKey, projectEnv{projectID: projectID, envID: envID})
+}
+
+// getProjectEnv 获取鉴权阶段确定的项目和环境，下游读取数据必须使用该维度，不能再从请求中重新解析
+func getProjectEnv(ctx context.Context) (uint32, uint32, bool) {
+	pe, ok := ctx.Value(projectEnvKey).(projectEnv)
+	return pe.projectID, pe.envID, ok
 }
 
 func getBearerToken(md metadata.MD) (string, error) {
@@ -84,11 +101,21 @@ func getBearerToken(md metadata.MD) (string, error) {
 const httpGatewayFingerprint = "http-gateway"
 
 // authorize 鉴权并对 project/env 做来源归一化：
-// RPC 请求的 project/env 来自 sidecar-meta header（项目名称和环境名称），HTTP 请求（grpc-gateway）
-// 没有该 header，则从请求的 AppMeta 中获取名称。
-// authorize 阶段通过名称解析出 projectID 用于凭据查询；下游 resolveProjectEnv 会再做一次
-// 名称→ID 解析（命中本地缓存，无额外开销）。
+// RPC 请求的 project/env 来自 sidecar-meta header（项目名称和环境名称），请求体 AppMeta 显式携带时以 AppMeta 为准；
+// HTTP 请求（grpc-gateway）没有该 header，则从请求的 AppMeta 中获取名称。
+// 归一化后的名称会写回 sidecar-meta header，解析出的 projectID/envID 用于凭据查询并写入 ctx，
+// 下游 handler 通过 getProjectEnv 读取，保证鉴权与读取数据使用同一项目/环境。
 func (s *Service) authorize(ctx context.Context, req interface{}, bizID uint32) (context.Context, error) {
+	return authorizeRequest(ctx, req, bizID, s.bll.AppCache(), s.bll.Auth())
+}
+
+// credentialGetter 按项目维度查询客户端凭据
+type credentialGetter interface {
+	GetCred(kt *kit.Kit, bizID, projectID uint32, token string) (*types.CredentialCache, error)
+}
+
+func authorizeRequest(ctx context.Context, req interface{}, bizID uint32, appCache AppCacheInterface,
+	creds credentialGetter) (context.Context, error) {
 	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {
 		return nil, status.Errorf(codes.Aborted, "missing grpc metadata")
@@ -113,18 +140,16 @@ func (s *Service) authorize(ctx context.Context, req interface{}, bizID uint32) 
 			return nil, fmt.Errorf("parse sidecar meta failed, err: %v", errJ)
 		}
 
-		// sidecar-meta header 中可能未携带 project_key/env_name（如老版本 sidecar），
-		// 此时从请求体的 AppMeta 补充，与下游 resolveProjectEnvFromReq 的合并逻辑保持一致。
-		if sm.ProjectKey == "" || sm.EnvName == "" {
-			if appMeta := extractAppMeta(req); appMeta != nil {
-				if sm.ProjectKey == "" && appMeta.GetProjectKey() != "" {
-					sm.ProjectKey = appMeta.GetProjectKey()
-					needWriteBack = true // 标记已被变更，避免后续二次 JSON 序列化对比
-				}
-				if sm.EnvName == "" && appMeta.GetEnvName() != "" {
-					sm.EnvName = appMeta.GetEnvName()
-					needWriteBack = true // 标记已被变更
-				}
+		// 请求体 AppMeta 中显式携带的 project_key/env_name 优先级高于 sidecar-meta header，
+		// 凭据必须在最终读取数据的项目下校验，否则会出现按 header 项目鉴权、按 body 项目读数据的越权。
+		if appMeta := extractAppMeta(req); appMeta != nil {
+			if appMeta.GetProjectKey() != "" && appMeta.GetProjectKey() != sm.ProjectKey {
+				sm.ProjectKey = appMeta.GetProjectKey()
+				needWriteBack = true // 标记已被变更，避免后续二次 JSON 序列化对比
+			}
+			if appMeta.GetEnvName() != "" && appMeta.GetEnvName() != sm.EnvName {
+				sm.EnvName = appMeta.GetEnvName()
+				needWriteBack = true // 标记已被变更
 			}
 		}
 	} else {
@@ -161,12 +186,12 @@ func (s *Service) authorize(ctx context.Context, req interface{}, bizID uint32) 
 	}
 
 	// 通过项目名称和环境名称解析出 projectID，用于凭据查询
-	projectID, _, err := s.bll.AppCache().ResolveProjectEnvByName(kt, bizID, sm.ProjectKey, sm.EnvName)
+	projectID, envID, err := appCache.ResolveProjectEnvByName(kt, bizID, sm.ProjectKey, sm.EnvName)
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "resolve project/env by name failed, %v", err)
 	}
 
-	cred, err := s.bll.Auth().GetCred(kt, bizID, projectID, token)
+	cred, err := creds.GetCred(kt, bizID, projectID, token)
 	if err != nil {
 		if isNotFoundErr(err) {
 			return nil, err
@@ -177,8 +202,9 @@ func (s *Service) authorize(ctx context.Context, req interface{}, bizID uint32) 
 		return nil, status.Errorf(codes.PermissionDenied, "credential is disabled")
 	}
 
-	// 获取 scope，写到 ctx 供下一步处理
+	// 获取 scope 及鉴权所在的项目/环境，写到 ctx 供下一步处理
 	ctx = withCredential(ctx, cred)
+	ctx = withProjectEnv(ctx, projectID, envID)
 	return ctx, nil
 }
 
