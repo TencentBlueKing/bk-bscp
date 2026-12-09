@@ -13,11 +13,15 @@
 package service
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
 
+	"gorm.io/gorm"
+
 	_ "github.com/TencentBlueKing/bk-bscp/internal/i18n/translations"
+	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/errf"
 	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 	"github.com/TencentBlueKing/bk-bscp/pkg/i18n"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
@@ -57,6 +61,51 @@ func TestFilterBoundCcProcessIDs(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestBuildFilterOptionsWithoutFormalRevision(t *testing.T) {
+	configTemplate := &table.ConfigTemplate{
+		ID:   7,
+		Spec: &table.ConfigTemplateSpec{Name: "gamesvr.conf"},
+		Attachment: &table.ConfigTemplateAttachment{
+			BizID:      100,
+			TemplateID: 21,
+		},
+	}
+
+	t.Run("只有草稿版本时提示没有可用的版本", func(t *testing.T) {
+		set := &fakeLatestRevisionSet{tr: &fakeLatestRevisionDao{err: gorm.ErrRecordNotFound}}
+
+		_, err := buildFilterOptions(kit.New(), set, configTemplate, nil)
+		if err == nil {
+			t.Fatal("err = nil, want error")
+		}
+		got := err.Error()
+		if strings.Contains(got, "record not found") {
+			t.Fatalf("不应把底层 record not found 暴露给用户, got: %s", got)
+		}
+		if !strings.Contains(got, "gamesvr.conf") {
+			t.Fatalf("提示中应带上配置模板名, got: %s", got)
+		}
+		if code := errf.Error(err).Code; code != errf.RecordNotFound {
+			t.Fatalf("code = %d, want %d", code, errf.RecordNotFound)
+		}
+	})
+
+	t.Run("其他查询失败保持数据库错误", func(t *testing.T) {
+		set := &fakeLatestRevisionSet{tr: &fakeLatestRevisionDao{err: errors.New("db down")}}
+
+		_, err := buildFilterOptions(kit.New(), set, configTemplate, nil)
+		if err == nil {
+			t.Fatal("err = nil, want error")
+		}
+		if !strings.Contains(err.Error(), "db down") {
+			t.Fatalf("应保留底层错误信息, got: %s", err.Error())
+		}
+		if code := errf.Error(err).Code; code != errf.DBOpFailed {
+			t.Fatalf("code = %d, want %d", code, errf.DBOpFailed)
+		}
+	})
 }
 
 func TestNoExecutableBindingsMessageDistinctFromNoProcesses(t *testing.T) {

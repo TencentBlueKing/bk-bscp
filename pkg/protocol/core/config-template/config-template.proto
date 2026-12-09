@@ -15,6 +15,12 @@ message ConfigTemplate {
   pbbase.Revision revision = 4;
   bool is_proc_bound = 5;
   bool is_config_released = 6;
+  // has_draft 描述配置模板级别的事实：该配置模板当前是否存在草稿版本。
+  // 注意与 TemplateRevisionSpec.is_draft 区分：后者描述单条版本记录是不是草稿。
+  bool has_draft = 7 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+    description: "该配置模板当前是否存在草稿版本（模板级），草稿版本不参与配置下发。"
+                 "与 TemplateRevisionSpec.is_draft（版本级，表示该条版本是否为草稿）含义不同"
+  }];
 }
 
 // ConfigTemplateSpec source resource reference: pkg/dal/table/config_template.go
@@ -54,6 +60,12 @@ message BindTemplate {
       [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "关联cc服务模版下的模板进程ID" }];
   repeated uint32 cc_process_ids = 17 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
     description: "关联cc中未通过服务模板创建的进程实例ID"
+  }];
+  // has_draft 描述配置模板级别的事实：该配置模板当前是否存在草稿版本，展示内容仍为最新正式版本。
+  // 注意与 TemplateRevisionSpec.is_draft 区分：后者描述单条版本记录是不是草稿。
+  bool has_draft = 18 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = {
+    description: "该配置模板当前是否存在草稿版本（模板级），展示版本为最新正式版本，草稿版本不参与配置下发。"
+                 "与 TemplateRevisionSpec.is_draft（版本级，表示该条版本是否为草稿）含义不同"
   }];
 }
 

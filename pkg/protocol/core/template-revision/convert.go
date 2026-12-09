@@ -49,6 +49,7 @@ func (m *TemplateRevisionSpec) TemplateRevisionSpec() *table.TemplateRevisionSpe
 		Permission:   m.Permission.FilePermission(),
 		ContentSpec:  m.ContentSpec.ContentSpec(),
 		Charset:      table.FileCharset(m.Charset),
+		IsDraft:      m.IsDraft,
 	}
 }
 
@@ -68,8 +69,23 @@ func PbTemplateRevisionSpec(spec *table.TemplateRevisionSpec, templateName strin
 		Permission:   pbci.PbFilePermission(spec.Permission),
 		ContentSpec:  pbcontent.PbContentSpec(spec.ContentSpec),
 		Charset:      string(spec.Charset),
-		TemplateName: templateName,
+		TemplateName: revisionTemplateName(spec, templateName),
+		IsDraft:      spec.IsDraft,
 	}
+}
+
+// revisionTemplateName 优先使用版本自身记录的配置模板名称。
+// 草稿版本的名称只写在版本上，主表仍是正式版本的名称，回显必须以版本为准；
+// 存量版本没有记录名称时回退到调用方传入的配置模板名称。
+// 调用方传入空名称表示不关心配置模板名称（如模板空间视角），保持原样返回空，避免多出无关字段。
+func revisionTemplateName(spec *table.TemplateRevisionSpec, fallback string) string {
+	if fallback == "" {
+		return ""
+	}
+	if spec.ConfigTemplateName != "" {
+		return spec.ConfigTemplateName
+	}
+	return fallback
 }
 
 // TemplateRevisionAttachment convert pb TemplateRevisionAttachment to table TemplateRevisionAttachment

@@ -293,12 +293,14 @@ func (s *Service) buildConfigTemplateGroups(kt *kit.Kit, bizID uint32, operateRa
 		if len(matched) == 0 {
 			continue
 		}
+		// 只有草稿、还没有正式版本的模版没有可下发的版本：直接整单失败并点名该模版。
 		latestRevision, ok := revisionMap[configTemplate.Attachment.TemplateID]
 		if !ok {
-			logs.Errorf("latest revision not found for template_id: %d, config_template_id: %d, rid: %s",
-				configTemplate.Attachment.TemplateID, configTemplate.ID, kt.Rid)
-			return nil, errf.Errorf(errf.RecordNotFound, "%s",
-				i18n.T(kt, "latest revision not found for template %d", configTemplate.Attachment.TemplateID))
+			logs.Errorf("no formal revision for template_id: %d, config_template: %s, rid: %s",
+				configTemplate.Attachment.TemplateID, configTemplate.Spec.Name, kt.Rid)
+			return nil, errf.Errorf(errf.RecordNotFound, "%s", i18n.T(kt,
+				"config template %s has no formal revision, draft version can not be delivered",
+				configTemplate.Spec.Name))
 		}
 		configTemplateGroups = append(configTemplateGroups, &pbcin.ConfigTemplateGroup{
 			ConfigTemplateId:        configTemplate.ID,
@@ -692,6 +694,13 @@ func buildFilterOptions(kt *kit.Kit, dao dao.Set, configTemplate *table.ConfigTe
 	latestRevision, err := dao.TemplateRevision().
 		GetLatestTemplateRevision(kt, configTemplate.Attachment.BizID, configTemplate.Attachment.TemplateID)
 	if err != nil {
+		// 只有草稿版本的模板没有正式版本，此时配置实例也无法下发，
+		// 直接给出「没有可用版本」的提示，避免把底层 record not found 暴露给用户
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errf.Errorf(errf.RecordNotFound, "%s", i18n.T(kt,
+				"config template %s has no formal revision, draft version can not be delivered",
+				configTemplate.Spec.Name))
+		}
 		return nil, errf.Errorf(errf.DBOpFailed, "%s",
 			i18n.T(kt, "get latest template revision failed, err: %v", err))
 	}
@@ -1404,9 +1413,14 @@ func validateOperate(
 				i18n.T(kt, "get config template %d failed, err: %v", configTemplateID, err))
 		}
 
-		// 获取模板的最新版本
+		// 获取模板的最新版本，模板没有正式版本（只有草稿）时给出明确提示而不是 record not found
 		latestRevision, err := dao.TemplateRevision().GetLatestTemplateRevision(kt, bizID, configTemplate.Attachment.TemplateID)
 		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errf.Errorf(errf.RecordNotFound, "%s", i18n.T(kt,
+					"config template %s has no formal revision, draft version can not be delivered",
+					configTemplate.Spec.Name))
+			}
 			return errf.Errorf(errf.DBOpFailed, "%s",
 				i18n.T(kt, "get latest template revision for config template %d failed, err: %v", configTemplateID, err))
 		}
@@ -1785,6 +1799,11 @@ func (s *Service) runConfigTask(kt *kit.Kit, bizID uint32, ctgs []*pbcin.ConfigT
 		latestRevision, err := s.dao.TemplateRevision().
 			GetLatestTemplateRevision(kt, bizID, configTemplate.Attachment.TemplateID)
 		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return 0, errf.Errorf(errf.RecordNotFound, "%s", i18n.T(kt,
+					"config template %s has no formal revision, draft version can not be delivered",
+					configTemplate.Spec.Name))
+			}
 			return 0, errf.Errorf(errf.DBOpFailed, "%s",
 				i18n.T(kt, "get latest template revision failed, err: %v", err))
 		}

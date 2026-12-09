@@ -41,6 +41,8 @@ func newTemplateRevision(db *gorm.DB, opts ...gen.DOOption) templateRevision {
 	_templateRevision.ByteSize = field.NewUint64(tableName, "byte_size")
 	_templateRevision.Md5 = field.NewString(tableName, "md5")
 	_templateRevision.Charset = field.NewString(tableName, "charset")
+	_templateRevision.ConfigTemplateName = field.NewString(tableName, "config_template_name")
+	_templateRevision.IsDraft = field.NewBool(tableName, "is_draft")
 	_templateRevision.BizID = field.NewUint32(tableName, "biz_id")
 	_templateRevision.TemplateSpaceID = field.NewUint32(tableName, "template_space_id")
 	_templateRevision.TemplateID = field.NewUint32(tableName, "template_id")
@@ -56,27 +58,29 @@ func newTemplateRevision(db *gorm.DB, opts ...gen.DOOption) templateRevision {
 type templateRevision struct {
 	templateRevisionDo templateRevisionDo
 
-	ALL             field.Asterisk
-	ID              field.Uint32
-	RevisionName    field.String
-	RevisionMemo    field.String
-	Name            field.String
-	Path            field.String
-	FileType        field.String
-	FileMode        field.String
-	User            field.String
-	UserGroup       field.String
-	Privilege       field.String
-	Signature       field.String
-	ByteSize        field.Uint64
-	Md5             field.String
-	Charset         field.String
-	BizID           field.Uint32
-	TemplateSpaceID field.Uint32
-	TemplateID      field.Uint32
-	TenantID        field.String
-	Creator         field.String
-	CreatedAt       field.Time
+	ALL                field.Asterisk
+	ID                 field.Uint32
+	RevisionName       field.String
+	RevisionMemo       field.String
+	Name               field.String
+	Path               field.String
+	FileType           field.String
+	FileMode           field.String
+	User               field.String
+	UserGroup          field.String
+	Privilege          field.String
+	Signature          field.String
+	ByteSize           field.Uint64
+	Md5                field.String
+	Charset            field.String
+	ConfigTemplateName field.String
+	IsDraft            field.Bool
+	BizID              field.Uint32
+	TemplateSpaceID    field.Uint32
+	TemplateID         field.Uint32
+	TenantID           field.String
+	Creator            field.String
+	CreatedAt          field.Time
 
 	fieldMap map[string]field.Expr
 }
@@ -107,6 +111,8 @@ func (t *templateRevision) updateTableName(table string) *templateRevision {
 	t.ByteSize = field.NewUint64(table, "byte_size")
 	t.Md5 = field.NewString(table, "md5")
 	t.Charset = field.NewString(table, "charset")
+	t.ConfigTemplateName = field.NewString(table, "config_template_name")
+	t.IsDraft = field.NewBool(table, "is_draft")
 	t.BizID = field.NewUint32(table, "biz_id")
 	t.TemplateSpaceID = field.NewUint32(table, "template_space_id")
 	t.TemplateID = field.NewUint32(table, "template_id")
@@ -141,7 +147,7 @@ func (t *templateRevision) GetFieldByName(fieldName string) (field.OrderExpr, bo
 }
 
 func (t *templateRevision) fillFieldMap() {
-	t.fieldMap = make(map[string]field.Expr, 20)
+	t.fieldMap = make(map[string]field.Expr, 22)
 	t.fieldMap["id"] = t.ID
 	t.fieldMap["revision_name"] = t.RevisionName
 	t.fieldMap["revision_memo"] = t.RevisionMemo
@@ -156,6 +162,8 @@ func (t *templateRevision) fillFieldMap() {
 	t.fieldMap["byte_size"] = t.ByteSize
 	t.fieldMap["md5"] = t.Md5
 	t.fieldMap["charset"] = t.Charset
+	t.fieldMap["config_template_name"] = t.ConfigTemplateName
+	t.fieldMap["is_draft"] = t.IsDraft
 	t.fieldMap["biz_id"] = t.BizID
 	t.fieldMap["template_space_id"] = t.TemplateSpaceID
 	t.fieldMap["template_id"] = t.TemplateID
