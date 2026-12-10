@@ -110,7 +110,7 @@ bkapigw_docs:
 	--openapiv2_opt merge_file_name=bkapigw \
 	--openapiv2_opt output_format=json \
 	--openapiv2_opt visibility_restriction_selectors=BKAPIGW \
-	--openapiv2_opt use_go_templates=true pkg/protocol/config-server/*.proto
+	--openapiv2_opt use_go_templates=true pkg/protocol/config-server/*.proto pkg/protocol/auth-server/auth_server.proto
 
 .PHONY: gen
 gen:
@@ -239,7 +239,7 @@ normalize_proto_docs:
 .PHONY: markdown_docs
 markdown_docs: ${swag} ${swagger} normalize_proto_docs
 	${swag} fmt -d ./cmd
-	${swag} init -g ./cmd/api-server/api_server.go  --parseDependency --parseInternal --outputTypes json,json -o ./docs/swagger/apiserver
+	${swag} init -g ./cmd/api-server/api_server.go  --parseDependency --parseInternal --exclude ./cmd/ui --outputTypes json,json -o ./docs/swagger/apiserver
 	${swagger} validate ./docs/swagger/bkapigw.swagger.json
 	# 合并bkapigw和apiserver的swagger.json
 	$(swagger) mixin ./docs/swagger/bkapigw.swagger.json ./docs/swagger/apiserver/swagger.json -o ./docs/swagger/bkapigw/swagger.json

@@ -557,23 +557,6 @@
                     }
                 }
             }
-        },
-        "/healthz": {
-            "get": {
-                "tags": [
-                    "Healthz"
-                ],
-                "summary": "Healthz 接口",
-                "operationId": "Healthz",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
         }
     },
     "definitions": {

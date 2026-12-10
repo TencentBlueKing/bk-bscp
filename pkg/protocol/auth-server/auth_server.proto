@@ -2,6 +2,7 @@ syntax = "proto3";
 
 import "pkg/protocol/core/base/base.proto";
 import "google/api/annotations.proto";
+import "google/api/visibility.proto";
 import "google/protobuf/struct.proto";
 import "protoc-gen-openapiv2/options/annotations.proto";
 
@@ -12,6 +13,7 @@ option go_package = "github.com/TencentBlueKing/bk-bscp/pkg/protocol/auth-server
 service Auth {
   // init auth center's auth model.
   rpc InitAuthCenter(InitAuthCenterReq) returns (InitAuthCenterResp) {
+    option (google.api.method_visibility).restriction = "INTERNAL";
     option (google.api.http) = {
       post: "/api/v1/auth/init/authcenter"
       body: "*"
@@ -20,12 +22,18 @@ service Auth {
 
   // 获取用户鉴权信息
   rpc GetUserInfo(UserCredentialReq) returns (UserInfoResp) {
+    option (google.api.method_visibility).restriction = "INTERNAL";
     option (google.api.http) = {
       get: "/api/v1/auth/user/info"
     };
   }
 
   rpc ListUserSpace(ListUserSpaceReq) returns (ListUserSpaceResp) {
+    option (google.api.method_visibility).restriction = "BKAPIGW";
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      operation_id: "list_user_spaces"
+      tags: "auth"
+    };
     option (google.api.http) = {
       get: "/api/v1/auth/user/spaces"
     };
@@ -36,6 +44,7 @@ service Auth {
 
   // iam pull resource callback.
   rpc PullResource(PullResourceReq) returns (google.protobuf.Struct) {
+    option (google.api.method_visibility).restriction = "INTERNAL";
     option (google.api.http) = {
       post: "/api/v1/auth/iam/find/resource"
       body: "*"
@@ -44,6 +53,7 @@ service Auth {
 
   // 权限中心权限检测
   rpc CheckPermission(CheckPermissionReq) returns (CheckPermissionResp) {
+    option (google.api.method_visibility).restriction = "INTERNAL";
     option (google.api.http) = {
       post: "/api/v1/auth/iam/permission/check"
       body: "*"
