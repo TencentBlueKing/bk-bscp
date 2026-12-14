@@ -3,7 +3,8 @@
 
 import unittest
 
-from inject_bk_gateway import collect_operation_id_errors, filter_operations, normalize_operation_ids
+from inject_bk_gateway import (collect_operation_id_errors, filter_operations, inject_extensions,
+                               normalize_operation_ids)
 
 
 def build_paths(routes):
@@ -70,6 +71,35 @@ class NormalizeOperationIdsTest(unittest.TestCase):
             "Config_Env_ListAppBoundTmplRevisions",
             "Config_ListReleasedAppBoundTmplRevisions",
             "Config_Env_ListReleasedAppBoundTmplRevs",
+        ]))
+
+    def test_abbreviate_words_in_order_until_short_enough(self):
+        tmpl_prefix = "/api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}"
+        paths = build_paths([
+            ("get", "/api/v1/config/biz/{bizId}/hooks/{hookId}/hook_revisions/{revisionId}/references",
+             "Config_ListHookRevisionReferences"),
+            ("get", "/api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId}/"
+                    "references", "Config_ListHookRevisionReferences2"),
+            ("get", "/api/v1/config/biz/{bizId}/template_sets/bound_unnamed_app_details",
+             "Config_ListMultiTmplSetBoundUnnamedApps"),
+            ("get", tmpl_prefix + "/template_sets/bound_unnamed_app_details",
+             "Config_ListMultiTmplSetBoundUnnamedApps2"),
+            ("post", "/api/v1/config/biz/{bizId}/template_variables/import/{format}",
+             "Config_ImportOtherFormatTemplateVariables"),
+            ("post", "/api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/import/{format}",
+             "Config_ImportOtherFormatTemplateVariables2"),
+        ])
+
+        _, errors = normalize(paths)
+
+        self.assertEqual(errors, [])
+        self.assertEqual(sorted(operation_ids(paths).values()), sorted([
+            "Config_ListHookRevisionReferences",
+            "Config_Project_ListHookRevReferences",
+            "Config_ListMultiTmplSetBoundUnnamedApps",
+            "Config_Project_ListMulTmplSetBndUnnmApps",
+            "Config_ImportOtherFormatTemplateVariables",
+            "Config_Project_ImportOtherFormatTmplVars",
         ]))
 
     def test_report_too_long_operation_id_except_inner(self):
@@ -158,6 +188,40 @@ class FilterOperationsTest(unittest.TestCase):
         self.assertEqual(unlisted, [])
         self.assertEqual(len(deferred), 2)
         self.assertEqual(sorted(operation_ids(paths).values()), ["Config_CreateHook", "Config_ListEnvironments"])
+
+
+class InjectExtensionsTest(unittest.TestCase):
+
+    def test_mark_listed_resources_private(self):
+        paths = build_paths([
+            ("post", "/api/v1/config/biz_id/{bizId}/config_instances", "Config_ListConfigInstances"),
+            ("post", "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/list",
+             "Config_Env_ListKvs"),
+            ("post", "/api/v1/inner/config/biz/{bizId}/apps/{appId}/kvs/list", "Config_Inner_ListKvs"),
+        ])
+
+        inner, default, private = inject_extensions(paths, {"Config_ListConfigInstances"})
+
+        def ext(path, method="post"):
+            return paths[path][method]["x-bk-apigateway-resource"]
+
+        self.assertEqual((inner, default, private), (1, 2, 1))
+        listed = ext("/api/v1/config/biz_id/{bizId}/config_instances")
+        self.assertFalse(listed["isPublic"])
+        self.assertTrue(listed["authConfig"]["userVerifiedRequired"])
+        self.assertTrue(ext("/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/list")
+                        ["isPublic"])
+        self.assertFalse(ext("/api/v1/inner/config/biz/{bizId}/apps/{appId}/kvs/list")["authConfig"]
+                         ["userVerifiedRequired"])
+
+    def test_keep_explicit_extensions(self):
+        explicit = {"isPublic": True, "authConfig": {"appVerifiedRequired": True}}
+        paths = {"/api/v1/auth/user/info": {"get": {"operationId": "get_user_info",
+                                                    "x-bk-apigateway-resource": explicit}}}
+
+        inject_extensions(paths, set())
+
+        self.assertIs(paths["/api/v1/auth/user/info"]["get"]["x-bk-apigateway-resource"], explicit)
 
 
 if __name__ == "__main__":

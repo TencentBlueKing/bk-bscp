@@ -12,6 +12,7 @@
 
 | Method  | URI     | Name   | Summary |
 |---------|---------|--------|---------|
+| POST | /api/v1/auth/iam/permission/check | [Auth_CheckPermission](#auth-check-permission) | 权限中心权限检测 |
 | GET | /api/v1/auth/user/spaces | [list_user_spaces](#list-user-spaces) |  |
 
 ### config
@@ -49,8 +50,10 @@
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/clients/specific_failed_reason | [Config_ClientSpecificFailedReason](#config-client-specific-failed-reason) | 获取客户端失败原因 |
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/clients/version_statistics | [Config_ClientVersionStatistics](#config-client-version-statistics) | 客户端组件版本统计 |
 | GET | /api/v1/config/biz_id/{bizId}/sync/sync_status | [Config_CmdbGseStatus](#config-cmdb-gse-status) | 获取同步的状态 |
+| POST | /api/v1/config/biz_id/{bizId}/config_instances/compare | [Config_CompareConfig](#config-compare-config) | 配置对比 |
 | GET | /api/v1/config/biz/{bizId}/apps/{appId}/config_items/compare_conflicts | [Config_CompareConfigItemConflicts](#config-compare-config-item-conflicts) | 文件服务以及和其他服务版本之间对比 |
 | GET | /api/v1/config/biz/{bizId}/apps/{appId}/kvs/compare_conflicts | [Config_CompareKvConflicts](#config-compare-kv-conflicts) | 键值服务以及和其他服务版本之间对比 |
+| POST | /api/v1/config/biz_id/{bizId}/config_generate/status | [Config_ConfigGenerateStatus](#config-config-generate-status) | 配置生成状态 |
 | GET | /api/v1/config/biz_id/{bizId}/config_template/variable | [Config_ConfigTemplateVariable](#config-config-template-variable) | 配置模板变量 |
 | POST | /api/v1/config/create/app/app/biz_id/{bizId} | [Config_CreateApp](#config-create-app) | 创建服务 |
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/template_bindings | [Config_CreateAppTemplateBinding](#config-create-app-template-binding) | 创建绑定服务的模板(暂无用到) |
@@ -94,35 +97,89 @@
 | PUT | /api/v1/config/biz/{bizId}/apps/{appId}/releases/{releaseId}/deprecate | [Config_DeprecateRelease](#config-deprecate-release) | 废弃服务版本 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/approval_callback | [Config_Env_ApprovalCallback](#config-env-approval-callback) | itsm v4 回调接口 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/approve | [Config_Env_Approve](#config-env-approve) | 审批同步，其中v2版本中itsm也是复用这个接口进行回调 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/batch_delete | [Config_Env_BatchDeleteConfigItems](#config-env-batch-delete-config-items) | 批量删除文件配置项 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/batch_delete | [Config_Env_BatchDeleteKv](#config-env-batch-delete-kv) | 批量删除键值配置项 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/batch_undelete | [Config_Env_BatchUnDeleteConfigItem](#config-env-batch-un-delete-config-item) | 批量恢复文件配置项 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/batch_undelete | [Config_Env_BatchUnDeleteKv](#config-env-batch-un-delete-kv) | 批量恢复键值配置项 |
 | PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items | [Config_Env_BatchUpsertConfigItems](#config-env-batch-upsert-config-items) | 批量创建或更新文件配置项 |
 | PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs | [Config_Env_BatchUpsertKvs](#config-env-batch-upsert-kvs) | 批量创建或更新键值配置项 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/conflict_check | [Config_Env_CheckAppTemplateBinding](#config-env-check-app-template-binding) | 检测服务绑定的模板套餐 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys/check_exists | [Config_Env_CheckClientQueryName](#config-env-check-client-query-name) | 检测客户端查询条件名 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/name/{name}/check | [Config_Env_CheckReleaseName](#config-env-check-release-name) | 检测服务版本名 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/annotation_statistics | [Config_Env_ClientAnnotationStatistics](#config-env-client-annotation-statistics) | 客户端附加信息统计 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/config_version_statistics | [Config_Env_ClientConfigVersionStatistics](#config-env-client-config-version-statistics) | 客户端配置版本统计 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/label_statistics | [Config_Env_ClientLabelStatistics](#config-env-client-label-statistics) | 客户端标签统计 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/pull_statistics | [Config_Env_ClientPullStatistics](#config-env-client-pull-statistics) | 客户端拉取状态统计 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/pull_trend_statistics | [Config_Env_ClientPullTrendStatistics](#config-env-client-pull-trend-statistics) | 客户端拉取趋势统计 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/specific_failed_reason | [Config_Env_ClientSpecificFailedReason](#config-env-client-specific-failed-reason) | 获取客户端失败原因 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/version_statistics | [Config_Env_ClientVersionStatistics](#config-env-client-version-statistics) | 客户端组件版本统计 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/clone | [Config_Env_CloneApp](#config-env-clone-app) | 克隆服务 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/compare_conflicts | [Config_Env_CompareConfigItemConflicts](#config-env-compare-config-item-conflicts) | 文件服务以及和其他服务版本之间对比 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/compare_conflicts | [Config_Env_CompareKvConflicts](#config-env-compare-kv-conflicts) | 键值服务以及和其他服务版本之间对比 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps | [Config_Env_CreateApp](#config-env-create-app) | 创建服务 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings | [Config_Env_CreateAppTemplateBinding](#config-env-create-app-template-binding) | 创建绑定服务的模板(暂无用到) |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys | [Config_Env_CreateClientQuery](#config-env-create-client-query) | 创建客户端查询条件 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items | [Config_Env_CreateConfigItem](#config-env-create-config-item) | 创建文件配置项 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs | [Config_Env_CreateKv](#config-env-create-kv) | 创建键值配置项 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases | [Config_Env_CreateRelease](#config-env-create-release) | 生成版本 |
+| DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId} | [Config_Env_DeleteApp](#config-env-delete-app) | 删除服务 |
+| DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys/{id} | [Config_Env_DeleteClientQuery](#config-env-delete-client-query) | 删除客户端查询条件 |
 | DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/{id} | [Config_Env_DeleteConfigItem](#config-env-delete-config-item) | 删除文件配置项 |
 | DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/{id} | [Config_Env_DeleteKv](#config-env-delete-kv) | 删除键值配置项 |
+| DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId} | [Config_Env_DeleteRelease](#config-env-delete-release) | 删除服务版本 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/deprecate | [Config_Env_DeprecateRelease](#config-env-deprecate-release) | 废弃服务版本 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/near_certificate | [Config_Env_FindNearExpiryCertKvs](#config-env-find-near-expiry-cert-kvs) | 查找临近到期证书 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/publish | [Config_Env_GenerateReleaseAndPublish](#config-env-generate-release-and-publish) | 生成版本并发布 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId} | [Config_Env_GetApp](#config-env-get-app) | 获取服务 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps | [Config_Env_GetAppByName](#config-env-get-app-by-name) | 按服务名称获取 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_variables_references | [Config_Env_GetAppTmplVariableRefs](#config-env-get-app-tmpl-variable-refs) | 获取未命名服务版本被引用的变量 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/{id} | [Config_Env_GetConfigItem](#config-env-get-config-item) | 获取文件配置项 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/last/publish | [Config_Env_GetLastPublish](#config-env-get-last-publish) |  |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/last/select | [Config_Env_GetLastSelect](#config-env-get-last-select) |  |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/query/name/{releaseName} | [Config_Env_GetReleaseByName](#config-env-get-release-by-name) | 按服务版本名 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/hooks | [Config_Env_GetReleaseHook](#config-env-get-release-hook) |  |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/template_revisions/{templateRevisionId} | [Config_Env_GetReleasedAppBoundTmplRev](#config-env-get-released-app-bound-tmpl-rev) | 查看已发布版本服务的模板版本详情 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/template_variables_references | [Config_Env_GetReleasedAppTmplVarRefs](#config-env-get-released-app-tmpl-var-refs) | 获取服务版本下被引用的变量 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/config_items/{id} | [Config_Env_GetReleasedConfigItem](#config-env-get-released-config-item) | 获取已发布文件配置项 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/kvs/{key} | [Config_Env_GetReleasedKv](#config-env-get-released-kv) | 获取已生成版本键值配置项 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/status | [Config_Env_GetReleasesStatus](#config-env-get-releases-status) |  |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/import_template_set | [Config_Env_ImportFromTemplateSetToApp](#config-env-import-from-template-set-to-app) | 配置服务引用模版套餐 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/{format}/import | [Config_Env_ImportKvs](#config-env-import-kvs) | 批量导出文本格式键值配置项 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/published/all | [Config_Env_ListAllReleasedConfigItems](#config-env-list-all-released-config-items) | 列出所有已发布的配置项 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_revisions | [Config_Env_ListAppBoundTmplRevisions](#config-env-list-app-bound-tmpl-revisions) | 按未命名版本服务获取绑定的模板版本列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/groups | [Config_Env_ListAppGroups](#config-env-list-app-groups) | 按服务获取分组 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings | [Config_Env_ListAppTemplateBindings](#config-env-list-app-template-bindings) | 按服务获取绑定的模板列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_variables | [Config_Env_ListAppTmplVariables](#config-env-list-app-tmpl-variables) | 获取未命名服务版本模板变量 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/list | [Config_Env_ListAppsBySpaceRest](#config-env-list-apps-by-space-rest) | 按 space 查询 app 信息 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_events/{clientId} | [Config_Env_ListClientEvents](#config-env-list-client-events) | 获取客户端拉取记录列表 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/labels_and_annotations | [Config_Env_ListClientLabelAndAnnotation](#config-env-list-client-label-and-annotation) | 获取客户端标签和附加信息列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys | [Config_Env_ListClientQuerys](#config-env-list-client-querys) | 获取客户端查询条件列表 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients | [Config_Env_ListClients](#config-env-list-clients) | 获取客户端列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/tuple | [Config_Env_ListConfigItemByTuple](#config-env-list-config-item-by-tuple) | 按绝对路径获取文件配置项列表 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/config_items/count | [Config_Env_ListConfigItemCount](#config-env-list-config-item-count) | 获取文件型服务配置数量列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/list | [Config_Env_ListConfigItems](#config-env-list-config-items) | 获取文件配置项列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/list | [Config_Env_ListKvs](#config-env-list-kvs) | 获取键值配置项列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/template_revisions | [Config_Env_ListReleasedAppBoundTmplRevs](#config-env-list-released-app-bound-tmpl-revs) | 按已发布版本服务获取绑定的模板版本列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/template_variables | [Config_Env_ListReleasedAppTmplVariables](#config-env-list-released-app-tmpl-variables) | 获取服务版本的模板变量列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/config_items | [Config_Env_ListReleasedConfigItems](#config-env-list-released-config-items) | 获取已发布文件配置项列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/kvs | [Config_Env_ListReleasedKvs](#config-env-list-released-kvs) | 获取已生成版本键值配置项列表 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases | [Config_Env_ListReleases](#config-env-list-releases) | 获取服务版本列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/publish | [Config_Env_Publish](#config-env-publish) | 发布指定版本 |
+| DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_set/{templateSetId} | [Config_Env_RemoveAppBoundTmplSet](#config-env-remove-app-bound-tmpl-set) | 移除服务引用的模板套餐 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/retry | [Config_Env_RetryClients](#config-env-retry-clients) | 重试客户端拉取 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/submit | [Config_Env_SubmitPublishApprove](#config-env-submit-publish-approve) | 上线服务版本 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/{id}/undelete | [Config_Env_UnDeleteConfigItem](#config-env-un-delete-config-item) | 恢复文件配置项 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/{key}/undelete | [Config_Env_UnDeleteKv](#config-env-un-delete-kv) | 恢复键值配置项 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/undeprecate | [Config_Env_UnDeprecateRelease](#config-env-un-deprecate-release) | 撤回废弃服务版本 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/{id}/undo | [Config_Env_UndoConfigItem](#config-env-undo-config-item) | 撤销文件配置项 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/{key}/undo | [Config_Env_UndoKv](#config-env-undo-kv) | 撤销修改的键值配置项 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId} | [Config_Env_UpdateApp](#config-env-update-app) | 更新服务 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/{bindingId}/template_revisions | [Config_Env_UpdateAppBoundTmplRevisions](#config-env-update-app-bound-tmpl-revisions) | 替换服务引用后的模板版本 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/{bindingId} | [Config_Env_UpdateAppTemplateBinding](#config-env-update-app-template-binding) | 更新绑定服务的模板 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_variables | [Config_Env_UpdateAppTmplVariables](#config-env-update-app-tmpl-variables) | 更新未命名服务版本变量 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys/{id} | [Config_Env_UpdateClientQuery](#config-env-update-client-query) | 更新客户端查询条件 |
 | PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_hooks | [Config_Env_UpdateConfigHook](#config-env-update-config-hook) | 引用前后置脚本 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/{id} | [Config_Env_UpdateConfigItem](#config-env-update-config-item) | 更新文件配置项 |
 | PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/{key} | [Config_Env_UpdateKv](#config-env-update-kv) | 更新键值配置项 |
 | GET | /api/v1/config/biz/{bizId}/apps/{appId}/extract_template_variables | [Config_ExtractAppTmplVariables](#config-extract-app-tmpl-variables) | 提取模板变量 |
 | GET | /api/v1/config/biz/{bizId}/apps/{appId}/kvs/near_certificate | [Config_FindNearExpiryCertKvs](#config-find-near-expiry-cert-kvs) | 查找临近到期证书 |
@@ -132,8 +189,11 @@
 | GET | /api/v1/config/biz/{bizId}/apps/{appId} | [Config_GetApp](#config-get-app) | 获取服务 |
 | GET | /api/v1/config/biz/{bizId}/apps/query/name/{appName} | [Config_GetAppByName](#config-get-app-by-name) | 按服务名称获取 |
 | GET | /api/v1/config/biz/{bizId}/apps/{appId}/template_variables_references | [Config_GetAppTmplVariableRefs](#config-get-app-tmpl-variable-refs) | 获取未命名服务版本被引用的变量 |
+| GET | /api/v1/config/biz_id/{bizId}/config_instances/diff/{taskId} | [Config_GetConfigDiff](#config-get-config-diff) | 配置对比 |
 | GET | /api/v1/config/biz/{bizId}/apps/{appId}/config_items/{id} | [Config_GetConfigItem](#config-get-config-item) | 获取文件配置项 |
+| GET | /api/v1/config/biz_id/{bizId}/render_task/{taskId}/result | [Config_GetConfigRenderResult](#config-get-config-render-result) | 查看配置生成结果 |
 | GET | /api/v1/config/biz_id/{bizId}/config_template/{configTemplateId} | [Config_GetConfigTemplate](#config-get-config-template) | 获取配置模板 |
+| GET | /api/v1/config/biz_id/{bizId}/config_instances/view | [Config_GetConfigView](#config-get-config-view) | 获取配置 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId} | [Config_GetEnvironment](#config-get-environment) | 获取环境详情 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/query/by_name | [Config_GetEnvironmentByName](#config-get-environment-by-name) | 根据环境名称获取环境 |
 | GET | /api/v1/config/biz/{bizId}/groups/query/name/{groupName} | [Config_GetGroupByName](#config-get-group-by-name) | 按名称获取分组 |
@@ -212,6 +272,7 @@
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/clients/labels_and_annotations | [Config_ListClientLabelAndAnnotation](#config-list-client-label-and-annotation) | 获取客户端标签和附加信息列表 |
 | GET | /api/v1/config/biz/{bizId}/apps/{appId}/client_querys | [Config_ListClientQuerys](#config-list-client-querys) | 获取客户端查询条件列表 |
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/clients | [Config_ListClients](#config-list-clients) | 获取客户端列表 |
+| POST | /api/v1/config/biz_id/{bizId}/config_instances/list | [Config_ListConfigInstances](#config-list-config-instances) | 配置实例列表 |
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/config_items/tuple | [Config_ListConfigItemByTuple](#config-list-config-item-by-tuple) | 按绝对路径获取文件配置项列表 |
 | POST | /api/v1/config/config_item_count/biz_id/{bizId} | [Config_ListConfigItemCount](#config-list-config-item-count) | 获取文件型服务配置数量列表 |
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/config_items | [Config_ListConfigItems](#config-list-config-items) | 获取文件配置项列表 |
@@ -238,6 +299,7 @@
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/releases/{releaseId}/config_items | [Config_ListReleasedConfigItems](#config-list-released-config-items) | 获取已发布文件配置项列表 |
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/releases/{releaseId}/kvs | [Config_ListReleasedKvs](#config-list-released-kvs) | 获取已生成版本键值配置项列表 |
 | GET | /api/v1/config/biz/{bizId}/apps/{appId}/releases | [Config_ListReleases](#config-list-releases) | 获取服务版本列表 |
+| POST | /api/v1/config/biz_id/{bizId}/task_batch/list | [Config_ListTaskBatch](#config-list-task-batch) | 任务历史列表 |
 | POST | /api/v1/config/biz/{bizId}/template_spaces/{templateSpaceId}/templates/tuple | [Config_ListTemplateByTuple](#config-list-template-by-tuple) | 按模板绝对路径获取模板列表 |
 | POST | /api/v1/config/biz/{bizId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions/list | [Config_ListTemplateRevisions](#config-list-template-revisions) | 获取模板版本列表 |
 | POST | /api/v1/config/biz/{bizId}/template_revisions/list_by_ids | [Config_ListTemplateRevisionsByIDs](#config-list-template-revisions-by-i-ds) | 按模板版本ID获取模板版本列表 |
@@ -265,39 +327,101 @@
 | POST | /api/v1/config/biz/{bizId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId}/templates | [Config_ListTmplsOfTmplSet](#config-list-tmpls-of-tmpl-set) | 按模板套餐获取模板列表 |
 | POST | /api/v1/config/biz_id/{bizId}/process/delete | [Config_OperateDeleteProcess](#config-operate-delete-process) | 一键清除进程缩容实例（从最后一个缩容实例开始清除，按实例状态拆解为停止 / 取消托管 / 直接删除；
 进程数量与实例数量一致时无缩容，无需清除） |
+| POST | /api/v1/config/biz_id/{bizId}/config_instances/operate | [Config_OperateGenerateConfig](#config-operate-generate-config) | 配置生成操作 |
 | POST | /api/v1/config/biz_id/{bizId}/process/operate | [Config_OperateProcess](#config-operate-process) | 进程操作（start、stop、register、unregister、restart、reload、kill） |
 | POST | /api/v1/config/biz_id/{bizId}/process/update_register | [Config_OperateUpdateRegisterProcess](#config-operate-update-register-process) | 更新托管信息操作（update_register） |
 | GET | /api/v1/config/biz_id/{bizId}/config_template/{configTemplateId}/preview_bind_process_instance | [Config_PreviewBindProcessInstance](#config-preview-bind-process-instance) | 预览绑定配置模板与进程实例 |
+| POST | /api/v1/config/biz_id/{bizId}/config_instances/preview | [Config_PreviewConfig](#config-preview-config) | 配置预览 |
+| POST | /api/v1/config/biz_id/{bizId}/process/filter_options | [Config_ProcessFilterOptions](#config-process-filter-options) | 进程过滤条件（进程模板/CC 进程范围可能较多，用 POST body 传递，避免 URL 长度限制） |
 | GET | /api/v1/config/biz_id/{bizId}/process_instance/{serviceInstanceId} | [Config_ProcessInstance](#config-process-instance) | 根据服务实例查询实例进程列表 |
 | POST | /api/v1/config/biz_id/{bizId}/process_template/{serviceTemplateId} | [Config_ProcessTemplate](#config-process-template) | 根据服务模板查询模板进程列表 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_set/{templateSetId}/templates/add_to_template_sets | [Config_Project_AddTmplsToTmplSets](#config-project-add-tmpls-to-tmpl-sets) | 添加至模板套餐中 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/groups/batch_delete | [Config_Project_BatchDeleteGroups](#config-project-batch-delete-groups) | 批量删除分组 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/batch_delete | [Config_Project_BatchDeleteHook](#config-project-batch-delete-hook) | 批量删除脚本 |
+| DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates | [Config_Project_BatchDeleteTemplate](#config-project-batch-delete-template) | 批量删除模板 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/batch_delete | [Config_Project_BatchDeleteTmplVariable](#config-project-batch-delete-tmpl-variable) | 批量删除模板变量 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_set/{templateSetId}/templates/batch_update_templates_permissions | [Config_Project_BatchUpdateTmplPerms](#config-project-batch-update-tmpl-perms) | 批量更新模板权限 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/batch_upsert_templates | [Config_Project_BatchUpsertTemplates](#config-project-batch-upsert-templates) | 批量创建或更新模板 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/credential/{credentialName}/check | [Config_Project_CheckCredentialName](#config-project-check-credential-name) | 检测客户端密钥名称 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/check_template_set_references_apps | [Config_Project_CheckTmplSetRefsApps](#config-project-check-tmpl-set-refs-apps) | 检测模板套餐引用的服务 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/credentials | [Config_Project_CreateCredentials](#config-project-create-credentials) | 创建客户端密钥 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/groups | [Config_Project_CreateGroup](#config-project-create-group) | 创建分组 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks | [Config_Project_CreateHook](#config-project-create-hook) | 创建脚本 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions | [Config_Project_CreateHookRevision](#config-project-create-hook-revision) | 创建脚本版本 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates | [Config_Project_CreateTemplate](#config-project-create-template) | 创建模板 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions | [Config_Project_CreateTemplateRevision](#config-project-create-template-revision) | 创建模板版本 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets | [Config_Project_CreateTemplateSet](#config-project-create-template-set) | 创建模板套餐 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces | [Config_Project_CreateTemplateSpace](#config-project-create-template-space) | 创建模板空间 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables | [Config_Project_CreateTemplateVariable](#config-project-create-template-variable) | 创建模板变量 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/credential/scope/preview | [Config_Project_CredentialScopePreview](#config-project-credential-scope-preview) | 预览客户端密钥关联配置项 |
+| DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/credential/{id} | [Config_Project_DeleteCredential](#config-project-delete-credential) | 删除客户端密钥 |
+| DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/groups/{groupId} | [Config_Project_DeleteGroup](#config-project-delete-group) | 删除分组 |
 | DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId} | [Config_Project_DeleteHook](#config-project-delete-hook) | 删除脚本 |
+| DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId} | [Config_Project_DeleteHookRevision](#config-project-delete-hook-revision) | 删除脚本版本 |
+| DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId} | [Config_Project_DeleteTemplateSet](#config-project-delete-template-set) | 删除模板套餐 |
+| DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId} | [Config_Project_DeleteTemplateSpace](#config-project-delete-template-space) | 删除模板空间 |
+| DELETE | /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/{templateVariableId} | [Config_Project_DeleteTemplateVariable](#config-project-delete-template-variable) | 删除模板变量 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/delete_from_template_sets | [Config_Project_DeleteTmplsFromTmplSets](#config-project-delete-tmpls-from-tmpl-sets) | 从模板套餐中移出 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/groups/query/name/{groupName} | [Config_Project_GetGroupByName](#config-project-get-group-by-name) | 按名称获取分组 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId} | [Config_Project_GetHook](#config-project-get-hook) | 获取脚本 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId} | [Config_Project_GetHookRevision](#config-project-get-hook-revision) | 获取脚本版本 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/templates/{templateId}/template_revisions | [Config_Project_GetTemplateRevision](#config-project-get-template-revision) | 获取模板版本 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/import/{format} | [Config_Project_ImportOtherFormatTmplVars](#config-project-import-other-format-tmpl-vars) |  |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/import | [Config_Project_ImportTemplateVariables](#config-project-import-template-variables) | 批量导入简单文件模板变量 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/groups | [Config_Project_ListAllGroups](#config-project-list-all-groups) | 获取所有分组列表 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/audits | [Config_Project_ListAudits](#config-project-list-audits) |  |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/credential/{credentialId}/scopes | [Config_Project_ListCredentialScopes](#config-project-list-credential-scopes) | 获取客户端密钥关联服务的列表 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/credentials | [Config_Project_ListCredentials](#config-project-list-credentials) | 获取客户端密钥 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/groups/{groupId}/released_apps | [Config_Project_ListGroupReleasedApps](#config-project-list-group-released-apps) | 按分组获取服务 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/groups/query/selector/{labelName} | [Config_Project_ListGroupSelector](#config-project-list-group-selector) | 分组选择器 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/references | [Config_Project_ListHookReferences](#config-project-list-hook-references) | 获取被引用的脚本配置服务列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId}/references | [Config_Project_ListHookRevReferences](#config-project-list-hook-rev-references) | 获取被引用的脚本版本配置服务列表 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/list | [Config_Project_ListHookRevisions](#config-project-list-hook-revisions) | 获取脚本版本列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/query/tags | [Config_Project_ListHookTags](#config-project-list-hook-tags) | 获取脚本标签列表 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks | [Config_Project_ListHooks](#config-project-list-hooks) | 获取脚本列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/latest/bound_unnamed_app_details | [Config_Project_ListLatestTmplBndUnnmApps](#config-project-list-latest-tmpl-bnd-unnm-apps) | 按最新的模板版本获取未命名版本服务列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/bound_unnamed_app_details | [Config_Project_ListMulTmplSetBndUnnmApps](#config-project-list-mul-tmpl-set-bnd-unnm-apps) | 按多模板套餐获取绑定的未命名版本服务列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/bound_template_set_details | [Config_Project_ListMultiTmplBndTmplSets](#config-project-list-multi-tmpl-bnd-tmpl-sets) | 获取服务绑定的模板套餐以及模板列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions/list | [Config_Project_ListTemplateRevisions](#config-project-list-template-revisions) | 获取模板版本列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets | [Config_Project_ListTemplateSets](#config-project-list-template-sets) | 获取模板套餐列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_sets/{templateSetId}/template_revisions | [Config_Project_ListTemplateSetsAndRevs](#config-project-list-template-sets-and-revs) | 获取模板套餐下的所有版本列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces | [Config_Project_ListTemplateSpaces](#config-project-list-template-spaces) | 获取模板空间列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/list | [Config_Project_ListTemplates](#config-project-list-templates) | 获取模板列表(全部配置文件) |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/templates/list_by_ids | [Config_Project_ListTemplatesByIDs](#config-project-list-templates-by-i-ds) | 按模板ID获取模板列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/list_not_bound | [Config_Project_ListTemplatesNotBound](#config-project-list-templates-not-bound) | 获取未绑定的模板列表 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/bound_counts | [Config_Project_ListTmplBoundCounts](#config-project-list-tmpl-bound-counts) | 获取模板绑定服务数列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/bound_template_set_details | [Config_Project_ListTmplBoundTmplSets](#config-project-list-tmpl-bound-tmpl-sets) | 获取服务绑定的模板套餐列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/bound_unnamed_app_details | [Config_Project_ListTmplBoundUnnamedApps](#config-project-list-tmpl-bound-unnamed-apps) | 获取模板绑定的服务列表 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions/bound_counts | [Config_Project_ListTmplRevBoundCounts](#config-project-list-tmpl-rev-bound-counts) | 获取模板版本绑定服务数列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions/{templateRevisionId}/bound_named_app_details | [Config_Project_ListTmplRevBoundNamedApps](#config-project-list-tmpl-rev-bound-named-apps) | 按模板版本获取绑定的已命名版本服务列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions/{templateRevisionId}/bound_unnamed_app_details | [Config_Project_ListTmplRevBoundUnnmApps](#config-project-list-tmpl-rev-bound-unnm-apps) | 按模板版本获取绑定的未命名版本服务列表 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_revisions/list_names_by_template_ids | [Config_Project_ListTmplRevNamesByTmplIDs](#config-project-list-tmpl-rev-names-by-tmpl-i-ds) | 按模板ID获取模板版本列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId}/bound_unnamed_app_details | [Config_Project_ListTmplSetBoundUnnmApps](#config-project-list-tmpl-set-bound-unnm-apps) | 按模板套餐获取绑定的未命名版本服务列表 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_sets/list_all_of_biz | [Config_Project_ListTmplSetsOfBiz](#config-project-list-tmpl-sets-of-biz) | 按服务ID获取模板套餐列表 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId}/templates | [Config_Project_ListTmplsOfTmplSet](#config-project-list-tmpls-of-tmpl-set) | 按模板套餐获取模板列表 |
 | PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId}/publish | [Config_Project_PublishHookRevision](#config-project-publish-hook-revision) | 上线脚本版本 |
 | PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/credential/{id} | [Config_Project_UpdateCredential](#config-project-update-credential) | 更新客户端密钥 |
 | PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/credential/{credentialId}/scope | [Config_Project_UpdateCredentialScope](#config-project-update-credential-scope) | 更新客户端密钥关联服务规则 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/groups/{groupId} | [Config_Project_UpdateGroup](#config-project-update-group) | 更新分组 |
 | PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId} | [Config_Project_UpdateHook](#config-project-update-hook) | 更新脚本 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId} | [Config_Project_UpdateHookRevision](#config-project-update-hook-revision) | 更新脚本版本 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions | [Config_Project_UpdateTemplateRevision](#config-project-update-template-revision) | 更新模板版本 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId} | [Config_Project_UpdateTemplateSet](#config-project-update-template-set) | 更新模板套餐 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId} | [Config_Project_UpdateTemplateSpace](#config-project-update-template-space) | 更新模板空间 |
+| PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/{templateVariableId} | [Config_Project_UpdateTemplateVariable](#config-project-update-template-variable) | 更新模板变量 |
 | POST | /api/v1/config/update/strategy/publish/publish/release_id/{releaseId}/app_id/{appId}/biz_id/{bizId} | [Config_Publish](#config-publish) | 发布指定版本 |
 | PUT | /api/v1/config/biz/{bizId}/hooks/{hookId}/hook_revisions/{revisionId}/publish | [Config_PublishHookRevision](#config-publish-hook-revision) | 上线脚本版本 |
 | POST | /api/v1/config/biz_id/{bizId}/config_instances/push | [Config_PushConfig](#config-push-config) | 配置下发 |
 | DELETE | /api/v1/config/biz/{bizId}/apps/{appId}/template_set/{templateSetId} | [Config_RemoveAppBoundTmplSet](#config-remove-app-bound-tmpl-set) | 移除服务引用的模板套餐 |
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/clients/retry | [Config_RetryClients](#config-retry-clients) | 重试客户端拉取 |
+| POST | /api/v1/config/biz_id/{bizId}/task_batch/{batchId}/retry | [Config_RetryTasks](#config-retry-tasks) | 重试失败的任务 |
 | GET | /api/v1/config/biz_id/{bizId}/service_instance/{moduleId} | [Config_ServiceInstance](#config-service-instance) | 根据模块获取服务实例列表 |
 | GET | /api/v1/config/biz_id/{bizId}/service_template | [Config_ServiceTemplate](#config-service-template) | 根据业务查询服务模板列表 |
 | POST | /api/v1/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/submit | [Config_SubmitPublishApprove](#config-submit-publish-approve) | 上线服务版本 |
 | POST | /api/v1/config/biz_id/{bizId}/sync/cmdb_gse_status | [Config_SyncCmdbGseStatus](#config-sync-cmdb-gse-status) | 同步cc和gse状态 |
+| POST | /api/v1/config/task_batch/statistics/failure_tasks | [Config_TaskFailureTasks](#config-task-failure-tasks) | 进程操作任务失败明细（与统计共用筛选条件） |
+| POST | /api/v1/config/task_batch/statistics | [Config_TaskStatistics](#config-task-statistics) | 进程操作任务统计（概览 + 三个图表）。
+跨业务统计，仅按时间范围与人员过滤，不判断用户业务权限。 |
 | POST | /api/v1/config/undelete/config_item/config_item/config_item_id/{id}/app_id/{appId}/biz_id/{bizId} | [Config_UnDeleteConfigItem](#config-un-delete-config-item) | 恢复文件配置项 |
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/kvs/{key}/undelete | [Config_UnDeleteKv](#config-un-delete-kv) | 恢复键值配置项 |
 | PUT | /api/v1/config/biz/{bizId}/apps/{appId}/releases/{releaseId}/undeprecate | [Config_UnDeprecateRelease](#config-un-deprecate-release) | 撤回废弃服务版本 |
@@ -325,17 +449,34 @@
 | PUT | /api/v1/config/biz/{bizId}/template_spaces/{templateSpaceId} | [Config_UpdateTemplateSpace](#config-update-template-space) | 更新模板空间 |
 | PUT | /api/v1/config/biz/{bizId}/template_variables/{templateVariableId} | [Config_UpdateTemplateVariable](#config-update-template-variable) | 更新模板变量 |
 
+### kv相关
+
+| Method  | URI     | Name   | Summary |
+|---------|---------|--------|---------|
+| GET | /api/v1/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/kvs/export | [export_kvs](#export-kvs) | 导出服务的 kv（release_id 为 0 时导出未命名版本） |
+
+### 变量相关
+
+| Method  | URI     | Name   | Summary |
+|---------|---------|--------|---------|
+| GET | /api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/variables/export | [export_app_variables](#export-app-variables) | 导出服务未命名版本的变量 |
+| GET | /api/v1/config/biz/{biz_id}/projects/{project_id}/variables/export | [export_global_variables](#export-global-variables) | 导出项目下的全局变量 |
+| GET | /api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/variables/export | [export_released_app_variables](#export-released-app-variables) | 导出服务已命名版本的变量 |
+
 ### 文件相关
 
 | Method  | URI     | Name   | Summary |
 |---------|---------|--------|---------|
+| POST | /api/v1/biz/{biz_id}/content/multipart/complete | [complete_multipart_upload](#complete-multipart-upload) | 完成文件分块上传 |
 | GET | /api/v1/biz/{biz_id}/content/download | [download_content](#download-content) | 下载文件内容 |
 | GET | /api/v1/biz/{biz_id}/content/download_url | [get_content_download_url](#get-content-download-url) | 获取文件内容下载URL |
 | GET | /api/v1/biz/{biz_id}/content/metadata | [get_content_metadata](#get-content-metadata) | 获取文件内容元数据 |
+| POST | /api/v1/biz/{biz_id}/content/multipart/init | [init_multipart_upload](#init-multipart-upload) | 初始化文件分块上传 |
 | POST | /api/v1/inner/biz/{biz_id}/content/multipart/complete | [inner_complete_multipart_upload](#inner-complete-multipart-upload) | 完成文件分块上传（内部调用） |
 | POST | /api/v1/inner/biz/{biz_id}/content/multipart/init | [inner_init_multipart_upload](#inner-init-multipart-upload) | 初始化文件分块上传（内部调用） |
 | PUT | /api/v1/inner/biz/{biz_id}/content/multipart/upload | [inner_multipart_upload](#inner-multipart-upload) | 分块上传文件内容（内部调用） |
 | PUT | /api/v1/inner/biz/{biz_id}/content/upload | [inner_upload_content](#inner-upload-content) | 上传文件内容（内部调用） |
+| PUT | /api/v1/biz/{biz_id}/content/multipart/upload | [multipart_upload](#multipart-upload) | 分块上传文件内容 |
 | PUT | /api/v1/biz/{biz_id}/content/upload | [upload_content](#upload-content) | 上传文件内容 |
 
 ### 系统相关
@@ -343,8 +484,56 @@
 | Method  | URI     | Name   | Summary |
 |---------|---------|--------|---------|
 | GET | /api/v1/inner/feature_flags | [get_feature_flags](#get-feature-flags) | 获取特性开关及资源限制配置 |
+| GET | /api/v1/feature_flags | [get_ui_feature_flags](#get-ui-feature-flags) | 获取特性开关及资源限制配置（页面使用） |
+| GET | /api/v1/auth/user/info | [get_user_info](#get-user-info) | 获取当前登录用户信息 |
+| GET | /api/v1/announcements | [list_announcements](#list-announcements) | 获取通知中心的当前公告 |
 
 ## 接口详情
+
+### <span id="auth-check-permission"></span> 权限中心权限检测 (*Auth_CheckPermission*)
+
+```
+POST /api/v1/auth/iam/permission/check
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| resources | \[\][PbasResourceAttribute](#pbas-resource-attribute) |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/auth/iam/permission/check HTTP/1.1
+Content-Type: application/json
+
+{
+  "resources": [
+    {
+      "basic": {
+        "action": "",
+        "resourceId": 0,
+        "type": ""
+      },
+      "bizId": 0,
+      "environmentId": 0,
+      "projectId": 0
+    }
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
 
 ### <span id="config-add-tmpls-to-tmpl-sets"></span> 添加至模板套餐中 (*Config_AddTmplsToTmplSets*)
 
@@ -1901,6 +2090,45 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-compare-config"></span> 配置对比 (*Config_CompareConfig*)
+
+```
+POST /api/v1/config/biz_id/{bizId}/config_instances/compare
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| ccProcessId | int64 (formatted integer) |  | CC进程ID |
+| configVersionId | int64 (formatted integer) |  | 配置模版版本ID |
+| moduleInstSeq | int64 (formatted integer) |  | 模块下的递增ID序号 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz_id/{bizId}/config_instances/compare HTTP/1.1
+Content-Type: application/json
+
+{
+  "ccProcessId": 0,
+  "configVersionId": 0,
+  "moduleInstSeq": 0
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-compare-config-item-conflicts"></span> 文件服务以及和其他服务版本之间对比 (*Config_CompareConfigItemConflicts*)
 
 ```
@@ -1967,6 +2195,41 @@ GET /api/v1/config/biz/{bizId}/apps/{appId}/kvs/compare_conflicts HTTP/1.1
 Content-Type: application/json
 
 
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-config-generate-status"></span> 配置生成状态 (*Config_ConfigGenerateStatus*)
+
+```
+POST /api/v1/config/biz_id/{bizId}/config_generate/status
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| batchId | int64 (formatted integer) |  | 任务批次ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz_id/{bizId}/config_generate/status HTTP/1.1
+Content-Type: application/json
+
+{
+  "batchId": 0
+}
 ```
 
 #### 输出示例
@@ -3761,6 +4024,48 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-env-batch-delete-config-items"></span> 批量删除文件配置项 (*Config_Env_BatchDeleteConfigItems*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/batch_delete
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| exclusionOperation | boolean |  | 是否排除操作：是=true，否=false |
+| ids | []int64 (formatted integer) |  | 键值配置项ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/batch_delete HTTP/1.1
+Content-Type: application/json
+
+{
+  "exclusionOperation": false,
+  "ids": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-env-batch-delete-kv"></span> 批量删除键值配置项 (*Config_Env_BatchDeleteKv*)
 
 ```
@@ -3792,6 +4097,88 @@ Content-Type: application/json
 {
   "exclusionOperation": false,
   "ids": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-batch-un-delete-config-item"></span> 批量恢复文件配置项 (*Config_Env_BatchUnDeleteConfigItem*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/batch_undelete
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| ids | []int64 (formatted integer) |  | 文件配置项ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/batch_undelete HTTP/1.1
+Content-Type: application/json
+
+{
+  "ids": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-batch-un-delete-kv"></span> 批量恢复键值配置项 (*Config_Env_BatchUnDeleteKv*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/batch_undelete
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| exclusionOperation | boolean |  | 是否排除操作：是=true，否=false |
+| keys | []string |  | 配置项名 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/batch_undelete HTTP/1.1
+Content-Type: application/json
+
+{
+  "exclusionOperation": false,
+  "keys": [
     {}
   ]
 }
@@ -3937,6 +4324,198 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-env-check-app-template-binding"></span> 检测服务绑定的模板套餐 (*Config_Env_CheckAppTemplateBinding*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/conflict_check
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| bindings | \[\][PbatbTemplateBinding](#pbatb-template-binding) |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/conflict_check HTTP/1.1
+Content-Type: application/json
+
+{
+  "bindings": [
+    {
+      "templateRevisions": [
+        {
+          "isLatest": false,
+          "templateId": 0,
+          "templateRevisionId": 0
+        }
+      ],
+      "templateSetId": 0
+    }
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-check-client-query-name"></span> 检测客户端查询条件名 (*Config_Env_CheckClientQueryName*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys/check_exists
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| name | string |  | 搜索条件名 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys/check_exists HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-check-release-name"></span> 检测服务版本名 (*Config_Env_CheckReleaseName*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/name/{name}/check
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| name | string | ✓ | 服务版本名 |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/name/{name}/check HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-client-annotation-statistics"></span> 客户端附加信息统计 (*Config_Env_ClientAnnotationStatistics*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/annotation_statistics
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| foreignKeys | [interface{}](#interface) |  | 副维度的数据 |
+| isDuplicates | boolean |  | 拉取趋势是否去重 |
+| lastHeartbeatTime | int64 (formatted string) |  | 心跳时间 |
+| primaryKey | string |  | 区分标签的主维度 |
+| pullTime | int64 (formatted string) |  | 拉取趋势时间 |
+| search | [PbclientClientQueryCondition](#pbclient-client-query-condition) |  | 搜索条件 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/annotation_statistics HTTP/1.1
+Content-Type: application/json
+
+{
+  "foreignKeys": {},
+  "isDuplicates": false,
+  "lastHeartbeatTime": "",
+  "primaryKey": "",
+  "pullTime": "",
+  "search": {
+    "annotations": {},
+    "clientIds": [
+      {}
+    ],
+    "clientType": "",
+    "clientVersion": "",
+    "currentReleaseName": "",
+    "endPullTime": "",
+    "failedReason": "",
+    "ip": "",
+    "label": [
+      {}
+    ],
+    "onlineStatus": [
+      {}
+    ],
+    "releaseChangeStatus": [
+      {}
+    ],
+    "startPullTime": "",
+    "targetReleaseName": "",
+    "uid": ""
+  }
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-env-client-config-version-statistics"></span> 客户端配置版本统计 (*Config_Env_ClientConfigVersionStatistics*)
 
 ```
@@ -4008,6 +4587,544 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-env-client-label-statistics"></span> 客户端标签统计 (*Config_Env_ClientLabelStatistics*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/label_statistics
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| foreignKeys | [interface{}](#interface) |  | 副维度的数据 |
+| isDuplicates | boolean |  | 拉取趋势是否去重 |
+| lastHeartbeatTime | int64 (formatted string) |  | 心跳时间 |
+| primaryKey | string |  | 区分标签的主维度 |
+| pullTime | int64 (formatted string) |  | 拉取趋势时间 |
+| search | [PbclientClientQueryCondition](#pbclient-client-query-condition) |  | 搜索条件 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/label_statistics HTTP/1.1
+Content-Type: application/json
+
+{
+  "foreignKeys": {},
+  "isDuplicates": false,
+  "lastHeartbeatTime": "",
+  "primaryKey": "",
+  "pullTime": "",
+  "search": {
+    "annotations": {},
+    "clientIds": [
+      {}
+    ],
+    "clientType": "",
+    "clientVersion": "",
+    "currentReleaseName": "",
+    "endPullTime": "",
+    "failedReason": "",
+    "ip": "",
+    "label": [
+      {}
+    ],
+    "onlineStatus": [
+      {}
+    ],
+    "releaseChangeStatus": [
+      {}
+    ],
+    "startPullTime": "",
+    "targetReleaseName": "",
+    "uid": ""
+  }
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-client-pull-statistics"></span> 客户端拉取状态统计 (*Config_Env_ClientPullStatistics*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/pull_statistics
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| foreignKeys | [interface{}](#interface) |  | 副维度的数据 |
+| isDuplicates | boolean |  | 拉取趋势是否去重 |
+| lastHeartbeatTime | int64 (formatted string) |  | 心跳时间 |
+| primaryKey | string |  | 区分标签的主维度 |
+| pullTime | int64 (formatted string) |  | 拉取趋势时间 |
+| search | [PbclientClientQueryCondition](#pbclient-client-query-condition) |  | 搜索条件 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/pull_statistics HTTP/1.1
+Content-Type: application/json
+
+{
+  "foreignKeys": {},
+  "isDuplicates": false,
+  "lastHeartbeatTime": "",
+  "primaryKey": "",
+  "pullTime": "",
+  "search": {
+    "annotations": {},
+    "clientIds": [
+      {}
+    ],
+    "clientType": "",
+    "clientVersion": "",
+    "currentReleaseName": "",
+    "endPullTime": "",
+    "failedReason": "",
+    "ip": "",
+    "label": [
+      {}
+    ],
+    "onlineStatus": [
+      {}
+    ],
+    "releaseChangeStatus": [
+      {}
+    ],
+    "startPullTime": "",
+    "targetReleaseName": "",
+    "uid": ""
+  }
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-client-pull-trend-statistics"></span> 客户端拉取趋势统计 (*Config_Env_ClientPullTrendStatistics*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/pull_trend_statistics
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| foreignKeys | [interface{}](#interface) |  | 副维度的数据 |
+| isDuplicates | boolean |  | 拉取趋势是否去重 |
+| lastHeartbeatTime | int64 (formatted string) |  | 心跳时间 |
+| primaryKey | string |  | 区分标签的主维度 |
+| pullTime | int64 (formatted string) |  | 拉取趋势时间 |
+| search | [PbclientClientQueryCondition](#pbclient-client-query-condition) |  | 搜索条件 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/pull_trend_statistics HTTP/1.1
+Content-Type: application/json
+
+{
+  "foreignKeys": {},
+  "isDuplicates": false,
+  "lastHeartbeatTime": "",
+  "primaryKey": "",
+  "pullTime": "",
+  "search": {
+    "annotations": {},
+    "clientIds": [
+      {}
+    ],
+    "clientType": "",
+    "clientVersion": "",
+    "currentReleaseName": "",
+    "endPullTime": "",
+    "failedReason": "",
+    "ip": "",
+    "label": [
+      {}
+    ],
+    "onlineStatus": [
+      {}
+    ],
+    "releaseChangeStatus": [
+      {}
+    ],
+    "startPullTime": "",
+    "targetReleaseName": "",
+    "uid": ""
+  }
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-client-specific-failed-reason"></span> 获取客户端失败原因 (*Config_Env_ClientSpecificFailedReason*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/specific_failed_reason
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| foreignKeys | [interface{}](#interface) |  | 副维度的数据 |
+| isDuplicates | boolean |  | 拉取趋势是否去重 |
+| lastHeartbeatTime | int64 (formatted string) |  | 心跳时间 |
+| primaryKey | string |  | 区分标签的主维度 |
+| pullTime | int64 (formatted string) |  | 拉取趋势时间 |
+| search | [PbclientClientQueryCondition](#pbclient-client-query-condition) |  | 搜索条件 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/specific_failed_reason HTTP/1.1
+Content-Type: application/json
+
+{
+  "foreignKeys": {},
+  "isDuplicates": false,
+  "lastHeartbeatTime": "",
+  "primaryKey": "",
+  "pullTime": "",
+  "search": {
+    "annotations": {},
+    "clientIds": [
+      {}
+    ],
+    "clientType": "",
+    "clientVersion": "",
+    "currentReleaseName": "",
+    "endPullTime": "",
+    "failedReason": "",
+    "ip": "",
+    "label": [
+      {}
+    ],
+    "onlineStatus": [
+      {}
+    ],
+    "releaseChangeStatus": [
+      {}
+    ],
+    "startPullTime": "",
+    "targetReleaseName": "",
+    "uid": ""
+  }
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-client-version-statistics"></span> 客户端组件版本统计 (*Config_Env_ClientVersionStatistics*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/version_statistics
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| foreignKeys | [interface{}](#interface) |  | 副维度的数据 |
+| isDuplicates | boolean |  | 拉取趋势是否去重 |
+| lastHeartbeatTime | int64 (formatted string) |  | 心跳时间 |
+| primaryKey | string |  | 区分标签的主维度 |
+| pullTime | int64 (formatted string) |  | 拉取趋势时间 |
+| search | [PbclientClientQueryCondition](#pbclient-client-query-condition) |  | 搜索条件 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/version_statistics HTTP/1.1
+Content-Type: application/json
+
+{
+  "foreignKeys": {},
+  "isDuplicates": false,
+  "lastHeartbeatTime": "",
+  "primaryKey": "",
+  "pullTime": "",
+  "search": {
+    "annotations": {},
+    "clientIds": [
+      {}
+    ],
+    "clientType": "",
+    "clientVersion": "",
+    "currentReleaseName": "",
+    "endPullTime": "",
+    "failedReason": "",
+    "ip": "",
+    "label": [
+      {}
+    ],
+    "onlineStatus": [
+      {}
+    ],
+    "releaseChangeStatus": [
+      {}
+    ],
+    "startPullTime": "",
+    "targetReleaseName": "",
+    "uid": ""
+  }
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-clone-app"></span> 克隆服务 (*Config_Env_CloneApp*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/clone
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| alias | string |  | 服务别名 |
+| approveType | string |  | 审批类型：会签=count_sign、或签=or_sign |
+| approver | string |  | 审批人列表 |
+| bindings | \[\][PbcsCloneAppReqTemplateBinding](#pbcs-clone-app-req-template-binding) |  |  |
+| configItems | \[\][PbcsCloneAppReqConfigItem](#pbcs-clone-app-req-config-item) |  |  |
+| configType | string |  | 数据格式：文件型=file, 键值型=kv |
+| dataType | string |  | 键值型服务数据类型：(any、string、number、text、json、yaml、xml、secret) |
+| isApprove | boolean |  | 是否需要审批：是=true，否=false |
+| kvItems | \[\][PbcsCloneAppReqKv](#pbcs-clone-app-req-kv) |  |  |
+| memo | string |  | 服务描述 |
+| name | string |  | 服务名称 |
+| postHookId | int64 (formatted integer) |  | 后置脚本：脚本ID |
+| preHookId | int64 (formatted integer) |  | 前置脚本：脚本ID |
+| variables | \[\][PbtvTemplateVariableSpec](#pbtv-template-variable-spec) |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/clone HTTP/1.1
+Content-Type: application/json
+
+{
+  "alias": "",
+  "approveType": "",
+  "approver": "",
+  "bindings": [
+    {
+      "templateBinding": {
+        "templateRevisions": [
+          {
+            "isLatest": false,
+            "templateId": 0,
+            "templateRevisionId": 0
+          }
+        ],
+        "templateSetId": 0
+      },
+      "templateSpaceId": 0
+    }
+  ],
+  "configItems": [
+    {
+      "byteSize": "",
+      "charset": "",
+      "fileMode": "",
+      "fileType": "",
+      "md5": "",
+      "memo": "",
+      "name": "",
+      "path": "",
+      "privilege": "",
+      "sign": "",
+      "user": "",
+      "userGroup": ""
+    }
+  ],
+  "configType": "",
+  "dataType": "",
+  "isApprove": false,
+  "kvItems": [
+    {
+      "certificateExpirationDate": "",
+      "key": "",
+      "kvType": "",
+      "memo": "",
+      "secretHidden": false,
+      "secretType": "",
+      "value": ""
+    }
+  ],
+  "memo": "",
+  "name": "",
+  "postHookId": 0,
+  "preHookId": 0,
+  "variables": [
+    {
+      "defaultVal": "",
+      "memo": "",
+      "name": "",
+      "type": ""
+    }
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-compare-config-item-conflicts"></span> 文件服务以及和其他服务版本之间对比 (*Config_Env_CompareConfigItemConflicts*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/compare_conflicts
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| otherAppId | int64 (formatted integer) |  | 需对比其他的服务ID |
+| releaseId | int64 (formatted integer) |  | 服务版本ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/compare_conflicts HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-compare-kv-conflicts"></span> 键值服务以及和其他服务版本之间对比 (*Config_Env_CompareKvConflicts*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/compare_conflicts
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| otherAppId | int64 (formatted integer) |  | 其他服务ID |
+| releaseId | int64 (formatted integer) |  | 服务版本ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/compare_conflicts HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-env-create-app"></span> 创建服务 (*Config_Env_CreateApp*)
 
 ```
@@ -4050,6 +5167,97 @@ Content-Type: application/json
   "isApprove": false,
   "memo": "",
   "name": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-create-app-template-binding"></span> 创建绑定服务的模板(暂无用到) (*Config_Env_CreateAppTemplateBinding*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| bindings | \[\][PbatbTemplateBinding](#pbatb-template-binding) |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings HTTP/1.1
+Content-Type: application/json
+
+{
+  "bindings": [
+    {
+      "templateRevisions": [
+        {
+          "isLatest": false,
+          "templateId": 0,
+          "templateRevisionId": 0
+        }
+      ],
+      "templateSetId": 0
+    }
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-create-client-query"></span> 创建客户端查询条件 (*Config_Env_CreateClientQuery*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| searchCondition | [interface{}](#interface) |  | 搜索的值 |
+| searchName | string |  | 搜索条件 |
+| searchType | string |  | 搜索类型：recent、common |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys HTTP/1.1
+Content-Type: application/json
+
+{
+  "searchCondition": {},
+  "searchName": "",
+  "searchType": ""
 }
 ```
 
@@ -4220,6 +5428,77 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-env-delete-app"></span> 删除服务 (*Config_Env_DeleteApp*)
+
+```
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-delete-client-query"></span> 删除客户端查询条件 (*Config_Env_DeleteClientQuery*)
+
+```
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys/{id}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| id | int64 (formatted integer) | ✓ | 客户端查询条件ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys/{id} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-env-delete-config-item"></span> 删除文件配置项 (*Config_Env_DeleteConfigItem*)
 
 ```
@@ -4281,6 +5560,117 @@ DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}
 
 ```bash
 DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/{id} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-delete-release"></span> 删除服务版本 (*Config_Env_DeleteRelease*)
+
+```
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| releaseId | int64 (formatted integer) | ✓ | 服务版本ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-deprecate-release"></span> 废弃服务版本 (*Config_Env_DeprecateRelease*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/deprecate
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| releaseId | int64 (formatted integer) | ✓ | 服务版本ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/deprecate HTTP/1.1
+Content-Type: application/json
+
+{}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-find-near-expiry-cert-kvs"></span> 查找临近到期证书 (*Config_Env_FindNearExpiryCertKvs*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/near_certificate
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| all | boolean |  | 是否获取所有 |
+| days | int64 (formatted integer) |  | 单位天，获取在指定天数内即将过期的证书 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/near_certificate HTTP/1.1
 Content-Type: application/json
 
 
@@ -4425,6 +5815,41 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-env-get-app-tmpl-variable-refs"></span> 获取未命名服务版本被引用的变量 (*Config_Env_GetAppTmplVariableRefs*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_variables_references
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_variables_references HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-env-get-config-item"></span> 获取文件配置项 (*Config_Env_GetConfigItem*)
 
 ```
@@ -4450,6 +5875,76 @@ GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/co
 
 ```bash
 GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/{id} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-get-last-publish"></span> config env get last publish (*Config_Env_GetLastPublish*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/last/publish
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ |  |
+| bizId | int64 (formatted integer) | ✓ |  |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/last/publish HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-get-last-select"></span> config env get last select (*Config_Env_GetLastSelect*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/last/select
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ |  |
+| bizId | int64 (formatted integer) | ✓ |  |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/last/select HTTP/1.1
 Content-Type: application/json
 
 
@@ -4522,6 +6017,79 @@ GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/re
 
 ```bash
 GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/hooks HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-get-released-app-bound-tmpl-rev"></span> 查看已发布版本服务的模板版本详情 (*Config_Env_GetReleasedAppBoundTmplRev*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/template_revisions/{templateRevisionId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| releaseId | int64 (formatted integer) | ✓ | 服务版本ID |
+| templateRevisionId | int64 (formatted integer) | ✓ | 模板文件版本ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/template_revisions/{templateRevisionId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-get-released-app-tmpl-var-refs"></span> 获取服务版本下被引用的变量 (*Config_Env_GetReleasedAppTmplVarRefs*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/template_variables_references
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| releaseId | int64 (formatted integer) | ✓ | 服务版本ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/template_variables_references HTTP/1.1
 Content-Type: application/json
 
 
@@ -4607,6 +6175,170 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-env-get-releases-status"></span> config env get releases status (*Config_Env_GetReleasesStatus*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/status
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ |  |
+| bizId | int64 (formatted integer) | ✓ |  |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| releaseId | int64 (formatted integer) | ✓ |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/status HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-import-from-template-set-to-app"></span> 配置服务引用模版套餐 (*Config_Env_ImportFromTemplateSetToApp*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/import_template_set
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| bindings | \[\][ImportFromTemplateSetToAppReqBinding](#import-from-template-set-to-app-req-binding) |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/import_template_set HTTP/1.1
+Content-Type: application/json
+
+{
+  "bindings": [
+    {
+      "templateRevisions": [
+        {
+          "isLatest": false,
+          "templateId": 0,
+          "templateName": "",
+          "templateRevisionId": 0,
+          "templateRevisionName": ""
+        }
+      ],
+      "templateSetId": 0,
+      "templateSetName": "",
+      "templateSpaceId": 0,
+      "templateSpaceName": ""
+    }
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-import-kvs"></span> 批量导出文本格式键值配置项 (*Config_Env_ImportKvs*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/{format}/import
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| format | string | ✓ | 导入文件的格式：json、yaml |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| data | string |  | 导入的数据 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/{format}/import HTTP/1.1
+Content-Type: application/json
+
+{
+  "data": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-list-all-released-config-items"></span> 列出所有已发布的配置项 (*Config_Env_ListAllReleasedConfigItems*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/published/all
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/published/all HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-env-list-app-bound-tmpl-revisions"></span> 按未命名版本服务获取绑定的模板版本列表 (*Config_Env_ListAppBoundTmplRevisions*)
 
 ```
@@ -4643,6 +6375,111 @@ Content-Type: application/json
   ],
   "withStatus": false
 }
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-list-app-groups"></span> 按服务获取分组 (*Config_Env_ListAppGroups*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/groups
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/groups HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-list-app-template-bindings"></span> 按服务获取绑定的模板列表 (*Config_Env_ListAppTemplateBindings*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-list-app-tmpl-variables"></span> 获取未命名服务版本模板变量 (*Config_Env_ListAppTmplVariables*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_variables
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_variables HTTP/1.1
+Content-Type: application/json
+
+
 ```
 
 #### 输出示例
@@ -4698,6 +6535,211 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-env-list-client-events"></span> 获取客户端拉取记录列表 (*Config_Env_ListClientEvents*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_events/{clientId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| clientId | int64 (formatted integer) | ✓ | 客户端ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| all | boolean |  | 是否获取所有 |
+| endTime | string |  | 结束时间 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| order | [PbcsListClientEventsReqOrder](#pbcs-list-client-events-req-order) |  |  |
+| searchValue | string |  | 搜索的值 |
+| start | int64 (formatted integer) |  | 当前页码 |
+| startTime | string |  | 开始时间 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_events/{clientId} HTTP/1.1
+Content-Type: application/json
+
+{
+  "all": false,
+  "endTime": "",
+  "limit": 0,
+  "order": {
+    "asc": "id,name,...",
+    "desc": "id,name,..."
+  },
+  "searchValue": "",
+  "start": 0,
+  "startTime": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-list-client-label-and-annotation"></span> 获取客户端标签和附加信息列表 (*Config_Env_ListClientLabelAndAnnotation*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/labels_and_annotations
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| lastHeartbeatTime | int64 (formatted string) |  | 最后心跳时间 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/labels_and_annotations HTTP/1.1
+Content-Type: application/json
+
+{
+  "lastHeartbeatTime": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-list-client-querys"></span> 获取客户端查询条件列表 (*Config_Env_ListClientQuerys*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| searchType | string |  | 搜索类型：recent、common |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-list-clients"></span> 获取客户端列表 (*Config_Env_ListClients*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| all | boolean |  | 是否获取所有 |
+| lastHeartbeatTime | int64 (formatted string) |  | 最后心跳时间 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| order | [PbcsListClientsReqOrder](#pbcs-list-clients-req-order) |  |  |
+| search | [PbclientClientQueryCondition](#pbclient-client-query-condition) |  |  |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients HTTP/1.1
+Content-Type: application/json
+
+{
+  "all": false,
+  "lastHeartbeatTime": "2024-11-14 17:53:47",
+  "limit": 0,
+  "order": {
+    "asc": "id,name,...",
+    "desc": "id,name,..."
+  },
+  "search": {
+    "annotations": {},
+    "clientIds": [
+      {}
+    ],
+    "clientType": "",
+    "clientVersion": "",
+    "currentReleaseName": "",
+    "endPullTime": "",
+    "failedReason": "",
+    "ip": "",
+    "label": [
+      {}
+    ],
+    "onlineStatus": [
+      {}
+    ],
+    "releaseChangeStatus": [
+      {}
+    ],
+    "startPullTime": "",
+    "targetReleaseName": "",
+    "uid": ""
+  },
+  "start": 0
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-env-list-config-item-by-tuple"></span> 按绝对路径获取文件配置项列表 (*Config_Env_ListConfigItemByTuple*)
 
 ```
@@ -4731,6 +6773,45 @@ Content-Type: application/json
       "name": "",
       "path": ""
     }
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-list-config-item-count"></span> 获取文件型服务配置数量列表 (*Config_Env_ListConfigItemCount*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/config_items/count
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| appId | []int64 (formatted integer) |  | 服务ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/config_items/count HTTP/1.1
+Content-Type: application/json
+
+{
+  "appId": [
+    {}
   ]
 }
 ```
@@ -4896,6 +6977,42 @@ Content-Type: application/json
 {
   "search": {}
 }
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-list-released-app-tmpl-variables"></span> 获取服务版本的模板变量列表 (*Config_Env_ListReleasedAppTmplVariables*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/template_variables
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| releaseId | int64 (formatted integer) | ✓ | 服务版本ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/template_variables HTTP/1.1
+Content-Type: application/json
+
+
 ```
 
 #### 输出示例
@@ -5105,6 +7222,563 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-env-remove-app-bound-tmpl-set"></span> 移除服务引用的模板套餐 (*Config_Env_RemoveAppBoundTmplSet*)
+
+```
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_set/{templateSetId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSetId | int64 (formatted integer) | ✓ | 模板套餐ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_set/{templateSetId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-retry-clients"></span> 重试客户端拉取 (*Config_Env_RetryClients*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/retry
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| all | boolean |  | 是否获取所有 |
+| clientIds | []int64 (formatted integer) |  | 客户端ID |
+| exclusionOperation | boolean |  | 是否排除操作：是=true，否=false |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/retry HTTP/1.1
+Content-Type: application/json
+
+{
+  "all": false,
+  "clientIds": [
+    {}
+  ],
+  "exclusionOperation": false
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-submit-publish-approve"></span> 上线服务版本 (*Config_Env_SubmitPublishApprove*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/submit
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| releaseId | int64 (formatted integer) | ✓ | 服务版本ID |
+| all | boolean |  | 是否全量发布：是=true，否=false |
+| default | boolean |  |  |
+| grayPublishMode | string |  | 灰度发布模式，仅在 all 为 false 时有效，枚举值：publish_by_labels,publish_by_groups |
+| groupName | string |  | 在 gray_publish_mode 为 publish_by_labels 时生效，用于根据 labels 生成一个分组时对其命名，如果有服务有可用的（绑定了服务）同 labels 的分组存在，则复用旧的分组，不会新创建分组 |
+| groups | []int64 (formatted integer) |  | 分组ID |
+| isCompare | boolean |  | 是否比较差异：是=true，否=false |
+| labels | \[\][interface{}](#interface) |  | 要发布的标签列表，仅在 gray_publish_mode 为 publish_by_labels 时生效 |
+| memo | string |  | 描述 |
+| publishTime | string |  | 如果publish_type为scheduled时才会有值 |
+| publishType | string |  | 发布策略：(manually、automatically、scheduled、immediately) |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/submit HTTP/1.1
+Content-Type: application/json
+
+{
+  "all": false,
+  "default": false,
+  "grayPublishMode": "",
+  "groupName": "",
+  "groups": [
+    {}
+  ],
+  "isCompare": false,
+  "labels": [
+    {}
+  ],
+  "memo": "",
+  "publishTime": "2024-11-14 17:53:47",
+  "publishType": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-un-delete-config-item"></span> 恢复文件配置项 (*Config_Env_UnDeleteConfigItem*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/{id}/undelete
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| id | int64 (formatted integer) | ✓ | 文件配置项ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/{id}/undelete HTTP/1.1
+Content-Type: application/json
+
+{}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-un-delete-kv"></span> 恢复键值配置项 (*Config_Env_UnDeleteKv*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/{key}/undelete
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| key | string | ✓ | 配置项名 |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/{key}/undelete HTTP/1.1
+Content-Type: application/json
+
+{}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-un-deprecate-release"></span> 撤回废弃服务版本 (*Config_Env_UnDeprecateRelease*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/undeprecate
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| releaseId | int64 (formatted integer) | ✓ | 服务版本ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/undeprecate HTTP/1.1
+Content-Type: application/json
+
+{}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-undo-config-item"></span> 撤销文件配置项 (*Config_Env_UndoConfigItem*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/{id}/undo
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| id | int64 (formatted integer) | ✓ | 文件配置项ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/{id}/undo HTTP/1.1
+Content-Type: application/json
+
+{}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-undo-kv"></span> 撤销修改的键值配置项 (*Config_Env_UndoKv*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/{key}/undo
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| key | string | ✓ | 配置项名 |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/{key}/undo HTTP/1.1
+Content-Type: application/json
+
+{}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-update-app"></span> 更新服务 (*Config_Env_UpdateApp*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| alias | string | ✓ | 服务别名 |
+| approveType | string |  | 审批类型：会签=count_sign、或签=or_sign |
+| approver | string |  | 审批人列表 |
+| dataType | string | ✓ | 键值型服务数据类型：(any、string、number、text、json、yaml、xml、secret) |
+| isApprove | boolean |  | 是否需要审批：是=true，否=false |
+| memo | string |  | 服务描述 |
+| name | string | ✓ | 服务别名 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId} HTTP/1.1
+Content-Type: application/json
+
+{
+  "alias": "",
+  "approveType": "",
+  "approver": "",
+  "dataType": "",
+  "isApprove": false,
+  "memo": "",
+  "name": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-update-app-bound-tmpl-revisions"></span> 替换服务引用后的模板版本 (*Config_Env_UpdateAppBoundTmplRevisions*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/{bindingId}/template_revisions
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bindingId | int64 (formatted integer) | ✓ | 服务绑定模板套餐后的ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| bindings | \[\][PbatbTemplateBinding](#pbatb-template-binding) |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/{bindingId}/template_revisions HTTP/1.1
+Content-Type: application/json
+
+{
+  "bindings": [
+    {
+      "templateRevisions": [
+        {
+          "isLatest": false,
+          "templateId": 0,
+          "templateRevisionId": 0
+        }
+      ],
+      "templateSetId": 0
+    }
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-update-app-template-binding"></span> 更新绑定服务的模板 (*Config_Env_UpdateAppTemplateBinding*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/{bindingId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bindingId | int64 (formatted integer) | ✓ | 服务绑定模板套餐后的ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| bindings | \[\][PbatbTemplateBinding](#pbatb-template-binding) |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/{bindingId} HTTP/1.1
+Content-Type: application/json
+
+{
+  "bindings": [
+    {
+      "templateRevisions": [
+        {
+          "isLatest": false,
+          "templateId": 0,
+          "templateRevisionId": 0
+        }
+      ],
+      "templateSetId": 0
+    }
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-update-app-tmpl-variables"></span> 更新未命名服务版本变量 (*Config_Env_UpdateAppTmplVariables*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_variables
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| variables | \[\][PbtvTemplateVariableSpec](#pbtv-template-variable-spec) |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_variables HTTP/1.1
+Content-Type: application/json
+
+{
+  "variables": [
+    {
+      "defaultVal": "",
+      "memo": "",
+      "name": "",
+      "type": ""
+    }
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-update-client-query"></span> 更新客户端查询条件 (*Config_Env_UpdateClientQuery*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys/{id}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| id | int64 (formatted integer) | ✓ | 客户端查询条件ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| searchCondition | [interface{}](#interface) |  | 搜索的值 |
+| searchName | string |  | 搜索条件 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys/{id} HTTP/1.1
+Content-Type: application/json
+
+{
+  "searchCondition": {},
+  "searchName": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-env-update-config-hook"></span> 引用前后置脚本 (*Config_Env_UpdateConfigHook*)
 
 ```
@@ -5136,6 +7810,65 @@ Content-Type: application/json
 {
   "postHookId": 0,
   "preHookId": 0
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-env-update-config-item"></span> 更新文件配置项 (*Config_Env_UpdateConfigItem*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/{id}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| envId | int64 (formatted integer) | ✓ | 环境ID |
+| id | int64 (formatted integer) | ✓ | 文件配置项ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| byteSize | uint64 (formatted string) | ✓ | 文件大小 |
+| charset | string |  | 文件编码 |
+| fileMode | string | ✓ | 文件模式 |
+| fileType | string | ✓ | 配置文件格式：文本文件=file, 二进制文件=binary |
+| memo | string |  | 文件描述 |
+| name | string | ✓ | 文件名 |
+| path | string | ✓ | 文件路径 |
+| privilege | string | ✓ | 文件权限 |
+| sign | string | ✓ | 文件sha256 |
+| user | string | ✓ | 用户权限名 |
+| userGroup | string | ✓ | 用户组权限名 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/{id} HTTP/1.1
+Content-Type: application/json
+
+{
+  "byteSize": "",
+  "charset": "",
+  "fileMode": "",
+  "fileType": "",
+  "memo": "",
+  "name": "",
+  "path": "",
+  "privilege": "",
+  "sign": "",
+  "user": "",
+  "userGroup": ""
 }
 ```
 
@@ -5513,6 +8246,39 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-get-config-diff"></span> 配置对比 (*Config_GetConfigDiff*)
+
+```
+GET /api/v1/config/biz_id/{bizId}/config_instances/diff/{taskId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| taskId | string | ✓ | 任务ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz_id/{bizId}/config_instances/diff/{taskId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-get-config-item"></span> 获取文件配置项 (*Config_GetConfigItem*)
 
 ```
@@ -5549,6 +8315,39 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-get-config-render-result"></span> 查看配置生成结果 (*Config_GetConfigRenderResult*)
+
+```
+GET /api/v1/config/biz_id/{bizId}/render_task/{taskId}/result
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| taskId | string | ✓ | 任务ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz_id/{bizId}/render_task/{taskId}/result HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-get-config-template"></span> 获取配置模板 (*Config_GetConfigTemplate*)
 
 ```
@@ -5571,6 +8370,42 @@ GET /api/v1/config/biz_id/{bizId}/config_template/{configTemplateId}
 
 ```bash
 GET /api/v1/config/biz_id/{bizId}/config_template/{configTemplateId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-get-config-view"></span> 获取配置 (*Config_GetConfigView*)
+
+```
+GET /api/v1/config/biz_id/{bizId}/config_instances/view
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| ccProcessId | int64 (formatted integer) |  | CC进程ID |
+| configTemplateId | int64 (formatted integer) |  | 配置模板ID |
+| configVersionId | int64 (formatted integer) |  | 配置模板版本ID |
+| moduleInstSeq | int64 (formatted integer) |  | 模块下的进程实例序列号 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz_id/{bizId}/config_instances/view HTTP/1.1
 Content-Type: application/json
 
 
@@ -8839,6 +11674,77 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-list-config-instances"></span> 配置实例列表 (*Config_ListConfigInstances*)
+
+```
+POST /api/v1/config/biz_id/{bizId}/config_instances/list
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| all | boolean |  | 是否获取所有 |
+| configTemplateId | int64 (formatted integer) |  | 配置模板ID |
+| configTemplateVersionIds | []int64 (formatted integer) |  | 配置模板版本ID列表 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| search | [PbcinConfigInstanceSearchCondition](#pbcin-config-instance-search-condition) |  | 进程搜索过滤条件 |
+| start | int64 (formatted integer) |  | 起始位置，从0开始 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz_id/{bizId}/config_instances/list HTTP/1.1
+Content-Type: application/json
+
+{
+  "all": false,
+  "configTemplateId": 0,
+  "configTemplateVersionIds": [
+    {}
+  ],
+  "limit": 0,
+  "search": {
+    "ccProcessIds": [
+      {}
+    ],
+    "environment": "",
+    "expressionScope": {
+      "moduleName": "",
+      "processAlias": "",
+      "processId": "",
+      "serviceName": "",
+      "setName": ""
+    },
+    "modules": [
+      {}
+    ],
+    "processAliases": [
+      {}
+    ],
+    "serviceInstances": [
+      {}
+    ],
+    "sets": [
+      {}
+    ]
+  },
+  "start": 0
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-list-config-item-by-tuple"></span> 按绝对路径获取文件配置项列表 (*Config_ListConfigItemByTuple*)
 
 ```
@@ -9956,6 +12862,68 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-list-task-batch"></span> 任务历史列表 (*Config_ListTaskBatch*)
+
+```
+POST /api/v1/config/biz_id/{bizId}/task_batch/list
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| executors | []string |  | 执行帐户列表（创建者） |
+| limit | int64 (formatted integer) |  | 限制数量 |
+| sort | [PbcsSortRule](#pbcs-sort-rule) |  | 排序规则 |
+| start | int64 (formatted integer) |  | 起始位置 |
+| statuses | []string |  | 执行状态列表: running, failed, succeed, partly_failed |
+| taskActions | []string |  | 任务动作列表: register,unregister, start, stop, restart, reload, kill |
+| taskObjects | []string |  | 任务对象类型列表: process, config_file |
+| timeRangeEnd | string |  | 时间范围终点（如：2024-01-31T23:59:59Z） |
+| timeRangeStart | string |  | 时间范围起点（如：2024-01-01T00:00:00Z） |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz_id/{bizId}/task_batch/list HTTP/1.1
+Content-Type: application/json
+
+{
+  "executors": [
+    {}
+  ],
+  "limit": 0,
+  "sort": {
+    "field": "",
+    "order": ""
+  },
+  "start": 0,
+  "statuses": [
+    {}
+  ],
+  "taskActions": [
+    {}
+  ],
+  "taskObjects": [
+    {}
+  ],
+  "timeRangeEnd": "",
+  "timeRangeStart": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-list-template-by-tuple"></span> 按模板绝对路径获取模板列表 (*Config_ListTemplateByTuple*)
 
 ```
@@ -10978,6 +13946,45 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-operate-generate-config"></span> 配置生成操作 (*Config_OperateGenerateConfig*)
+
+```
+POST /api/v1/config/biz_id/{bizId}/config_instances/operate
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| batchId | int64 (formatted integer) |  | 任务批次ID |
+| operationType | string |  | 操作类型：regenerate、retry |
+| taskId | string |  | 任务ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz_id/{bizId}/config_instances/operate HTTP/1.1
+Content-Type: application/json
+
+{
+  "batchId": 0,
+  "operationType": "",
+  "taskId": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-operate-process"></span> 进程操作（start、stop、register、unregister、restart、reload、kill） (*Config_OperateProcess*)
 
 ```
@@ -11101,6 +14108,88 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-preview-config"></span> 配置预览 (*Config_PreviewConfig*)
+
+```
+POST /api/v1/config/biz_id/{bizId}/config_instances/preview
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| ccProcessId | int64 (formatted integer) |  | CC进程ID |
+| moduleInstSeq | int64 (formatted integer) |  | 模块下的递增ID序号(未提供则默认渲染序列号最小的实例) |
+| templateContent | string |  | 配置模版内容 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz_id/{bizId}/config_instances/preview HTTP/1.1
+Content-Type: application/json
+
+{
+  "ccProcessId": 0,
+  "moduleInstSeq": 0,
+  "templateContent": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-process-filter-options"></span> 进程过滤条件（进程模板/CC 进程范围可能较多，用 POST body 传递，避免 URL 长度限制） (*Config_ProcessFilterOptions*)
+
+```
+POST /api/v1/config/biz_id/{bizId}/process/filter_options
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| ccProcessIds | []int64 (formatted integer) |  | 进程ID |
+| environment | string |  | 环境 |
+| processTemplateIds | []int64 (formatted integer) |  | 进程模板ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz_id/{bizId}/process/filter_options HTTP/1.1
+Content-Type: application/json
+
+{
+  "ccProcessIds": [
+    {}
+  ],
+  "environment": "",
+  "processTemplateIds": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-process-instance"></span> 根据服务实例查询实例进程列表 (*Config_ProcessInstance*)
 
 ```
@@ -11172,6 +14261,324 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-project-add-tmpls-to-tmpl-sets"></span> 添加至模板套餐中 (*Config_Project_AddTmplsToTmplSets*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_set/{templateSetId}/templates/add_to_template_sets
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSetId | int64 (formatted integer) | ✓ | 模板套餐ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| exclusionOperation | boolean |  | 是否排除操作：是=true，否=false |
+| noSetSpecified | boolean |  | 是否未指定套餐：是=true，否=false, 区分全部套餐和未指定套餐 |
+| templateIds | []int64 (formatted integer) |  | 模板文件ID |
+| templateSetIds | []int64 (formatted integer) |  | 模板套餐ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_set/{templateSetId}/templates/add_to_template_sets HTTP/1.1
+Content-Type: application/json
+
+{
+  "exclusionOperation": false,
+  "noSetSpecified": false,
+  "templateIds": [
+    {}
+  ],
+  "templateSetIds": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-batch-delete-groups"></span> 批量删除分组 (*Config_Project_BatchDeleteGroups*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/groups/batch_delete
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| exclusionOperation | boolean |  | 是否排除操作：是=true，否=false |
+| ids | []int64 (formatted integer) |  | 需批量操作的ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/groups/batch_delete HTTP/1.1
+Content-Type: application/json
+
+{
+  "exclusionOperation": false,
+  "ids": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-batch-delete-hook"></span> 批量删除脚本 (*Config_Project_BatchDeleteHook*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/batch_delete
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| exclusionOperation | boolean |  | 是否排除操作：是=true，否=false |
+| force | boolean |  | 是否强制删除 |
+| ids | []int64 (formatted integer) |  | 脚本ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/batch_delete HTTP/1.1
+Content-Type: application/json
+
+{
+  "exclusionOperation": false,
+  "force": false,
+  "ids": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-batch-delete-template"></span> 批量删除模板 (*Config_Project_BatchDeleteTemplate*)
+
+```
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| exclusionOperation | boolean |  | 是否排除操作：是=true，否=false |
+| force | boolean |  | 是否强制删除：是=true，否=false |
+| templateIds | string |  | 模板文件ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-batch-delete-tmpl-variable"></span> 批量删除模板变量 (*Config_Project_BatchDeleteTmplVariable*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/batch_delete
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| exclusionOperation | boolean |  | 是否排除操作：是=true，否=false |
+| ids | []int64 (formatted integer) |  | 需批量操作的ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/batch_delete HTTP/1.1
+Content-Type: application/json
+
+{
+  "exclusionOperation": false,
+  "ids": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-batch-update-tmpl-perms"></span> 批量更新模板权限 (*Config_Project_BatchUpdateTmplPerms*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_set/{templateSetId}/templates/batch_update_templates_permissions
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSetId | int64 (formatted integer) | ✓ | 模板套餐ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| appIds | []int64 (formatted integer) |  | 服务ID |
+| exclusionOperation | boolean |  | 是否排除操作：是=true，否=false |
+| noSetSpecified | boolean |  | 是否未指定套餐：是=true，否=false, 区分全部套餐和未指定套餐 |
+| privilege | string |  | 文件权限 |
+| templateIds | []int64 (formatted integer) |  | 模板文件ID |
+| user | string |  | 用户名 |
+| userGroup | string |  | 用户组名 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_set/{templateSetId}/templates/batch_update_templates_permissions HTTP/1.1
+Content-Type: application/json
+
+{
+  "appIds": [
+    {}
+  ],
+  "exclusionOperation": false,
+  "noSetSpecified": false,
+  "privilege": "644",
+  "templateIds": [
+    {}
+  ],
+  "user": "",
+  "userGroup": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-batch-upsert-templates"></span> 批量创建或更新模板 (*Config_Project_BatchUpsertTemplates*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/batch_upsert_templates
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| items | \[\][PbcsBatchUpsertTemplatesReqItem](#pbcs-batch-upsert-templates-req-item) |  |  |
+| templateSetIds | []int64 (formatted integer) |  | 模板套餐ID，需要添加至某个套餐中 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/batch_upsert_templates HTTP/1.1
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "byteSize": "",
+      "charset": "",
+      "fileMode": "",
+      "fileType": "",
+      "id": 0,
+      "md5": "",
+      "memo": "",
+      "name": "",
+      "path": "",
+      "privilege": "644",
+      "sign": "",
+      "user": "",
+      "userGroup": ""
+    }
+  ],
+  "templateSetIds": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-project-check-credential-name"></span> 检测客户端密钥名称 (*Config_Project_CheckCredentialName*)
 
 ```
@@ -11198,6 +14605,52 @@ GET /api/v1/config/biz/{bizId}/projects/{projectId}/credential/{credentialName}/
 Content-Type: application/json
 
 
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-check-tmpl-set-refs-apps"></span> 检测模板套餐引用的服务 (*Config_Project_CheckTmplSetRefsApps*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/check_template_set_references_apps
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| items | \[\][PbcsCheckTemplateSetReferencesAppsReqItem](#pbcs-check-template-set-references-apps-req-item) |  |  |
+| templateSetIds | []int64 (formatted integer) |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/check_template_set_references_apps HTTP/1.1
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "id": 0,
+      "name": ""
+    }
+  ],
+  "templateSetIds": [
+    {}
+  ]
+}
 ```
 
 #### 输出示例
@@ -11248,6 +14701,54 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-project-create-group"></span> 创建分组 (*Config_Project_CreateGroup*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/groups
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| bindApps | []int64 (formatted integer) |  | 绑定的服务 |
+| mode | string |  | 分组枚举类型：custom,debug |
+| name | string | ✓ | 分组名称 |
+| public | boolean | ✓ | 服务可见范围，公开=true，指定服务=false |
+| selector | [interface{}](#interface) | ✓ | 标签选择器：op=(eq、ne、gt、ge...)等操作符 |
+| uid | string |  | debug UID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/groups HTTP/1.1
+Content-Type: application/json
+
+{
+  "bindApps": [
+    {}
+  ],
+  "mode": "",
+  "name": "",
+  "public": false,
+  "selector": {},
+  "uid": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-project-create-hook"></span> 创建脚本 (*Config_Project_CreateHook*)
 
 ```
@@ -11287,6 +14788,112 @@ Content-Type: application/json
     {}
   ],
   "type": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-create-hook-revision"></span> 创建脚本版本 (*Config_Project_CreateHookRevision*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| hookId | int64 (formatted integer) | ✓ | 脚本ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| content | string | ✓ | 脚本内容 |
+| memo | string |  | 版本描述 |
+| name | string | ✓ | 版本号 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions HTTP/1.1
+Content-Type: application/json
+
+{
+  "content": "",
+  "memo": "",
+  "name": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-create-template"></span> 创建模板 (*Config_Project_CreateTemplate*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| byteSize | uint64 (formatted string) | ✓ | 文件大小 |
+| charset | string |  | 文件编码 |
+| fileMode | string | ✓ | 文件模式 |
+| fileType | string | ✓ | 配置文件格式：文本文件=file, 二进制文件=binary |
+| memo | string |  | 模板描述 |
+| name | string | ✓ | 文件名 |
+| path | string | ✓ | 文件路径 |
+| privilege | string | ✓ | 文件权限 |
+| revisionMemo | string |  | 模板文件版本描述 |
+| revisionName | string | ✓ | 模板文件版本号 |
+| sign | string | ✓ | 文件sha256 |
+| templateSetIds | []int64 (formatted integer) |  | 模板套餐ID，需要添加至某个套餐中 |
+| user | string | ✓ | 用户名 |
+| userGroup | string | ✓ | 用户组名 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates HTTP/1.1
+Content-Type: application/json
+
+{
+  "byteSize": "",
+  "charset": "",
+  "fileMode": "",
+  "fileType": "",
+  "memo": "",
+  "name": "",
+  "path": "",
+  "privilege": "644",
+  "revisionMemo": "",
+  "revisionName": "",
+  "sign": "",
+  "templateSetIds": [
+    {}
+  ],
+  "user": "",
+  "userGroup": ""
 }
 ```
 
@@ -11356,6 +14963,135 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-project-create-template-set"></span> 创建模板套餐 (*Config_Project_CreateTemplateSet*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| boundApps | []int64 (formatted integer) |  | 绑定的服务 |
+| memo | string |  | 模板套餐描述 |
+| name | string | ✓ | 模板套餐名称 |
+| public | boolean | ✓ | 服务可见范围，公开=true，指定服务=false |
+| templateIds | []int64 (formatted integer) |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets HTTP/1.1
+Content-Type: application/json
+
+{
+  "boundApps": [
+    {}
+  ],
+  "memo": "",
+  "name": "",
+  "public": false,
+  "templateIds": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-create-template-space"></span> 创建模板空间 (*Config_Project_CreateTemplateSpace*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| memo | string |  | 模板空间描述 |
+| name | string | ✓ | 模板空间名称 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces HTTP/1.1
+Content-Type: application/json
+
+{
+  "memo": "",
+  "name": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-create-template-variable"></span> 创建模板变量 (*Config_Project_CreateTemplateVariable*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| defaultVal | string |  | 默认值 |
+| memo | string |  | 变量描述 |
+| name | string | ✓ | 变量名称 |
+| type | string | ✓ | 变量类型：string、number |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables HTTP/1.1
+Content-Type: application/json
+
+{
+  "defaultVal": "",
+  "memo": "",
+  "name": "",
+  "type": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-project-credential-scope-preview"></span> 预览客户端密钥关联配置项 (*Config_Project_CredentialScopePreview*)
 
 ```
@@ -11395,6 +15131,74 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-project-delete-credential"></span> 删除客户端密钥 (*Config_Project_DeleteCredential*)
+
+```
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/credential/{id}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| id | int64 (formatted integer) | ✓ | 客户端密钥ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/credential/{id} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-delete-group"></span> 删除分组 (*Config_Project_DeleteGroup*)
+
+```
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/groups/{groupId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| groupId | int64 (formatted integer) | ✓ | 分组ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/groups/{groupId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-project-delete-hook"></span> 删除脚本 (*Config_Project_DeleteHook*)
 
 ```
@@ -11422,6 +15226,193 @@ DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId} HTTP/1.1
 Content-Type: application/json
 
 
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-delete-hook-revision"></span> 删除脚本版本 (*Config_Project_DeleteHookRevision*)
+
+```
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| hookId | int64 (formatted integer) | ✓ | 脚本ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| revisionId | int64 (formatted integer) | ✓ | 脚本版本ID |
+| force | boolean |  | 是否强制：是=true，否=false |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-delete-template-set"></span> 删除模板套餐 (*Config_Project_DeleteTemplateSet*)
+
+```
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSetId | int64 (formatted integer) | ✓ | 模板套餐ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| force | boolean |  | 是否强制：是=true，否=false |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-delete-template-space"></span> 删除模板空间 (*Config_Project_DeleteTemplateSpace*)
+
+```
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-delete-template-variable"></span> 删除模板变量 (*Config_Project_DeleteTemplateVariable*)
+
+```
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/{templateVariableId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateVariableId | int64 (formatted integer) | ✓ | 模板变量ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+DELETE /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/{templateVariableId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-delete-tmpls-from-tmpl-sets"></span> 从模板套餐中移出 (*Config_Project_DeleteTmplsFromTmplSets*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/delete_from_template_sets
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| exclusionOperation | boolean |  | 是否排除操作：是=true，否=false |
+| noSetSpecified | boolean |  | 是否未指定套餐：是=true，否=false, 区分全部套餐和未指定套餐 |
+| templateIds | []int64 (formatted integer) |  | 模板文件ID |
+| templateSetIds | []int64 (formatted integer) |  | 模板套餐ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/delete_from_template_sets HTTP/1.1
+Content-Type: application/json
+
+{
+  "exclusionOperation": false,
+  "noSetSpecified": false,
+  "templateIds": [
+    {}
+  ],
+  "templateSetIds": [
+    {}
+  ]
+}
 ```
 
 #### 输出示例
@@ -11487,6 +15478,185 @@ GET /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}
 
 ```bash
 GET /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-get-hook-revision"></span> 获取脚本版本 (*Config_Project_GetHookRevision*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| hookId | int64 (formatted integer) | ✓ | 脚本ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| revisionId | int64 (formatted integer) | ✓ | 脚本版本ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-get-template-revision"></span> 获取模板版本 (*Config_Project_GetTemplateRevision*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/templates/{templateId}/template_revisions
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateId | int64 (formatted integer) | ✓ | 模板文件ID |
+| revisionName | string |  | 模板文件版本号 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/templates/{templateId}/template_revisions HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-import-other-format-tmpl-vars"></span> config project import other format tmpl vars (*Config_Project_ImportOtherFormatTmplVars*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/import/{format}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ |  |
+| format | string | ✓ |  |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| data | string |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/import/{format} HTTP/1.1
+Content-Type: application/json
+
+{
+  "data": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-import-template-variables"></span> 批量导入简单文件模板变量 (*Config_Project_ImportTemplateVariables*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/import
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| separator | string |  | 分隔符：(" ",",",";","|") |
+| variables | string |  | 内容 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/import HTTP/1.1
+Content-Type: application/json
+
+{
+  "separator": "",
+  "variables": "bk_bscp_nginx_ip string 1.1.1.1"
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-all-groups"></span> 获取所有分组列表 (*Config_Project_ListAllGroups*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/groups
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| topIds | string |  | 需要置顶ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/groups HTTP/1.1
 Content-Type: application/json
 
 
@@ -11618,6 +15788,230 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-project-list-group-released-apps"></span> 按分组获取服务 (*Config_Project_ListGroupReleasedApps*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/groups/{groupId}/released_apps
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| groupId | int64 (formatted integer) | ✓ | 分组ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| searchKey | string |  | 搜索的值 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/groups/{groupId}/released_apps HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-group-selector"></span> 分组选择器 (*Config_Project_ListGroupSelector*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/groups/query/selector/{labelName}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| labelName | string | ✓ | 标签名 |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/groups/query/selector/{labelName} HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-hook-references"></span> 获取被引用的脚本配置服务列表 (*Config_Project_ListHookReferences*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/references
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| hookId | int64 (formatted integer) | ✓ | 脚本ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| searchKey | string |  | 搜索的值 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/references HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-hook-rev-references"></span> 获取被引用的脚本版本配置服务列表 (*Config_Project_ListHookRevReferences*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId}/references
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| hookId | int64 (formatted integer) | ✓ | 脚本ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| revisionId | int64 (formatted integer) | ✓ | 脚本版本ID |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| searchKey | string |  | 搜索的值 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId}/references HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-hook-revisions"></span> 获取脚本版本列表 (*Config_Project_ListHookRevisions*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/list
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| hookId | int64 (formatted integer) | ✓ | 脚本ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| search | [interface{}](#interface) |  | 搜索 |
+| start | int64 (formatted integer) |  | 当前页码 |
+| state | string |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/list HTTP/1.1
+Content-Type: application/json
+
+{
+  "all": false,
+  "limit": 0,
+  "search": {},
+  "start": 0,
+  "state": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-hook-tags"></span> 获取脚本标签列表 (*Config_Project_ListHookTags*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/query/tags
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/query/tags HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-project-list-hooks"></span> 获取脚本列表 (*Config_Project_ListHooks*)
 
 ```
@@ -11648,6 +16042,120 @@ GET /api/v1/config/biz/{bizId}/projects/{projectId}/hooks
 
 ```bash
 GET /api/v1/config/biz/{bizId}/projects/{projectId}/hooks HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-latest-tmpl-bnd-unnm-apps"></span> 按最新的模板版本获取未命名版本服务列表 (*Config_Project_ListLatestTmplBndUnnmApps*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/latest/bound_unnamed_app_details
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateId | int64 (formatted integer) | ✓ | 模板文件ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/latest/bound_unnamed_app_details HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-mul-tmpl-set-bnd-unnm-apps"></span> 按多模板套餐获取绑定的未命名版本服务列表 (*Config_Project_ListMulTmplSetBndUnnmApps*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/bound_unnamed_app_details
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| start | int64 (formatted integer) |  | 当前页码 |
+| templateSetIds | string |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/bound_unnamed_app_details HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-multi-tmpl-bnd-tmpl-sets"></span> 获取服务绑定的模板套餐以及模板列表 (*Config_Project_ListMultiTmplBndTmplSets*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/bound_template_set_details
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| start | int64 (formatted integer) |  | 当前页码 |
+| templateIds | string |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/bound_template_set_details HTTP/1.1
 Content-Type: application/json
 
 
@@ -11703,6 +16211,117 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-project-list-template-sets"></span> 获取模板套餐列表 (*Config_Project_ListTemplateSets*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| searchFields | string |  |  |
+| searchValue | string |  | 搜索的值 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-template-sets-and-revs"></span> 获取模板套餐下的所有版本列表 (*Config_Project_ListTemplateSetsAndRevs*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_sets/{templateSetId}/template_revisions
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSetId | int64 (formatted integer) | ✓ | 模板套餐ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_sets/{templateSetId}/template_revisions HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-template-spaces"></span> 获取模板空间列表 (*Config_Project_ListTemplateSpaces*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| searchFields | string |  |  |
+| searchValue | string |  | 搜索的值 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-project-list-templates"></span> 获取模板列表(全部配置文件) (*Config_Project_ListTemplates*)
 
 ```
@@ -11750,6 +16369,44 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-project-list-templates-by-i-ds"></span> 按模板ID获取模板列表 (*Config_Project_ListTemplatesByIDs*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/templates/list_by_ids
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| ids | []int64 (formatted integer) |  | 模板文件ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/templates/list_by_ids HTTP/1.1
+Content-Type: application/json
+
+{
+  "ids": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-project-list-templates-not-bound"></span> 获取未绑定的模板列表 (*Config_Project_ListTemplatesNotBound*)
 
 ```
@@ -11781,6 +16438,403 @@ Content-Type: application/json
 
 {
   "all": false,
+  "limit": 0,
+  "search": {},
+  "start": 0
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-tmpl-bound-counts"></span> 获取模板绑定服务数列表 (*Config_Project_ListTmplBoundCounts*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/bound_counts
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| templateIds | []int64 (formatted integer) |  | 模板文件ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/bound_counts HTTP/1.1
+Content-Type: application/json
+
+{
+  "templateIds": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-tmpl-bound-tmpl-sets"></span> 获取服务绑定的模板套餐列表 (*Config_Project_ListTmplBoundTmplSets*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/bound_template_set_details
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateId | int64 (formatted integer) | ✓ | 模板文件ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/bound_template_set_details HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-tmpl-bound-unnamed-apps"></span> 获取模板绑定的服务列表 (*Config_Project_ListTmplBoundUnnamedApps*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/bound_unnamed_app_details
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateId | int64 (formatted integer) | ✓ | 模板文件ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| searchFields | string |  |  |
+| searchValue | string |  | 搜索的值 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/bound_unnamed_app_details HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-tmpl-rev-bound-counts"></span> 获取模板版本绑定服务数列表 (*Config_Project_ListTmplRevBoundCounts*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions/bound_counts
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateId | int64 (formatted integer) | ✓ | 模板文件ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| templateRevisionIds | []int64 (formatted integer) |  | 模板文件版本ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions/bound_counts HTTP/1.1
+Content-Type: application/json
+
+{
+  "templateRevisionIds": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-tmpl-rev-bound-named-apps"></span> 按模板版本获取绑定的已命名版本服务列表 (*Config_Project_ListTmplRevBoundNamedApps*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions/{templateRevisionId}/bound_named_app_details
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateId | int64 (formatted integer) | ✓ | 模板文件ID |
+| templateRevisionId | int64 (formatted integer) | ✓ | 模板文件版本ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| searchFields | string |  |  |
+| searchValue | string |  | 搜索的值 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions/{templateRevisionId}/bound_named_app_details HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-tmpl-rev-bound-unnm-apps"></span> 按模板版本获取绑定的未命名版本服务列表 (*Config_Project_ListTmplRevBoundUnnmApps*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions/{templateRevisionId}/bound_unnamed_app_details
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateId | int64 (formatted integer) | ✓ | 模板文件ID |
+| templateRevisionId | int64 (formatted integer) | ✓ | 模板文件版本ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| searchFields | string |  |  |
+| searchValue | string |  | 搜索的值 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions/{templateRevisionId}/bound_unnamed_app_details HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-tmpl-rev-names-by-tmpl-i-ds"></span> 按模板ID获取模板版本列表 (*Config_Project_ListTmplRevNamesByTmplIDs*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_revisions/list_names_by_template_ids
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateIds | []int64 (formatted integer) |  | 模板文件ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_revisions/list_names_by_template_ids HTTP/1.1
+Content-Type: application/json
+
+{
+  "templateIds": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-tmpl-set-bound-unnm-apps"></span> 按模板套餐获取绑定的未命名版本服务列表 (*Config_Project_ListTmplSetBoundUnnmApps*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId}/bound_unnamed_app_details
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSetId | int64 (formatted integer) | ✓ | 模板套餐ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId}/bound_unnamed_app_details HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-tmpl-sets-of-biz"></span> 按服务ID获取模板套餐列表 (*Config_Project_ListTmplSetsOfBiz*)
+
+```
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_sets/list_all_of_biz
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| appId | int64 (formatted integer) |  | 服务ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_sets/list_all_of_biz HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-tmpls-of-tmpl-set"></span> 按模板套餐获取模板列表 (*Config_Project_ListTmplsOfTmplSet*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId}/templates
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSetId | int64 (formatted integer) | ✓ | 模板套餐ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| all | boolean |  | 是否获取所有 |
+| ids | []int64 (formatted integer) |  |  |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| search | [interface{}](#interface) |  | 搜索 |
+| start | int64 (formatted integer) |  | 当前页码 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId}/templates HTTP/1.1
+Content-Type: application/json
+
+{
+  "all": false,
+  "ids": [
+    {}
+  ],
   "limit": 0,
   "search": {},
   "start": 0
@@ -11927,6 +16981,55 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-project-update-group"></span> 更新分组 (*Config_Project_UpdateGroup*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/groups/{groupId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| groupId | int64 (formatted integer) | ✓ | 分组ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| bindApps | []int64 (formatted integer) |  | 绑定的服务 |
+| mode | string |  | 分组枚举类型：custom,debug |
+| name | string |  | 分组名称 |
+| public | boolean |  | 服务可见范围，公开=true，指定服务=false |
+| selector | [interface{}](#interface) |  | 标签选择器：op=(eq、ne、gt、ge...)等操作符 |
+| uid | string |  | debug UID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/groups/{groupId} HTTP/1.1
+Content-Type: application/json
+
+{
+  "bindApps": [
+    {}
+  ],
+  "mode": "",
+  "name": "",
+  "public": false,
+  "selector": {},
+  "uid": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-project-update-hook"></span> 更新脚本 (*Config_Project_UpdateHook*)
 
 ```
@@ -11959,6 +17062,238 @@ Content-Type: application/json
   "tags": [
     {}
   ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-update-hook-revision"></span> 更新脚本版本 (*Config_Project_UpdateHookRevision*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| hookId | int64 (formatted integer) | ✓ | 脚本ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| revisionId | int64 (formatted integer) | ✓ | 脚本版本ID |
+| content | string | ✓ | 内容 |
+| memo | string |  | 描述 |
+| name | string | ✓ | 脚本版本号 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/{revisionId} HTTP/1.1
+Content-Type: application/json
+
+{
+  "content": "",
+  "memo": "",
+  "name": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-update-template-revision"></span> 更新模板版本 (*Config_Project_UpdateTemplateRevision*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateId | int64 (formatted integer) | ✓ | 模板文件ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| byteSize | uint64 (formatted string) | ✓ | 文件大小 |
+| charset | string |  | 文件编码 |
+| fileMode | string | ✓ | 文件模式 |
+| fileType | string | ✓ | 配置文件格式：文本文件=file, 二进制文件=binary |
+| name | string | ✓ | 文件名 |
+| path | string | ✓ | 文件路径 |
+| privilege | string | ✓ | 文件权限 |
+| revisionMemo | string |  | 模板文件版本描述 |
+| revisionName | string | ✓ | 模板文件版本号 |
+| sign | string | ✓ | 文件sha256 |
+| templateRevisionId | int64 (formatted integer) |  | 模板文件版本ID |
+| user | string | ✓ | 用户名 |
+| userGroup | string | ✓ | 用户组名 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions HTTP/1.1
+Content-Type: application/json
+
+{
+  "byteSize": "",
+  "charset": "",
+  "fileMode": "",
+  "fileType": "",
+  "name": "",
+  "path": "",
+  "privilege": "644",
+  "revisionMemo": "",
+  "revisionName": "",
+  "sign": "",
+  "templateRevisionId": 0,
+  "user": "",
+  "userGroup": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-update-template-set"></span> 更新模板套餐 (*Config_Project_UpdateTemplateSet*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSetId | int64 (formatted integer) | ✓ | 模板套餐ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| boundApps | []int64 (formatted integer) |  |  |
+| force | boolean |  | 是否强制：是=true，否=false |
+| memo | string |  | 模板套餐描述 |
+| name | string |  | 模板套餐名称 |
+| public | boolean |  | 服务可见范围，公开=true，指定服务=false |
+| templateIds | []int64 (formatted integer) |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/{templateSetId} HTTP/1.1
+Content-Type: application/json
+
+{
+  "boundApps": [
+    {}
+  ],
+  "force": false,
+  "memo": "",
+  "name": "",
+  "public": false,
+  "templateIds": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-update-template-space"></span> 更新模板空间 (*Config_Project_UpdateTemplateSpace*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateSpaceId | int64 (formatted integer) | ✓ | 模板空间ID |
+| memo | string |  | 模板空间描述 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId} HTTP/1.1
+Content-Type: application/json
+
+{
+  "memo": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-update-template-variable"></span> 更新模板变量 (*Config_Project_UpdateTemplateVariable*)
+
+```
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/{templateVariableId}
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| templateVariableId | int64 (formatted integer) | ✓ | 模板变量ID |
+| defaultVal | string |  | 默认值 |
+| memo | string |  | 变量描述 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/{templateVariableId} HTTP/1.1
+Content-Type: application/json
+
+{
+  "defaultVal": "",
+  "memo": ""
 }
 ```
 
@@ -12169,6 +17504,42 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-retry-tasks"></span> 重试失败的任务 (*Config_RetryTasks*)
+
+```
+POST /api/v1/config/biz_id/{bizId}/task_batch/{batchId}/retry
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| batchId | int64 (formatted integer) | ✓ | 任务批次ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| taskAction | string |  | 任务动作:config_publish、config_generate、process_operations |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz_id/{bizId}/task_batch/{batchId}/retry HTTP/1.1
+Content-Type: application/json
+
+{
+  "taskAction": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-service-instance"></span> 根据模块获取服务实例列表 (*Config_ServiceInstance*)
 
 ```
@@ -12317,6 +17688,114 @@ POST /api/v1/config/biz_id/{bizId}/sync/cmdb_gse_status HTTP/1.1
 Content-Type: application/json
 
 {}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-task-failure-tasks"></span> 进程操作任务失败明细（与统计共用筛选条件） (*Config_TaskFailureTasks*)
+
+```
+POST /api/v1/config/task_batch/statistics/failure_tasks
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| creators | []string |  | 人员多选，必填；为空时返回空结果 |
+| limit | int64 (formatted integer) |  | 限制数量 |
+| search | [PbcsTaskFailureSearch](#pbcs-task-failure-search) |  | 扩展筛选条件 |
+| start | int64 (formatted integer) |  | 起始位置 |
+| timeRangeEnd | string |  | 时间范围终点 |
+| timeRangeStart | string |  | 时间范围起点 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/task_batch/statistics/failure_tasks HTTP/1.1
+Content-Type: application/json
+
+{
+  "creators": [
+    {}
+  ],
+  "limit": 0,
+  "search": {
+    "bizIds": [
+      {}
+    ],
+    "bizNames": [
+      {}
+    ],
+    "creators": [
+      {}
+    ],
+    "endTime": "",
+    "errorCodes": [
+      {}
+    ],
+    "failureMessage": "",
+    "startTime": "",
+    "statuses": [
+      {}
+    ],
+    "taskIds": [
+      {}
+    ]
+  },
+  "start": 0,
+  "timeRangeEnd": "",
+  "timeRangeStart": ""
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-task-statistics"></span> 进程操作任务统计（概览 + 三个图表）。</br>跨业务统计，仅按时间范围与人员过滤，不判断用户业务权限。 (*Config_TaskStatistics*)
+
+```
+POST /api/v1/config/task_batch/statistics
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| creators | []string |  | 人员多选，必填；为空时返回空结果 |
+| timeRangeEnd | string |  | 时间范围终点 |
+| timeRangeStart | string |  | 时间范围起点 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/task_batch/statistics HTTP/1.1
+Content-Type: application/json
+
+{
+  "creators": [
+    {}
+  ],
+  "timeRangeEnd": "",
+  "timeRangeStart": ""
+}
 ```
 
 #### 输出示例
@@ -13448,6 +18927,58 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="complete-multipart-upload"></span> 完成文件分块上传 (*complete_multipart_upload*)
+
+```
+POST /api/v1/biz/{biz_id}/content/multipart/complete
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| X-Bkapi-File-Content-Id | string | ✓ | 上传文件内容的SHA256值 |
+| X-Bscp-App-Id | integer |  | 如果是应用配置项，则设置该应用ID |
+| X-Bscp-Template-Space-Id | integer |  | 如果是模版配置项，则设置该模版空间ID |
+| X-Bscp-Upload-Id | string | ✓ | 分块上传ID，由初始化分块上传接口返回 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+| data.byte_size | integer |  |
+| data.md5 | string |  |
+| data.sha256 | string |  |
+
+
+
+#### 输入示例
+
+```bash
+POST /api/v1/biz/{biz_id}/content/multipart/complete HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {
+    "byte_size": 0,
+    "md5": "",
+    "sha256": ""
+  }
+}
+```
+
 ### <span id="download-content"></span> 下载文件内容 (*download_content*)
 
 ```
@@ -13497,6 +19028,150 @@ Content-Type: application/json
     "sha256": ""
   }
 }
+```
+
+### <span id="export-app-variables"></span> 导出服务未命名版本的变量 (*export_app_variables*)
+
+```
+GET /api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/variables/export
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| app_id | integer | ✓ | 服务ID |
+| biz_id | integer | ✓ | 业务ID |
+| env_id | integer | ✓ | 环境ID |
+| project_id | integer | ✓ | 项目ID |
+| format | string | ✓ | 导出格式：json、yaml |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/variables/export HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="export-global-variables"></span> 导出项目下的全局变量 (*export_global_variables*)
+
+```
+GET /api/v1/config/biz/{biz_id}/projects/{project_id}/variables/export
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| project_id | integer | ✓ | 项目ID |
+| format | string | ✓ | 导出格式：json、yaml |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{biz_id}/projects/{project_id}/variables/export HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="export-kvs"></span> 导出服务的 kv（release_id 为 0 时导出未命名版本） (*export_kvs*)
+
+```
+GET /api/v1/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/kvs/export
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| app_id | integer | ✓ | 服务ID |
+| biz_id | integer | ✓ | 业务ID |
+| env_id | integer | ✓ | 环境ID |
+| project_id | integer | ✓ | 项目ID |
+| release_id | integer | ✓ | 版本ID，0 表示未命名版本 |
+| format | string | ✓ | 导出格式：json、yaml、xlsx、xml |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/kvs/export HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="export-released-app-variables"></span> 导出服务已命名版本的变量 (*export_released_app_variables*)
+
+```
+GET /api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/variables/export
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| app_id | integer | ✓ | 服务ID |
+| biz_id | integer | ✓ | 业务ID |
+| env_id | integer | ✓ | 环境ID |
+| project_id | integer | ✓ | 项目ID |
+| release_id | integer | ✓ | 版本ID |
+| format | string | ✓ | 导出格式：json、yaml |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/variables/export HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
 ```
 
 ### <span id="get-content-download-url"></span> 获取文件内容下载URL (*get_content_download_url*)
@@ -13651,6 +19326,148 @@ Content-Type: application/json
     "TENANT_MODE": "",
     "TRPC_GO_PLUGIN": {}
   }
+}
+```
+
+### <span id="get-ui-feature-flags"></span> 获取特性开关及资源限制配置（页面使用） (*get_ui_feature_flags*)
+
+```
+GET /api/v1/feature_flags
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz | string |  | 业务ID/业务标识 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+| data.BIZ_VIEW | boolean | BizView 是否开启业务体验 |
+| data.ENABLE_TENANT_MODE | boolean | EnableTenantMode 是否开启租户模式 |
+| data.PROCESS_CONFIG_VIEW | boolean | ProcessConfigView 进程与配置管理是否可见 |
+| data.RESOURCE_LIMIT | [ServiceFeatureFlags](#service-feature-flags) | ResourceLimit 业务资源限制 |
+| data.TENANT_MODE | string | TenantMode 租户模式 |
+| data.TRPC_GO_PLUGIN | [ServiceFeatureFlags](#service-feature-flags) | TrpcGoPlugin trpc go plugin |
+
+
+
+#### 输入示例
+
+```bash
+GET /api/v1/feature_flags HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {
+    "BIZ_VIEW": false,
+    "ENABLE_TENANT_MODE": false,
+    "PROCESS_CONFIG_VIEW": false,
+    "RESOURCE_LIMIT": {},
+    "TENANT_MODE": "",
+    "TRPC_GO_PLUGIN": {}
+  }
+}
+```
+
+### <span id="get-user-info"></span> 获取当前登录用户信息 (*get_user_info*)
+
+```
+GET /api/v1/auth/user/info
+```
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+| data.avatar_url | string |  |
+| data.tenant_id | string |  |
+| data.time_zone | string |  |
+| data.username | string |  |
+
+
+
+#### 输入示例
+
+```bash
+GET /api/v1/auth/user/info HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {
+    "avatar_url": "",
+    "tenant_id": "",
+    "time_zone": "",
+    "username": ""
+  }
+}
+```
+
+### <span id="init-multipart-upload"></span> 初始化文件分块上传 (*init_multipart_upload*)
+
+```
+POST /api/v1/biz/{biz_id}/content/multipart/init
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| X-Bkapi-File-Content-Id | string | ✓ | 上传文件内容的SHA256值 |
+| X-Bscp-App-Id | integer |  | 如果是应用配置项，则设置该应用ID |
+| X-Bscp-Template-Space-Id | integer |  | 如果是模版配置项，则设置该模版空间ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+
+
+
+#### 输入示例
+
+```bash
+POST /api/v1/biz/{biz_id}/content/multipart/init HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {}
 }
 ```
 
@@ -13838,6 +19655,32 @@ Content-Type: application/json
 }
 ```
 
+### <span id="list-announcements"></span> 获取通知中心的当前公告 (*list_announcements*)
+
+```
+GET /api/v1/announcements
+```
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+GET /api/v1/announcements HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="list-user-spaces"></span> list user spaces (*list_user_spaces*)
 
 ```
@@ -13853,6 +19696,43 @@ GET /api/v1/auth/user/spaces
 
 ```bash
 GET /api/v1/auth/user/spaces HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="multipart-upload"></span> 分块上传文件内容 (*multipart_upload*)
+
+```
+PUT /api/v1/biz/{biz_id}/content/multipart/upload
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| X-Bkapi-File-Content-Id | string | ✓ | 上传文件内容的SHA256值 |
+| X-Bscp-App-Id | integer |  | 如果是应用配置项，则设置该应用ID |
+| X-Bscp-Part-Num | integer | ✓ | 分块序号，从1开始 |
+| X-Bscp-Template-Space-Id | integer |  | 如果是模版配置项，则设置该模版空间ID |
+| X-Bscp-Upload-Id | string | ✓ | 分块上传ID，由初始化分块上传接口返回 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+PUT /api/v1/biz/{biz_id}/content/multipart/upload HTTP/1.1
 Content-Type: application/json
 
 
@@ -14403,6 +20283,51 @@ Content-Type: application/json
 | primaryKey | string| `string` |  | | 区分标签的主维度 |  |
 | pullTime | int64 (formatted string)| `string` |  | | 拉取趋势时间 |  |
 | search | [PbclientClientQueryCondition](#pbclient-client-query-condition)| `PbclientClientQueryCondition` |  | | 搜索条件 |  |
+
+
+
+### <span id="config-clone-app-body"></span> ConfigCloneAppBody
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| alias | string| `string` |  | | 服务别名 |  |
+| approveType | string| `string` |  | | 审批类型：会签=count_sign、或签=or_sign |  |
+| approver | string| `string` |  | | 审批人列表 |  |
+| bindings | \[\][PbcsCloneAppReqTemplateBinding](#pbcs-clone-app-req-template-binding)| `[]*PbcsCloneAppReqTemplateBinding` |  | |  |  |
+| configItems | \[\][PbcsCloneAppReqConfigItem](#pbcs-clone-app-req-config-item)| `[]*PbcsCloneAppReqConfigItem` |  | |  |  |
+| configType | string| `string` |  | | 数据格式：文件型=file, 键值型=kv |  |
+| dataType | string| `string` |  | | 键值型服务数据类型：(any、string、number、text、json、yaml、xml、secret) |  |
+| isApprove | boolean| `bool` |  | | 是否需要审批：是=true，否=false |  |
+| kvItems | \[\][PbcsCloneAppReqKv](#pbcs-clone-app-req-kv)| `[]*PbcsCloneAppReqKv` |  | |  |  |
+| memo | string| `string` |  | | 服务描述 |  |
+| name | string| `string` |  | | 服务名称 |  |
+| postHookId | int64 (formatted integer)| `int64` |  | | 后置脚本：脚本ID |  |
+| preHookId | int64 (formatted integer)| `int64` |  | | 前置脚本：脚本ID |  |
+| variables | \[\][PbtvTemplateVariableSpec](#pbtv-template-variable-spec)| `[]*PbtvTemplateVariableSpec` |  | |  |  |
+
+
+
+### <span id="config-compare-config-body"></span> ConfigCompareConfigBody
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| ccProcessId | int64 (formatted integer)| `int64` |  | | CC进程ID |  |
+| configVersionId | int64 (formatted integer)| `int64` |  | | 配置模版版本ID |  |
+| moduleInstSeq | int64 (formatted integer)| `int64` |  | | 模块下的递增ID序号 |  |
 
 
 
@@ -15046,6 +20971,26 @@ Content-Type: application/json
 
 
 
+### <span id="config-list-config-instances-body"></span> ConfigListConfigInstancesBody
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| all | boolean| `bool` |  | | 是否获取所有 |  |
+| configTemplateId | int64 (formatted integer)| `int64` |  | | 配置模板ID |  |
+| configTemplateVersionIds | []int64 (formatted integer)| `[]int64` |  | | 配置模板版本ID列表 |  |
+| limit | int64 (formatted integer)| `int64` |  | | 每页条数 |  |
+| search | [PbcinConfigInstanceSearchCondition](#pbcin-config-instance-search-condition)| `PbcinConfigInstanceSearchCondition` |  | | 进程搜索过滤条件 |  |
+| start | int64 (formatted integer)| `int64` |  | | 起始位置，从0开始 |  |
+
+
+
 ### <span id="config-list-config-item-by-tuple-body"></span> ConfigListConfigItemByTupleBody
 
 
@@ -15152,6 +21097,25 @@ Content-Type: application/json
 | limit | int64 (formatted integer)| `int64` |  | | 每页条数 |  |
 | searchCondition | [interface{}](#interface)| `interface{}` |  | | 搜索条件: JSON 格式 |  |
 | start | int64 (formatted integer)| `int64` |  | | 当前页码 |  |
+
+
+
+### <span id="config-list-hook-revisions-body"></span> ConfigListHookRevisionsBody
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| all | boolean| `bool` |  | | 是否获取所有 |  |
+| limit | int64 (formatted integer)| `int64` |  | | 每页条数 |  |
+| search | [interface{}](#interface)| `interface{}` |  | | 搜索 |  |
+| start | int64 (formatted integer)| `int64` |  | | 当前页码 |  |
+| state | string| `string` |  | |  |  |
 
 
 
@@ -15285,6 +21249,29 @@ Content-Type: application/json
 | search | [interface{}](#interface)| `interface{}` |  | |  |  |
 | sort | string| `string` |  | |  |  |
 | start | int64 (formatted integer)| `int64` |  | | 当前页码 |  |
+
+
+
+### <span id="config-list-task-batch-body"></span> ConfigListTaskBatchBody
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| executors | []string| `[]string` |  | | 执行帐户列表（创建者） |  |
+| limit | int64 (formatted integer)| `int64` |  | | 限制数量 |  |
+| sort | [PbcsSortRule](#pbcs-sort-rule)| `PbcsSortRule` |  | | 排序规则 |  |
+| start | int64 (formatted integer)| `int64` |  | | 起始位置 |  |
+| statuses | []string| `[]string` |  | | 执行状态列表: running, failed, succeed, partly_failed |  |
+| taskActions | []string| `[]string` |  | | 任务动作列表: register,unregister, start, stop, restart, reload, kill |  |
+| taskObjects | []string| `[]string` |  | | 任务对象类型列表: process, config_file |  |
+| timeRangeEnd | string| `string` |  | | 时间范围终点（如：2024-01-31T23:59:59Z） |  |
+| timeRangeStart | string| `string` |  | | 时间范围起点（如：2024-01-01T00:00:00Z） |  |
 
 
 
@@ -15532,6 +21519,23 @@ Content-Type: application/json
 
 
 
+### <span id="config-operate-generate-config-body"></span> ConfigOperateGenerateConfigBody
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| batchId | int64 (formatted integer)| `int64` |  | | 任务批次ID |  |
+| operationType | string| `string` |  | | 操作类型：regenerate、retry |  |
+| taskId | string| `string` |  | | 任务ID |  |
+
+
+
 ### <span id="config-operate-process-body"></span> ConfigOperateProcessBody
 
 
@@ -15562,6 +21566,40 @@ Content-Type: application/json
 |------|------|---------|:--------:| ------- |-------------|---------|
 | enableProcessRestart | boolean| `bool` |  | | 是否启停进程：默认为false |  |
 | processId | int64 (formatted integer)| `int64` |  | | 进程ID |  |
+
+
+
+### <span id="config-preview-config-body"></span> ConfigPreviewConfigBody
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| ccProcessId | int64 (formatted integer)| `int64` |  | | CC进程ID |  |
+| moduleInstSeq | int64 (formatted integer)| `int64` |  | | 模块下的递增ID序号(未提供则默认渲染序列号最小的实例) |  |
+| templateContent | string| `string` |  | | 配置模版内容 |  |
+
+
+
+### <span id="config-process-filter-options-body"></span> ConfigProcessFilterOptionsBody
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| ccProcessIds | []int64 (formatted integer)| `[]int64` |  | | 进程ID |  |
+| environment | string| `string` |  | | 环境 |  |
+| processTemplateIds | []int64 (formatted integer)| `[]int64` |  | | 进程模板ID |  |
 
 
 
@@ -15630,6 +21668,21 @@ Content-Type: application/json
 | all | boolean| `bool` |  | | 是否获取所有 |  |
 | clientIds | []int64 (formatted integer)| `[]int64` |  | | 客户端ID |  |
 | exclusionOperation | boolean| `bool` |  | | 是否排除操作：是=true，否=false |  |
+
+
+
+### <span id="config-retry-tasks-body"></span> ConfigRetryTasksBody
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| taskAction | string| `string` |  | | 任务动作:config_publish、config_generate、process_operations |  |
 
 
 
@@ -16245,6 +22298,23 @@ Content-Type: application/json
 
 
 
+### <span id="list-hook-revisions-resp-list-hook-revisions-data"></span> ListHookRevisionsRespListHookRevisionsData
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| boundNum | int64 (formatted integer)| `int64` |  | |  |  |
+| confirmDelete | boolean| `bool` |  | |  |  |
+| hookRevision | [PbhrHookRevision](#pbhr-hook-revision)| `PbhrHookRevision` |  | |  |  |
+
+
+
 ### <span id="release-status-released-group"></span> ReleaseStatusReleasedGroup
 
 
@@ -16333,6 +22403,24 @@ Content-Type: application/json
 | maxFileSize | integer| `int64` |  | | MaxFileSize 配置文件大小上限，单位 MB，默认为200MB |  |
 | maxUploadContentLength | integer| `int64` |  | | MaxUploadContentLength 最大内容长度 |  |
 | tmplSetTmplCnt | integer| `int64` |  | | TmplSetTmplCnt 单个模版套餐下允许创建的模版数，默认为2000 |  |
+
+
+
+### <span id="kit-user"></span> kit.User
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| avatar_url | string| `string` |  | |  |  |
+| tenant_id | string| `string` |  | |  |  |
+| time_zone | string| `string` |  | |  |  |
+| username | string| `string` |  | |  |  |
 
 
 
@@ -16433,6 +22521,26 @@ Content-Type: application/json
 
 
 
+### <span id="pbas-basic-detail"></span> pbasBasicDetail
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| action | string| `string` |  | |  |  |
+| actionName | string| `string` |  | |  |  |
+| resourceId | string| `string` |  | |  |  |
+| resourceName | string| `string` |  | |  |  |
+| type | string| `string` |  | |  |  |
+| typeName | string| `string` |  | |  |  |
+
+
+
 ### <span id="pbas-c-m-d-b"></span> pbasCMDB
 
 
@@ -16449,6 +22557,38 @@ Content-Type: application/json
 | bkUserName | string| `string` |  | |  |  |
 | host | string| `string` |  | |  |  |
 | useEsb | boolean| `bool` |  | |  |  |
+
+
+
+### <span id="pbas-check-permission-req"></span> pbasCheckPermissionReq
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| resources | \[\][PbasResourceAttribute](#pbas-resource-attribute)| `[]*PbasResourceAttribute` |  | |  |  |
+
+
+
+### <span id="pbas-check-permission-resp"></span> pbasCheckPermissionResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| applyUrl | string| `string` |  | |  |  |
+| isAllowed | boolean| `bool` |  | |  |  |
+| resources | \[\][PbasBasicDetail](#pbas-basic-detail)| `[]*PbasBasicDetail` |  | |  |  |
 
 
 
@@ -17364,6 +23504,104 @@ Content-Type: application/json
 
 
 
+### <span id="pbcin-choice"></span> pbcinChoice
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| id | string| `string` |  | | 选项ID |  |
+| name | string| `string` |  | | 选项名称 |  |
+
+
+
+### <span id="pbcin-config-content"></span> pbcinConfigContent
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| checksum | string| `string` |  | |  |  |
+| content | string| `string` |  | |  |  |
+
+
+
+### <span id="pbcin-config-instance"></span> pbcinConfigInstance
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| bizId | int64 (formatted integer)| `int64` |  | | 业务ID |  |
+| ccProcessId | int64 (formatted integer)| `int64` |  | | CC进程ID |  |
+| configTemplateId | int64 (formatted integer)| `int64` |  | | 配置模板ID |  |
+| configTemplateName | string| `string` |  | | 配置模板名称 |  |
+| configVersionMemo | string| `string` |  | | 配置模版版本描述 |  |
+| configVersionName | string| `string` |  | | 配置模版关联的版本号名称 |  |
+| fileName | string| `string` |  | | 文件名称 |  |
+| latestTemplateRevisionId | int64 (formatted integer)| `int64` |  | | 最新的配置模版版本ID |  |
+| module | string| `string` |  | | 模块名称 |  |
+| moduleInstSeq | int64 (formatted integer)| `int64` |  | | 模块实例序列号 |  |
+| processAlias | string| `string` |  | | 进程别名 |  |
+| revision | [PbbaseRevision](#pbbase-revision)| `PbbaseRevision` |  | |  |  |
+| serviceInstance | string| `string` |  | | 服务实例名称 |  |
+| set | string| `string` |  | | 集群名称 |  |
+
+
+
+### <span id="pbcin-config-instance-filter-options"></span> pbcinConfigInstanceFilterOptions
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| latestTemplateRevisionId | int64 (formatted integer)| `int64` |  | | 最新的配置模版版本ID |  |
+| latestTemplateRevisionName | string| `string` |  | | 最新的配置模版版本号 |  |
+| templateVersionChoices | \[\][PbcinChoice](#pbcin-choice)| `[]*PbcinChoice` |  | | 配置模版版本查询选项 |  |
+
+
+
+### <span id="pbcin-config-instance-search-condition"></span> pbcinConfigInstanceSearchCondition
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| ccProcessIds | []int64 (formatted integer)| `[]int64` |  | | 进程ID |  |
+| environment | string| `string` |  | | 环境 |  |
+| expressionScope | [PbprocExpressionScope](#pbproc-expression-scope)| `PbprocExpressionScope` |  | | 表达式范围(附加过滤) |  |
+| modules | []string| `[]string` |  | | 模块名称 |  |
+| processAliases | []string| `[]string` |  | | 进程别名 |  |
+| serviceInstances | []string| `[]string` |  | | 服务名称 |  |
+| sets | []string| `[]string` |  | | 集群名称 |  |
+
+
+
 ### <span id="pbcin-config-template-group"></span> pbcinConfigTemplateGroup
 
 
@@ -17378,6 +23616,23 @@ Content-Type: application/json
 | ccProcessIds | []int64 (formatted integer)| `[]int64` |  | | CC进程ID列表 |  |
 | configTemplateId | int64 (formatted integer)| `int64` |  | | 配置模版ID |  |
 | configTemplateVersionId | int64 (formatted integer)| `int64` |  | | 配置模版版本ID |  |
+
+
+
+### <span id="pbcin-config-version"></span> pbcinConfigVersion
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| data | [PbcinConfigContent](#pbcin-config-content)| `PbcinConfigContent` |  | |  |  |
+| operator | string| `string` |  | |  |  |
+| timestamp | date-time (formatted string)| `strfmt.DateTime` |  | |  |  |
 
 
 
@@ -18157,6 +24412,69 @@ Content-Type: application/json
 
 
 
+### <span id="pbcs-clone-app-req-config-item"></span> pbcsCloneAppReqConfigItem
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| byteSize | uint64 (formatted string)| `string` |  | | 文件大小 |  |
+| charset | string| `string` |  | | 文件编码 |  |
+| fileMode | string| `string` |  | `"unix"`| 文件模式 |  |
+| fileType | string| `string` |  | | 配置文件格式：文本文件=file, 二进制文件=binary |  |
+| md5 | string| `string` |  | | 文件md5 |  |
+| memo | string| `string` |  | | 文件描述 |  |
+| name | string| `string` |  | | 文件名 |  |
+| path | string| `string` |  | | 文件路径 |  |
+| privilege | string| `string` |  | | 文件权限 |  |
+| sign | string| `string` |  | | 文件sha256 |  |
+| user | string| `string` |  | | 用户权限名 |  |
+| userGroup | string| `string` |  | | 用户组权限名 |  |
+
+
+
+### <span id="pbcs-clone-app-req-kv"></span> pbcsCloneAppReqKv
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| certificateExpirationDate | string| `string` |  | | 证书过期时间 |  |
+| key | string| `string` |  | | 配置项名 |  |
+| kvType | string| `string` |  | | 键值类型：(any、string、number、text、json、yaml、xml、secret) |  |
+| memo | string| `string` |  | | 描述 |  |
+| secretHidden | boolean| `bool` |  | | 是否隐藏值：是=true，否=false |  |
+| secretType | string| `string` |  | | 密钥类型：(password、、certificate、secret_key、token、custom) |  |
+| value | string| `string` |  | | 配置项值 |  |
+
+
+
+### <span id="pbcs-clone-app-req-template-binding"></span> pbcsCloneAppReqTemplateBinding
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| templateBinding | [PbatbTemplateBinding](#pbatb-template-binding)| `PbatbTemplateBinding` |  | |  |  |
+| templateSpaceId | int64 (formatted integer)| `int64` |  | | 模板空间ID |  |
+
+
+
 ### <span id="pbcs-cmdb-gse-status-resp"></span> pbcsCmdbGseStatusResp
 
 
@@ -18186,6 +24504,38 @@ Content-Type: application/json
 |------|------|---------|:--------:| ------- |-------------|---------|
 | nonTemplateConfigs | \[\][CompareConfigItemConflictsRespNonTemplateConfig](#compare-config-item-conflicts-resp-non-template-config)| `[]*CompareConfigItemConflictsRespNonTemplateConfig` |  | | 非模板文件 |  |
 | templateConfigs | \[\][CompareConfigItemConflictsRespTemplateConfig](#compare-config-item-conflicts-resp-template-config)| `[]*CompareConfigItemConflictsRespTemplateConfig` |  | | 模板文件 |  |
+
+
+
+### <span id="pbcs-compare-config-resp"></span> pbcsCompareConfigResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| newConfigContent | [PbcsCompareConfigRespConfigContent](#pbcs-compare-config-resp-config-content)| `PbcsCompareConfigRespConfigContent` |  | | 新配置内容 |  |
+| oldConfigContent | [PbcsCompareConfigRespConfigContent](#pbcs-compare-config-resp-config-content)| `PbcsCompareConfigRespConfigContent` |  | | 旧配置内容 |  |
+
+
+
+### <span id="pbcs-compare-config-resp-config-content"></span> pbcsCompareConfigRespConfigContent
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| content | string| `string` |  | | 配置内容 |  |
+| createTime | date-time (formatted string)| `strfmt.DateTime` |  | | 创建时间 |  |
 
 
 
@@ -18238,6 +24588,54 @@ Content-Type: application/json
 |------|------|---------|:--------:| ------- |-------------|---------|
 | ccProcessIds | []int64 (formatted integer)| `[]int64` |  | | 配置模版关联的CC进程实例ID列表 |  |
 | ccTemplateProcessIds | []int64 (formatted integer)| `[]int64` |  | | 配置模版关联的CC模板进程ID列表 |  |
+
+
+
+### <span id="pbcs-config-config-generate-status-body"></span> pbcsConfigConfigGenerateStatusBody
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| batchId | int64 (formatted integer)| `int64` |  | | 任务批次ID |  |
+
+
+
+### <span id="pbcs-config-generate-status-resp"></span> pbcsConfigGenerateStatusResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| configGenerateStatuses | \[\][PbcsConfigGenerateStatusRespConfigGenerateStatus](#pbcs-config-generate-status-resp-config-generate-status)| `[]*PbcsConfigGenerateStatusRespConfigGenerateStatus` |  | | 配置生成任务状态列表 |  |
+
+
+
+### <span id="pbcs-config-generate-status-resp-config-generate-status"></span> pbcsConfigGenerateStatusRespConfigGenerateStatus
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| configInstanceKey | string| `string` |  | | 配置实例标识 |  |
+| generationTime | date-time (formatted string)| `strfmt.DateTime` |  | | 生成时间 |  |
+| status | string| `string` |  | | 配置生成任务状态状态 |  |
+| taskId | string| `string` |  | | 任务ID |  |
 
 
 
@@ -18798,6 +25196,25 @@ Content-Type: application/json
 
 
 
+### <span id="pbcs-get-config-diff-resp"></span> pbcsGetConfigDiffResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| configFileName | string| `string` |  | | 配置文件名称 |  |
+| configFilePath | string| `string` |  | | 配置文件路径 |  |
+| configTemplateName | string| `string` |  | | 配置模板名称 |  |
+| currentOnline | [PbcinConfigVersion](#pbcin-config-version)| `PbcinConfigVersion` |  | |  |  |
+| lastDispatched | [PbcinConfigVersion](#pbcin-config-version)| `PbcinConfigVersion` |  | |  |  |
+
+
+
 ### <span id="pbcs-get-config-item-resp"></span> pbcsGetConfigItemResp
 
 
@@ -18814,6 +25231,29 @@ Content-Type: application/json
 
 
 
+### <span id="pbcs-get-config-render-result-resp"></span> pbcsGetConfigRenderResultResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| configFileGroup | string| `string` |  | | 配置文件所属组 |  |
+| configFileName | string| `string` |  | | 配置文件名称 |  |
+| configFileOwner | string| `string` |  | | 配置文件所有者 |  |
+| configFilePath | string| `string` |  | | 配置文件路径 |  |
+| configFilePermission | string| `string` |  | | 配置文件权限 |  |
+| configInstanceKey | string| `string` |  | | 配置实例标识 |  |
+| configTemplateId | int64 (formatted integer)| `int64` |  | | 配置模版ID |  |
+| configTemplateName | string| `string` |  | | 配置模版名称 |  |
+| content | string| `string` |  | | 配置渲染内容 |  |
+
+
+
 ### <span id="pbcs-get-config-template-resp"></span> pbcsGetConfigTemplateResp
 
 
@@ -18826,6 +25266,28 @@ Content-Type: application/json
 | Name | Type | Go type | Required | Default | Description | Example |
 |------|------|---------|:--------:| ------- |-------------|---------|
 | bindTemplate | [PbctBindTemplate](#pbct-bind-template)| `PbctBindTemplate` |  | |  |  |
+
+
+
+### <span id="pbcs-get-config-view-resp"></span> pbcsGetConfigViewResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| configFileGroup | string| `string` |  | | 用户组权限名 |  |
+| configFileName | string| `string` |  | | 配置文件名称 |  |
+| configFileOwner | string| `string` |  | | 用户权限名 |  |
+| configFilePath | string| `string` |  | | 配置文件路径 |  |
+| configFilePermission | string| `string` |  | | 文件权限 |  |
+| configTemplateName | string| `string` |  | | 配置模板名称 |  |
+| lastDispatched | [PbcinConfigVersion](#pbcin-config-version)| `PbcinConfigVersion` |  | |  |  |
+| previewConfig | [PbcinConfigVersion](#pbcin-config-version)| `PbcinConfigVersion` |  | |  |  |
 
 
 
@@ -19212,6 +25674,37 @@ Content-Type: application/json
 
 
 
+### <span id="pbcs-list-all-released-config-items-resp"></span> pbcsListAllReleasedConfigItemsResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| items | \[\][PbcsListAllReleasedConfigItemsRespItem](#pbcs-list-all-released-config-items-resp-item)| `[]*PbcsListAllReleasedConfigItemsRespItem` |  | |  |  |
+
+
+
+### <span id="pbcs-list-all-released-config-items-resp-item"></span> pbcsListAllReleasedConfigItemsRespItem
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| name | string| `string` |  | | 配置项名称 |  |
+| sign | string| `string` |  | | 文件sha256 |  |
+
+
+
 ### <span id="pbcs-list-app-bound-tmpl-revisions-resp"></span> pbcsListAppBoundTmplRevisionsResp
 
 
@@ -19422,6 +25915,23 @@ Content-Type: application/json
 
 
 
+### <span id="pbcs-list-config-instances-resp"></span> pbcsListConfigInstancesResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| configInstances | \[\][PbcinConfigInstance](#pbcin-config-instance)| `[]*PbcinConfigInstance` |  | | 配置实例列表 |  |
+| count | int64 (formatted integer)| `int64` |  | | 配置实例总数 |  |
+| filterOptions | [PbcinConfigInstanceFilterOptions](#pbcin-config-instance-filter-options)| `PbcinConfigInstanceFilterOptions` |  | | 配置实例过滤选项 |  |
+
+
+
 ### <span id="pbcs-list-config-item-by-tuple-req-item"></span> pbcsListConfigItemByTupleReqItem
 
 
@@ -19602,6 +26112,21 @@ Content-Type: application/json
 
 
 
+### <span id="pbcs-list-group-selector-resp"></span> pbcsListGroupSelectorResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| values | []string| `[]string` |  | |  |  |
+
+
+
 ### <span id="pbcs-list-hook-references-resp"></span> pbcsListHookReferencesResp
 
 
@@ -19679,6 +26204,22 @@ Content-Type: application/json
 | revisionId | int64 (formatted integer)| `int64` |  | | 脚本版本ID |  |
 | revisionName | string| `string` |  | |  |  |
 | type | string| `string` |  | | 前/后置脚本：(pre_hook、post_hook) |  |
+
+
+
+### <span id="pbcs-list-hook-revisions-resp"></span> pbcsListHookRevisionsResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| count | int64 (formatted integer)| `int64` |  | | 总数 |  |
+| details | \[\][ListHookRevisionsRespListHookRevisionsData](#list-hook-revisions-resp-list-hook-revisions-data)| `[]*ListHookRevisionsRespListHookRevisionsData` |  | |  |  |
 
 
 
@@ -19922,6 +26463,23 @@ Content-Type: application/json
 |------|------|---------|:--------:| ------- |-------------|---------|
 | count | int64 (formatted integer)| `int64` |  | | 总数 |  |
 | details | \[\][PbreleaseRelease](#pbrelease-release)| `[]*PbreleaseRelease` |  | |  |  |
+
+
+
+### <span id="pbcs-list-task-batch-resp"></span> pbcsListTaskBatchResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| count | int64 (formatted integer)| `int64` |  | | 总数 |  |
+| filterOptions | [PbtbFilterOptions](#pbtb-filter-options)| `PbtbFilterOptions` |  | | 查询过滤选项 |  |
+| list | \[\][PbtbTaskBatch](#pbtb-task-batch)| `[]*PbtbTaskBatch` |  | | 任务批次列表 |  |
 
 
 
@@ -20362,6 +26920,13 @@ Content-Type: application/json
 
 
 
+### <span id="pbcs-operate-generate-config-resp"></span> pbcsOperateGenerateConfigResp
+
+
+  
+
+[interface{}](#interface)
+
 ### <span id="pbcs-operate-process-resp"></span> pbcsOperateProcessResp
 
 
@@ -20390,6 +26955,40 @@ Content-Type: application/json
 |------|------|---------|:--------:| ------- |-------------|---------|
 | instanceProcesses | \[\][PbctBindProcessInstance](#pbct-bind-process-instance)| `[]*PbctBindProcessInstance` |  | |  |  |
 | templateProcesses | \[\][PbctBindProcessInstance](#pbct-bind-process-instance)| `[]*PbctBindProcessInstance` |  | |  |  |
+
+
+
+### <span id="pbcs-preview-config-resp"></span> pbcsPreviewConfigResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| content | string| `string` |  | | 配置渲染内容 |  |
+
+
+
+### <span id="pbcs-process-filter-options-resp"></span> pbcsProcessFilterOptionsResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| ccProcessIds | \[\][PbprocProcessFilterOption](#pbproc-process-filter-option)| `[]*PbprocProcessFilterOption` |  | |  |  |
+| modules | \[\][PbprocProcessFilterOption](#pbproc-process-filter-option)| `[]*PbprocProcessFilterOption` |  | |  |  |
+| processAliases | \[\][PbprocProcessFilterOption](#pbproc-process-filter-option)| `[]*PbprocProcessFilterOption` |  | |  |  |
+| serviceInstances | \[\][PbprocProcessFilterOption](#pbproc-process-filter-option)| `[]*PbprocProcessFilterOption` |  | |  |  |
+| sets | \[\][PbprocProcessFilterOption](#pbproc-process-filter-option)| `[]*PbprocProcessFilterOption` |  | |  |  |
 
 
 
@@ -20476,6 +27075,21 @@ Content-Type: application/json
 
 [interface{}](#interface)
 
+### <span id="pbcs-retry-tasks-resp"></span> pbcsRetryTasksResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| retryCount | int64 (formatted integer)| `int64` |  | | 重试的任务数量 |  |
+
+
+
 ### <span id="pbcs-service-instance-resp"></span> pbcsServiceInstanceResp
 
 
@@ -20503,6 +27117,22 @@ Content-Type: application/json
 | Name | Type | Go type | Required | Default | Description | Example |
 |------|------|---------|:--------:| ------- |-------------|---------|
 | serviceTemplates | \[\][PbctServiceTemplate](#pbct-service-template)| `[]*PbctServiceTemplate` |  | |  |  |
+
+
+
+### <span id="pbcs-sort-rule"></span> pbcsSortRule
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| field | string| `string` |  | | 排序字段: id, start_at, end_at |  |
+| order | string| `string` |  | | 排序方向: ASC, DESC |  |
 
 
 
@@ -21527,6 +28157,22 @@ Content-Type: application/json
 
 
 
+### <span id="pbproc-process-filter-option"></span> pbprocProcessFilterOption
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| id | int64 (formatted integer)| `int64` |  | |  |  |
+| name | string| `string` |  | |  |  |
+
+
+
 ### <span id="pbproc-process-search-condition"></span> pbprocProcessSearchCondition
 
 
@@ -22066,6 +28712,24 @@ Content-Type: application/json
 | start | date-time (formatted string)| `strfmt.DateTime` |  | | 开始时间 |  |
 | status | string| `string` |  | | 执行状态 |  |
 | taskId | string| `string` |  | | 任务ID |  |
+
+
+
+### <span id="pbtb-filter-options"></span> pbtbFilterOptions
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| executorChoices | \[\][PbtbChoice](#pbtb-choice)| `[]*PbtbChoice` |  | | 执行帐户查询选项 |  |
+| statusChoices | \[\][PbtbChoice](#pbtb-choice)| `[]*PbtbChoice` |  | | 执行状态查询选项 |  |
+| taskActionChoices | \[\][PbtbChoice](#pbtb-choice)| `[]*PbtbChoice` |  | | 任务动作查询选项 |  |
+| taskObjectChoices | \[\][PbtbChoice](#pbtb-choice)| `[]*PbtbChoice` |  | | 任务对象查询选项 |  |
 
 
 

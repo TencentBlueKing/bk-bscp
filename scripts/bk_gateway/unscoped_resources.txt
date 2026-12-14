@@ -1,6 +1,7 @@
 # 允许注册到蓝鲸网关的、不带项目/环境维度的非 inner 资源（operationId）。
-# 均为网关上已有的存量资源。SaaS 化新增的资源必须带项目/环境维度，本名单只减不加。
-# 资源在网关下线后，从名单中删除对应的名字。
+# 新增资源默认应带项目/环境维度；只有业务级接口（如进程配置）和 bscp UI 需要的平台接口可以加入本名单，
+# UI 专用的资源同时加入 private_resources.txt。资源在网关下线后，从名单中删除对应的名字。
+Auth_CheckPermission
 Config_AddTmplsToTmplSets
 Config_ApprovalCallback
 Config_Approve
@@ -32,8 +33,10 @@ Config_ClientPullTrendStatistics
 Config_ClientSpecificFailedReason
 Config_ClientVersionStatistics
 Config_CmdbGseStatus
+Config_CompareConfig
 Config_CompareConfigItemConflicts
 Config_CompareKvConflicts
+Config_ConfigGenerateStatus
 Config_ConfigTemplateVariable
 Config_CreateApp
 Config_CreateAppTemplateBinding
@@ -80,8 +83,11 @@ Config_GetAllBizsOfTmplSpaces
 Config_GetApp
 Config_GetAppByName
 Config_GetAppTmplVariableRefs
+Config_GetConfigDiff
 Config_GetConfigItem
+Config_GetConfigRenderResult
 Config_GetConfigTemplate
+Config_GetConfigView
 Config_GetGroupByName
 Config_GetHook
 Config_GetHookRevision
@@ -118,6 +124,7 @@ Config_ListClientEvents
 Config_ListClientLabelAndAnnotation
 Config_ListClientQuerys
 Config_ListClients
+Config_ListConfigInstances
 Config_ListConfigItemByTuple
 Config_ListConfigItemCount
 Config_ListConfigItems
@@ -142,6 +149,7 @@ Config_ListReleasedAppTmplVariables
 Config_ListReleasedConfigItems
 Config_ListReleasedKvs
 Config_ListReleases
+Config_ListTaskBatch
 Config_ListTemplateByTuple
 Config_ListTemplateRevisions
 Config_ListTemplateRevisionsByIDs
@@ -168,9 +176,12 @@ Config_ListTmplSetsOfBiz
 Config_ListTmplSpacesByIDs
 Config_ListTmplsOfTmplSet
 Config_OperateDeleteProcess
+Config_OperateGenerateConfig
 Config_OperateProcess
 Config_OperateUpdateRegisterProcess
 Config_PreviewBindProcessInstance
+Config_PreviewConfig
+Config_ProcessFilterOptions
 Config_ProcessInstance
 Config_ProcessTemplate
 Config_Publish
@@ -178,10 +189,13 @@ Config_PublishHookRevision
 Config_PushConfig
 Config_RemoveAppBoundTmplSet
 Config_RetryClients
+Config_RetryTasks
 Config_ServiceInstance
 Config_ServiceTemplate
 Config_SubmitPublishApprove
 Config_SyncCmdbGseStatus
+Config_TaskFailureTasks
+Config_TaskStatistics
 Config_UnDeleteConfigItem
 Config_UnDeleteKv
 Config_UnDeprecateRelease
@@ -206,8 +220,14 @@ Config_UpdateTemplateRevision
 Config_UpdateTemplateSet
 Config_UpdateTemplateSpace
 Config_UpdateTemplateVariable
+complete_multipart_upload
 download_content
 get_content_download_url
 get_content_metadata
+get_ui_feature_flags
+get_user_info
+init_multipart_upload
+list_announcements
 list_user_spaces
+multipart_upload
 upload_content

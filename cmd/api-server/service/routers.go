@@ -58,7 +58,7 @@ func (p *proxy) routers() http.Handler {
 
 	// 用户信息
 	r.With(p.authorizer.UnifiedAuthentication).Get("/api/v1/auth/user/info", UserInfoHandler)
-	r.With(p.authorizer.UnifiedAuthentication).Get("/api/v1/feature_flags", p.FeatureFlagsHandler)
+	r.With(p.authorizer.UnifiedAuthentication).Get("/api/v1/feature_flags", p.UIFeatureFlagsHandler)
 	// 登入接口, 不带鉴权信息
 	r.Get("/api/v1/logout", p.LogoutHandler)
 
@@ -221,7 +221,12 @@ func (p *proxy) routers() http.Handler {
 	// 服务下的配置项内容需要进行服务鉴权，模版空间下的模版配置项内容需要进行模版空间鉴权
 	// app_id和template_space_id信息放在header中，用于鉴权，和sign保持一致
 	r.Route("/api/v1/biz/{biz_id}/content", func(r chi.Router) {
-		p.contentUploadRoutes(r, p.repo.UploadFile)
+		p.contentUploadRoutes(r, contentUploadHandlers{
+			upload:            p.repo.UploadFile,
+			initMultipart:     p.repo.InitMultipartUploadFile,
+			multipartUpload:   p.repo.MultipartUploadFile,
+			completeMultipart: p.repo.CompleteMultipartUploadFile,
+		})
 		// 下载、元数据接口: 保持原有统一认证, 不放开直连
 		// (download 走 DownloadFile 内的 IAM 用户级鉴权, 不适合 app 凭证路径)
 		r.Group(func(r chi.Router) {
@@ -249,7 +254,12 @@ func (p *proxy) routers() http.Handler {
 	// inner 上传接口: 网关 inner 资源会去掉 /inner/ 转发到上面的路由, 但通过 ingress 直连的调用方
 	// 不经过网关改写, 因此同样注册 inner 路径
 	r.Route("/api/v1/inner/biz/{biz_id}/content", func(r chi.Router) {
-		p.contentUploadRoutes(r, p.repo.InnerUploadFile)
+		p.contentUploadRoutes(r, contentUploadHandlers{
+			upload:            p.repo.InnerUploadFile,
+			initMultipart:     p.repo.InnerInitMultipartUploadFile,
+			multipartUpload:   p.repo.InnerMultipartUploadFile,
+			completeMultipart: p.repo.InnerCompleteMultipartUploadFile,
+		})
 	})
 
 	// 导入模板压缩包
@@ -404,8 +414,17 @@ func (p *proxy) routers() http.Handler {
 	return r
 }
 
+// contentUploadHandlers 内容上传与分块上传的处理函数。
+// 非 inner 与 inner 路由需要各自的处理函数, 以免网关资源的 operationId 重复。
+type contentUploadHandlers struct {
+	upload            http.HandlerFunc
+	initMultipart     http.HandlerFunc
+	multipartUpload   http.HandlerFunc
+	completeMultipart http.HandlerFunc
+}
+
 // contentUploadRoutes 注册内容上传与分块上传路由
-func (p *proxy) contentUploadRoutes(r chi.Router, upload http.HandlerFunc) {
+func (p *proxy) contentUploadRoutes(r chi.Router, h contentUploadHandlers) {
 	// 上传类接口: 叠加 app 凭证认证(绕网关直连) + 请求超时。
 	// 超时中间件必须排在认证之前, 使 deadline 透传到 kt.Ctx 再传到 bkrepo 请求。
 	r.Group(func(r chi.Router) {
@@ -416,7 +435,7 @@ func (p *proxy) contentUploadRoutes(r chi.Router, upload http.HandlerFunc) {
 		// 内容上传API
 		r.Route("/upload", func(r chi.Router) {
 			r.Use(p.HttpServerHandledTotal("", "Upload"))
-			r.Put("/", upload)
+			r.Put("/", h.upload)
 		})
 	})
 	// 分块内容上传API: 同样叠加 app 凭证认证 + 超时
@@ -427,11 +446,11 @@ func (p *proxy) contentUploadRoutes(r chi.Router, upload http.HandlerFunc) {
 		r.Use(p.authorizer.ContentVerified)
 		r.Route("/multipart", func(r chi.Router) {
 			// 初始化分块上传
-			r.With(p.HttpServerHandledTotal("", "InitMultipartUpload")).Post("/init", p.repo.InitMultipartUploadFile)
+			r.With(p.HttpServerHandledTotal("", "InitMultipartUpload")).Post("/init", h.initMultipart)
 			// 分块上传
-			r.With(p.HttpServerHandledTotal("", "MultipartUpload")).Put("/upload", p.repo.MultipartUploadFile)
+			r.With(p.HttpServerHandledTotal("", "MultipartUpload")).Put("/upload", h.multipartUpload)
 			// 完成分块上传
-			r.With(p.HttpServerHandledTotal("", "CompleteMultipartUpload")).Post("/complete", p.repo.CompleteMultipartUploadFile)
+			r.With(p.HttpServerHandledTotal("", "CompleteMultipartUpload")).Post("/complete", h.completeMultipart)
 		})
 	})
 }

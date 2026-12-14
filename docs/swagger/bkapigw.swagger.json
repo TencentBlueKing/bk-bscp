@@ -949,6 +949,104 @@
         ]
       }
     },
+    "/api/v1/config/biz/{bizId}/clone_app": {
+      "post": {
+        "summary": "克隆服务",
+        "operationId": "Config_CloneApp",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsCreateAppResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigCloneAppBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/clone": {
+      "post": {
+        "summary": "克隆服务",
+        "operationId": "Config_CloneApp2",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsCreateAppResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "projectId",
+            "description": "项目ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "envId",
+            "description": "环境ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigCloneAppBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
     "/api/v1/config/create/config_item/config_item/app_id/{appId}/biz_id/{bizId}": {
       "post": {
         "summary": "创建文件配置项",
@@ -3207,6 +3305,120 @@
             "schema": {
               "$ref": "#/definitions/ConfigListReleasedKvsBody"
             }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz/{bizId}/apps/{appId}/published/all": {
+      "get": {
+        "summary": "列出所有已发布的配置项",
+        "operationId": "Config_ListAllReleasedConfigItems",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsListAllReleasedConfigItemsResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "appId",
+            "description": "服务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "projectId",
+            "description": "项目ID",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "envId",
+            "description": "环境ID",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/published/all": {
+      "get": {
+        "summary": "列出所有已发布的配置项",
+        "operationId": "Config_ListAllReleasedConfigItems2",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsListAllReleasedConfigItemsResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "projectId",
+            "description": "项目ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "envId",
+            "description": "环境ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "appId",
+            "description": "服务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
           }
         ],
         "tags": [
@@ -5532,6 +5744,112 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/ConfigCreateHookRevisionBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz/{bizId}/hooks/{hookId}/hook_revisions/list": {
+      "post": {
+        "summary": "获取脚本版本列表",
+        "operationId": "Config_ListHookRevisions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsListHookRevisionsResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "hookId",
+            "description": "脚本ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigListHookRevisionsBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz/{bizId}/projects/{projectId}/hooks/{hookId}/hook_revisions/list": {
+      "post": {
+        "summary": "获取脚本版本列表",
+        "operationId": "Config_ListHookRevisions2",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsListHookRevisionsResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "projectId",
+            "description": "项目ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "hookId",
+            "description": "脚本ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigListHookRevisionsBody"
             }
           }
         ],
@@ -16022,6 +16340,102 @@
         ]
       }
     },
+    "/api/v1/config/biz/{bizId}/groups/selector/{labelName}": {
+      "get": {
+        "summary": "分组选择器",
+        "operationId": "Config_ListGroupSelector",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsListGroupSelectorResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "labelName",
+            "description": "标签名",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "projectId",
+            "description": "项目ID",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz/{bizId}/projects/{projectId}/groups/query/selector/{labelName}": {
+      "get": {
+        "summary": "分组选择器",
+        "operationId": "Config_ListGroupSelector2",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsListGroupSelectorResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "projectId",
+            "description": "项目ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "labelName",
+            "description": "标签名",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
     "/api/v1/config/update/strategy/publish/publish/release_id/{releaseId}/app_id/{appId}/biz_id/{bizId}": {
       "post": {
         "summary": "发布指定版本",
@@ -22783,6 +23197,88 @@
         ]
       }
     },
+    "/api/v1/config/biz_id/{bizId}/process/filter_options": {
+      "post": {
+        "summary": "进程过滤条件（进程模板/CC 进程范围可能较多，用 POST body 传递，避免 URL 长度限制）",
+        "operationId": "Config_ProcessFilterOptions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsProcessFilterOptionsResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigProcessFilterOptionsBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz_id/{bizId}/task_batch/list": {
+      "post": {
+        "summary": "任务历史列表",
+        "operationId": "Config_ListTaskBatch",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsListTaskBatchResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigListTaskBatchBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
     "/api/v1/config/biz_id/{bizId}/task_batch/{batchId}/detail": {
       "post": {
         "summary": "任务批次详情",
@@ -23095,6 +23591,55 @@
         ]
       }
     },
+    "/api/v1/config/biz_id/{bizId}/task_batch/{batchId}/retry": {
+      "post": {
+        "summary": "重试失败的任务",
+        "operationId": "Config_RetryTasks",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsRetryTasksResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "batchId",
+            "description": "任务批次ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigRetryTasksBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
     "/api/v1/config/biz_id/{bizId}/topo": {
       "get": {
         "summary": "根据业务查询拓扑",
@@ -23202,6 +23747,170 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/ConfigProcessTemplateBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz_id/{bizId}/config_instances/list": {
+      "post": {
+        "summary": "配置实例列表",
+        "operationId": "Config_ListConfigInstances",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsListConfigInstancesResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigListConfigInstancesBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz_id/{bizId}/config_generate/status": {
+      "post": {
+        "summary": "配置生成状态",
+        "operationId": "Config_ConfigGenerateStatus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsConfigGenerateStatusResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/pbcsConfigConfigGenerateStatusBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz_id/{bizId}/config_instances/preview": {
+      "post": {
+        "summary": "配置预览",
+        "operationId": "Config_PreviewConfig",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsPreviewConfigResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigPreviewConfigBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz_id/{bizId}/config_instances/compare": {
+      "post": {
+        "summary": "配置对比",
+        "operationId": "Config_CompareConfig",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsCompareConfigResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigCompareConfigBody"
             }
           }
         ],
@@ -23374,6 +24083,152 @@
         ]
       }
     },
+    "/api/v1/config/biz_id/{bizId}/config_instances/diff/{taskId}": {
+      "get": {
+        "summary": "配置对比",
+        "operationId": "Config_GetConfigDiff",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsGetConfigDiffResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "taskId",
+            "description": "任务ID",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz_id/{bizId}/config_instances/view": {
+      "get": {
+        "summary": "获取配置",
+        "operationId": "Config_GetConfigView",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsGetConfigViewResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "configTemplateId",
+            "description": "配置模板ID",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "ccProcessId",
+            "description": "CC进程ID",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "moduleInstSeq",
+            "description": "模块下的进程实例序列号",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "configVersionId",
+            "description": "配置模板版本ID",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz_id/{bizId}/config_instances/operate": {
+      "post": {
+        "summary": "配置生成操作",
+        "operationId": "Config_OperateGenerateConfig",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsOperateGenerateConfigResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigOperateGenerateConfigBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
     "/api/v1/config/biz_id/{bizId}/config_instances/push": {
       "post": {
         "summary": "配置下发",
@@ -23449,6 +24304,46 @@
             "schema": {
               "$ref": "#/definitions/ConfigPushConfigBody"
             }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/config/biz_id/{bizId}/render_task/{taskId}/result": {
+      "get": {
+        "summary": "查看配置生成结果",
+        "operationId": "Config_GetConfigRenderResult",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsGetConfigRenderResultResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "taskId",
+            "description": "任务ID",
+            "in": "path",
+            "required": true,
+            "type": "string"
           }
         ],
         "tags": [
@@ -24761,6 +25656,39 @@
           "auth"
         ]
       }
+    },
+    "/api/v1/auth/iam/permission/check": {
+      "post": {
+        "summary": "权限中心权限检测",
+        "operationId": "Auth_CheckPermission",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbasCheckPermissionResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/pbasCheckPermissionReq"
+            }
+          }
+        ],
+        "tags": [
+          "Auth"
+        ]
+      }
     }
   },
   "definitions": {
@@ -25449,6 +26377,101 @@
         }
       },
       "title": "ClientCommonReq request param"
+    },
+    "ConfigCloneAppBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "服务名称"
+        },
+        "alias": {
+          "type": "string",
+          "description": "服务别名"
+        },
+        "configType": {
+          "type": "string",
+          "description": "数据格式：文件型=file, 键值型=kv"
+        },
+        "memo": {
+          "type": "string",
+          "description": "服务描述"
+        },
+        "isApprove": {
+          "type": "boolean",
+          "description": "是否需要审批：是=true，否=false"
+        },
+        "approveType": {
+          "type": "string",
+          "description": "审批类型：会签=count_sign、或签=or_sign"
+        },
+        "approver": {
+          "type": "string",
+          "description": "审批人列表"
+        },
+        "configItems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbcsCloneAppReqConfigItem"
+          }
+        },
+        "kvItems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbcsCloneAppReqKv"
+          }
+        },
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbtvTemplateVariableSpec"
+          }
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbcsCloneAppReqTemplateBinding"
+          }
+        },
+        "preHookId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "前置脚本：脚本ID"
+        },
+        "postHookId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "后置脚本：脚本ID"
+        },
+        "dataType": {
+          "type": "string",
+          "description": "键值型服务数据类型：(any、string、number、text、json、yaml、xml、secret)"
+        }
+      }
+    },
+    "ConfigCompareConfigBody": {
+      "type": "object",
+      "properties": {
+        "ccProcessId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "CC进程ID"
+        },
+        "moduleInstSeq": {
+          "type": "integer",
+          "format": "int64",
+          "description": "模块下的递增ID序号"
+        },
+        "configVersionId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "配置模版版本ID"
+        }
+      }
     },
     "ConfigCreateAppBody": {
       "type": "object",
@@ -26466,6 +27489,43 @@
         }
       }
     },
+    "ConfigListConfigInstancesBody": {
+      "type": "object",
+      "properties": {
+        "configTemplateId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "配置模板ID"
+        },
+        "configTemplateVersionIds": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": "配置模板版本ID列表"
+        },
+        "search": {
+          "$ref": "#/definitions/pbcinConfigInstanceSearchCondition",
+          "description": "进程搜索过滤条件"
+        },
+        "start": {
+          "type": "integer",
+          "format": "int64",
+          "description": "起始位置，从0开始"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int64",
+          "description": "每页条数"
+        },
+        "all": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否获取所有"
+        }
+      }
+    },
     "ConfigListConfigItemByTupleBody": {
       "type": "object",
       "properties": {
@@ -26620,6 +27680,33 @@
         "searchCondition": {
           "type": "object",
           "description": "搜索条件: JSON 格式"
+        }
+      }
+    },
+    "ConfigListHookRevisionsBody": {
+      "type": "object",
+      "properties": {
+        "search": {
+          "type": "object",
+          "description": "搜索"
+        },
+        "start": {
+          "type": "integer",
+          "format": "int64",
+          "description": "当前页码"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int64",
+          "description": "每页条数"
+        },
+        "all": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否获取所有"
+        },
+        "state": {
+          "type": "string"
         }
       }
     },
@@ -26824,6 +27911,61 @@
         },
         "order": {
           "type": "string"
+        }
+      }
+    },
+    "ConfigListTaskBatchBody": {
+      "type": "object",
+      "properties": {
+        "taskObjects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "任务对象类型列表: process, config_file"
+        },
+        "start": {
+          "type": "integer",
+          "format": "int64",
+          "description": "起始位置"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int64",
+          "description": "限制数量"
+        },
+        "taskActions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "任务动作列表: register,unregister, start, stop, restart, reload, kill"
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "执行状态列表: running, failed, succeed, partly_failed"
+        },
+        "executors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "执行帐户列表（创建者）"
+        },
+        "sort": {
+          "$ref": "#/definitions/pbcsSortRule",
+          "description": "排序规则"
+        },
+        "timeRangeStart": {
+          "type": "string",
+          "description": "时间范围起点（如：2024-01-01T00:00:00Z）"
+        },
+        "timeRangeEnd": {
+          "type": "string",
+          "description": "时间范围终点（如：2024-01-31T23:59:59Z）"
         }
       }
     },
@@ -27098,6 +28240,24 @@
         }
       }
     },
+    "ConfigOperateGenerateConfigBody": {
+      "type": "object",
+      "properties": {
+        "batchId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "任务批次ID"
+        },
+        "taskId": {
+          "type": "string",
+          "description": "任务ID"
+        },
+        "operationType": {
+          "type": "string",
+          "description": "操作类型：regenerate、retry"
+        }
+      }
+    },
     "ConfigOperateProcessBody": {
       "type": "object",
       "properties": {
@@ -27129,6 +28289,52 @@
         "enableProcessRestart": {
           "type": "boolean",
           "description": "是否启停进程：默认为false"
+        }
+      }
+    },
+    "ConfigPreviewConfigBody": {
+      "type": "object",
+      "properties": {
+        "templateContent": {
+          "type": "string",
+          "description": "配置模版内容"
+        },
+        "ccProcessId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "CC进程ID"
+        },
+        "moduleInstSeq": {
+          "type": "integer",
+          "format": "int64",
+          "description": "模块下的递增ID序号(未提供则默认渲染序列号最小的实例)"
+        }
+      }
+    },
+    "ConfigProcessFilterOptionsBody": {
+      "type": "object",
+      "properties": {
+        "environment": {
+          "type": "string",
+          "description": "环境"
+        },
+        "processTemplateIds": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": "进程模板ID",
+          "title": "进程模板ID列表，与 cc_process_ids 取并集过滤，可选；仅配置下发页面按已绑定模板进程/进程限定过滤选项时传递"
+        },
+        "ccProcessIds": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": "进程ID",
+          "title": "CC 进程ID列表，与 process_template_ids 取并集过滤，可选"
         }
       }
     },
@@ -27214,6 +28420,15 @@
           "type": "boolean",
           "default": false,
           "description": "是否排除操作：是=true，否=false"
+        }
+      }
+    },
+    "ConfigRetryTasksBody": {
+      "type": "object",
+      "properties": {
+        "taskAction": {
+          "type": "string",
+          "description": "任务动作:config_publish、config_generate、process_operations"
         }
       }
     },
@@ -28066,6 +29281,21 @@
         }
       }
     },
+    "ListHookRevisionsRespListHookRevisionsData": {
+      "type": "object",
+      "properties": {
+        "hookRevision": {
+          "$ref": "#/definitions/pbhrHookRevision"
+        },
+        "boundNum": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "confirmDelete": {
+          "type": "boolean"
+        }
+      }
+    },
     "ReleaseStatusReleasedGroup": {
       "type": "object",
       "properties": {
@@ -28306,6 +29536,29 @@
         }
       }
     },
+    "pbasBasicDetail": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "typeName": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "actionName": {
+          "type": "string"
+        },
+        "resourceId": {
+          "type": "string"
+        },
+        "resourceName": {
+          "type": "string"
+        }
+      }
+    },
     "pbasCMDB": {
       "type": "object",
       "properties": {
@@ -28323,6 +29576,36 @@
         },
         "useEsb": {
           "type": "boolean"
+        }
+      }
+    },
+    "pbasCheckPermissionReq": {
+      "type": "object",
+      "properties": {
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbasResourceAttribute"
+          }
+        }
+      }
+    },
+    "pbasCheckPermissionResp": {
+      "type": "object",
+      "properties": {
+        "isAllowed": {
+          "type": "boolean"
+        },
+        "applyUrl": {
+          "type": "string"
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbasBasicDetail"
+          }
         }
       }
     },
@@ -29562,6 +30845,172 @@
       },
       "title": "ListConfigItemCounts source resource reference: pkg/dal/table/config_item.go"
     },
+    "pbcinChoice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "选项ID"
+        },
+        "name": {
+          "type": "string",
+          "description": "选项名称"
+        }
+      },
+      "title": "Choice 查询枚举值选项"
+    },
+    "pbcinConfigContent": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "title": "原始内容（例如文件内容、脚本、配置文本）"
+        },
+        "checksum": {
+          "type": "string",
+          "title": "内容的 MD5 / SHA256，用于快速比对（可选但实用）"
+        }
+      }
+    },
+    "pbcinConfigInstance": {
+      "type": "object",
+      "properties": {
+        "bizId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "业务ID"
+        },
+        "configTemplateId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "配置模板ID"
+        },
+        "configTemplateName": {
+          "type": "string",
+          "description": "配置模板名称"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "文件名称"
+        },
+        "set": {
+          "type": "string",
+          "description": "集群名称"
+        },
+        "module": {
+          "type": "string",
+          "description": "模块名称"
+        },
+        "serviceInstance": {
+          "type": "string",
+          "description": "服务实例名称"
+        },
+        "processAlias": {
+          "type": "string",
+          "description": "进程别名"
+        },
+        "moduleInstSeq": {
+          "type": "integer",
+          "format": "int64",
+          "description": "模块实例序列号"
+        },
+        "configVersionName": {
+          "type": "string",
+          "description": "配置模版关联的版本号名称"
+        },
+        "configVersionMemo": {
+          "type": "string",
+          "description": "配置模版版本描述"
+        },
+        "ccProcessId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "CC进程ID"
+        },
+        "revision": {
+          "$ref": "#/definitions/pbbaseRevision"
+        },
+        "latestTemplateRevisionId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "最新的配置模版版本ID"
+        }
+      }
+    },
+    "pbcinConfigInstanceFilterOptions": {
+      "type": "object",
+      "properties": {
+        "templateVersionChoices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbcinChoice"
+          },
+          "description": "配置模版版本查询选项"
+        },
+        "latestTemplateRevisionId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "最新的配置模版版本ID"
+        },
+        "latestTemplateRevisionName": {
+          "type": "string",
+          "description": "最新的配置模版版本号"
+        }
+      },
+      "title": "ConfigInstanceFilterOptions 配置实例过滤选项"
+    },
+    "pbcinConfigInstanceSearchCondition": {
+      "type": "object",
+      "properties": {
+        "sets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "集群名称"
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "模块名称"
+        },
+        "serviceInstances": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "服务名称"
+        },
+        "ccProcessIds": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": "进程ID"
+        },
+        "processAliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "进程别名"
+        },
+        "environment": {
+          "type": "string",
+          "description": "环境"
+        },
+        "expressionScope": {
+          "$ref": "#/definitions/pbprocExpressionScope",
+          "description": "表达式范围(附加过滤)",
+          "title": "表达式范围，作为附加过滤条件与上面的多选列表 AND 叠加；命中为空即空结果集。"
+        }
+      },
+      "title": "ConfigInstanceSearchCondition 配置实例搜索条件"
+    },
     "pbcinConfigTemplateGroup": {
       "type": "object",
       "properties": {
@@ -29582,6 +31031,24 @@
             "format": "int64"
           },
           "description": "CC进程ID列表"
+        }
+      }
+    },
+    "pbcinConfigVersion": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/definitions/pbcinConfigContent",
+          "title": "配置内容"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "title": "下发 / 生效时间（Unix 时间戳，秒）"
+        },
+        "operator": {
+          "type": "string",
+          "title": "操作人 / 系统标识（可选）"
         }
       }
     },
@@ -30617,6 +32084,107 @@
         }
       }
     },
+    "pbcsCloneAppReqConfigItem": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "文件名"
+        },
+        "path": {
+          "type": "string",
+          "description": "文件路径"
+        },
+        "fileType": {
+          "type": "string",
+          "description": "配置文件格式：文本文件=file, 二进制文件=binary"
+        },
+        "fileMode": {
+          "type": "string",
+          "default": "unix",
+          "description": "文件模式"
+        },
+        "memo": {
+          "type": "string",
+          "description": "文件描述"
+        },
+        "user": {
+          "type": "string",
+          "description": "用户权限名"
+        },
+        "userGroup": {
+          "type": "string",
+          "description": "用户组权限名"
+        },
+        "privilege": {
+          "type": "string",
+          "description": "文件权限"
+        },
+        "sign": {
+          "type": "string",
+          "description": "文件sha256"
+        },
+        "byteSize": {
+          "type": "string",
+          "format": "uint64",
+          "description": "文件大小"
+        },
+        "md5": {
+          "type": "string",
+          "description": "文件md5"
+        },
+        "charset": {
+          "type": "string",
+          "description": "文件编码"
+        }
+      }
+    },
+    "pbcsCloneAppReqKv": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "配置项名"
+        },
+        "kvType": {
+          "type": "string",
+          "description": "键值类型：(any、string、number、text、json、yaml、xml、secret)"
+        },
+        "value": {
+          "type": "string",
+          "description": "配置项值"
+        },
+        "memo": {
+          "type": "string",
+          "description": "描述"
+        },
+        "secretType": {
+          "type": "string",
+          "description": "密钥类型：(password、、certificate、secret_key、token、custom)"
+        },
+        "secretHidden": {
+          "type": "boolean",
+          "description": "是否隐藏值：是=true，否=false"
+        },
+        "certificateExpirationDate": {
+          "type": "string",
+          "description": "证书过期时间"
+        }
+      }
+    },
+    "pbcsCloneAppReqTemplateBinding": {
+      "type": "object",
+      "properties": {
+        "templateSpaceId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "模板空间ID"
+        },
+        "templateBinding": {
+          "$ref": "#/definitions/pbatbTemplateBinding"
+        }
+      }
+    },
     "pbcsCmdbGseStatusResp": {
       "type": "object",
       "properties": {
@@ -30649,6 +32217,33 @@
             "$ref": "#/definitions/CompareConfigItemConflictsRespTemplateConfig"
           },
           "description": "模板文件"
+        }
+      }
+    },
+    "pbcsCompareConfigResp": {
+      "type": "object",
+      "properties": {
+        "oldConfigContent": {
+          "$ref": "#/definitions/pbcsCompareConfigRespConfigContent",
+          "description": "旧配置内容"
+        },
+        "newConfigContent": {
+          "$ref": "#/definitions/pbcsCompareConfigRespConfigContent",
+          "description": "新配置内容"
+        }
+      }
+    },
+    "pbcsCompareConfigRespConfigContent": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "配置内容"
+        },
+        "createTime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "创建时间"
         }
       }
     },
@@ -30720,6 +32315,51 @@
             "format": "int64"
           },
           "description": "配置模版关联的CC进程实例ID列表"
+        }
+      }
+    },
+    "pbcsConfigConfigGenerateStatusBody": {
+      "type": "object",
+      "properties": {
+        "batchId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "任务批次ID"
+        }
+      }
+    },
+    "pbcsConfigGenerateStatusResp": {
+      "type": "object",
+      "properties": {
+        "configGenerateStatuses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbcsConfigGenerateStatusRespConfigGenerateStatus"
+          },
+          "description": "配置生成任务状态列表"
+        }
+      }
+    },
+    "pbcsConfigGenerateStatusRespConfigGenerateStatus": {
+      "type": "object",
+      "properties": {
+        "configInstanceKey": {
+          "type": "string",
+          "description": "配置实例标识"
+        },
+        "status": {
+          "type": "string",
+          "description": "配置生成任务状态状态"
+        },
+        "taskId": {
+          "type": "string",
+          "description": "任务ID"
+        },
+        "generationTime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "生成时间"
         }
       }
     },
@@ -31086,6 +32726,31 @@
         }
       }
     },
+    "pbcsGetConfigDiffResp": {
+      "type": "object",
+      "properties": {
+        "lastDispatched": {
+          "$ref": "#/definitions/pbcinConfigVersion",
+          "title": "最后一次下发的配置"
+        },
+        "currentOnline": {
+          "$ref": "#/definitions/pbcinConfigVersion",
+          "title": "当前现网生效的配置"
+        },
+        "configTemplateName": {
+          "type": "string",
+          "description": "配置模板名称"
+        },
+        "configFileName": {
+          "type": "string",
+          "description": "配置文件名称"
+        },
+        "configFilePath": {
+          "type": "string",
+          "description": "配置文件路径"
+        }
+      }
+    },
     "pbcsGetConfigItemResp": {
       "type": "object",
       "properties": {
@@ -31097,11 +32762,91 @@
         }
       }
     },
+    "pbcsGetConfigRenderResultResp": {
+      "type": "object",
+      "properties": {
+        "configTemplateId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "配置模版ID"
+        },
+        "configTemplateName": {
+          "type": "string",
+          "description": "配置模版名称"
+        },
+        "configFileName": {
+          "type": "string",
+          "description": "配置文件名称"
+        },
+        "configFilePath": {
+          "type": "string",
+          "description": "配置文件路径"
+        },
+        "configFileOwner": {
+          "type": "string",
+          "description": "配置文件所有者"
+        },
+        "configFileGroup": {
+          "type": "string",
+          "description": "配置文件所属组"
+        },
+        "configFilePermission": {
+          "type": "string",
+          "description": "配置文件权限"
+        },
+        "configInstanceKey": {
+          "type": "string",
+          "description": "配置实例标识"
+        },
+        "content": {
+          "type": "string",
+          "description": "配置渲染内容"
+        }
+      },
+      "title": "获取异步任务的配置渲染结果响应"
+    },
     "pbcsGetConfigTemplateResp": {
       "type": "object",
       "properties": {
         "bindTemplate": {
           "$ref": "#/definitions/pbctBindTemplate"
+        }
+      }
+    },
+    "pbcsGetConfigViewResp": {
+      "type": "object",
+      "properties": {
+        "lastDispatched": {
+          "$ref": "#/definitions/pbcinConfigVersion",
+          "title": "最后一次下发的配置"
+        },
+        "previewConfig": {
+          "$ref": "#/definitions/pbcinConfigVersion",
+          "title": "实时预览的配置"
+        },
+        "configTemplateName": {
+          "type": "string",
+          "description": "配置模板名称"
+        },
+        "configFileName": {
+          "type": "string",
+          "description": "配置文件名称"
+        },
+        "configFilePath": {
+          "type": "string",
+          "description": "配置文件路径"
+        },
+        "configFileOwner": {
+          "type": "string",
+          "description": "用户权限名"
+        },
+        "configFileGroup": {
+          "type": "string",
+          "description": "用户组权限名"
+        },
+        "configFilePermission": {
+          "type": "string",
+          "description": "文件权限"
         }
       }
     },
@@ -31517,6 +33262,31 @@
         }
       }
     },
+    "pbcsListAllReleasedConfigItemsResp": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbcsListAllReleasedConfigItemsRespItem"
+          }
+        }
+      }
+    },
+    "pbcsListAllReleasedConfigItemsRespItem": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "配置项名称"
+        },
+        "sign": {
+          "type": "string",
+          "description": "文件sha256"
+        }
+      }
+    },
     "pbcsListAppBoundTmplRevisionsResp": {
       "type": "object",
       "properties": {
@@ -31735,6 +33505,28 @@
         }
       }
     },
+    "pbcsListConfigInstancesResp": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "format": "int64",
+          "description": "配置实例总数"
+        },
+        "configInstances": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbcinConfigInstance"
+          },
+          "description": "配置实例列表"
+        },
+        "filterOptions": {
+          "$ref": "#/definitions/pbcinConfigInstanceFilterOptions",
+          "description": "配置实例过滤选项"
+        }
+      }
+    },
     "pbcsListConfigItemByTupleReqItem": {
       "type": "object",
       "properties": {
@@ -31935,6 +33727,17 @@
         }
       }
     },
+    "pbcsListGroupSelectorResp": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "pbcsListHookReferencesResp": {
       "type": "object",
       "properties": {
@@ -32060,6 +33863,23 @@
           "type": "integer",
           "format": "int64",
           "description": "环境ID"
+        }
+      }
+    },
+    "pbcsListHookRevisionsResp": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "format": "int64",
+          "description": "总数"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/ListHookRevisionsRespListHookRevisionsData"
+          }
         }
       }
     },
@@ -32318,6 +34138,28 @@
             "type": "object",
             "$ref": "#/definitions/pbreleaseRelease"
           }
+        }
+      }
+    },
+    "pbcsListTaskBatchResp": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "format": "int64",
+          "description": "总数"
+        },
+        "list": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbtbTaskBatch"
+          },
+          "description": "任务批次列表"
+        },
+        "filterOptions": {
+          "$ref": "#/definitions/pbtbFilterOptions",
+          "description": "查询过滤选项"
         }
       }
     },
@@ -32730,6 +34572,9 @@
         }
       }
     },
+    "pbcsOperateGenerateConfigResp": {
+      "type": "object"
+    },
     "pbcsOperateProcessResp": {
       "type": "object",
       "properties": {
@@ -32755,6 +34600,55 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/pbctBindProcessInstance"
+          }
+        }
+      }
+    },
+    "pbcsPreviewConfigResp": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "配置渲染内容"
+        }
+      }
+    },
+    "pbcsProcessFilterOptionsResp": {
+      "type": "object",
+      "properties": {
+        "sets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbprocProcessFilterOption"
+          }
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbprocProcessFilterOption"
+          }
+        },
+        "serviceInstances": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbprocProcessFilterOption"
+          }
+        },
+        "processAliases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbprocProcessFilterOption"
+          }
+        },
+        "ccProcessIds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbprocProcessFilterOption"
           }
         }
       }
@@ -32820,6 +34714,16 @@
     "pbcsRetryClientsResp": {
       "type": "object"
     },
+    "pbcsRetryTasksResp": {
+      "type": "object",
+      "properties": {
+        "retryCount": {
+          "type": "integer",
+          "format": "int64",
+          "description": "重试的任务数量"
+        }
+      }
+    },
     "pbcsServiceInstanceResp": {
       "type": "object",
       "properties": {
@@ -32843,6 +34747,20 @@
           }
         }
       }
+    },
+    "pbcsSortRule": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "排序字段: id, start_at, end_at"
+        },
+        "order": {
+          "type": "string",
+          "description": "排序方向: ASC, DESC"
+        }
+      },
+      "title": "SortRule 排序规则"
     },
     "pbcsSyncCmdbGseStatusResp": {
       "type": "object",
@@ -34135,6 +36053,19 @@
         }
       }
     },
+    "pbprocProcessFilterOption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "title": "ProcessFilterOption 进程过滤选项"
+    },
     "pbprocProcessSearchCondition": {
       "type": "object",
       "properties": {
@@ -34962,6 +36893,44 @@
         }
       },
       "title": "FailureTaskItem 失败明细项"
+    },
+    "pbtbFilterOptions": {
+      "type": "object",
+      "properties": {
+        "taskObjectChoices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbtbChoice"
+          },
+          "description": "任务对象查询选项"
+        },
+        "taskActionChoices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbtbChoice"
+          },
+          "description": "任务动作查询选项"
+        },
+        "statusChoices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbtbChoice"
+          },
+          "description": "执行状态查询选项"
+        },
+        "executorChoices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/pbtbChoice"
+          },
+          "description": "执行帐户查询选项"
+        }
+      },
+      "title": "FilterOptions 查询过滤选项"
     },
     "pbtbOperateRange": {
       "type": "object",

@@ -112,7 +112,7 @@ service Config {
   }
   // 克隆服务
   rpc CloneApp(CloneAppReq) returns (CreateAppResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       post: "/api/v1/config/biz/{biz_id}/clone_app"
       body: "*"
@@ -319,7 +319,7 @@ service Config {
   }
   // 列出所有已发布的配置项
   rpc ListAllReleasedConfigItems(ListAllReleasedConfigItemsReq) returns (ListAllReleasedConfigItemsResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       get: "/api/v1/config/biz/{biz_id}/apps/{app_id}/published/all"
       additional_bindings {
@@ -507,7 +507,7 @@ service Config {
   }
   // 获取脚本版本列表
   rpc ListHookRevisions(ListHookRevisionsReq) returns (ListHookRevisionsResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       post: "/api/v1/config/biz/{biz_id}/hooks/{hook_id}/hook_revisions/list"
       body: "*"
@@ -1550,7 +1550,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
   }
   // 分组选择器
   rpc ListGroupSelector(ListGroupSelectorReq) returns (ListGroupSelectorResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       get: "/api/v1/config/biz/{biz_id}/groups/selector/{label_name}"
       additional_bindings {
@@ -2176,7 +2176,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
   }
   // 进程过滤条件（进程模板/CC 进程范围可能较多，用 POST body 传递，避免 URL 长度限制）
   rpc ProcessFilterOptions(ProcessFilterOptionsReq) returns (ProcessFilterOptionsResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       post: "/api/v1/config/biz_id/{biz_id}/process/filter_options"
       body: "*"
@@ -2184,7 +2184,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
   }
   // 任务历史列表
   rpc ListTaskBatch(ListTaskBatchReq) returns (ListTaskBatchResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       post: "/api/v1/config/biz_id/{biz_id}/task_batch/list"
       body: "*"
@@ -2235,7 +2235,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
   }
   // 重试失败的任务
   rpc RetryTasks(RetryTasksReq) returns (RetryTasksResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       post: "/api/v1/config/biz_id/{biz_id}/task_batch/{batch_id}/retry"
       body: "*"
@@ -2264,7 +2264,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
   }
   // 配置实例列表
   rpc ListConfigInstances(ListConfigInstancesReq) returns (ListConfigInstancesResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       post: "/api/v1/config/biz_id/{biz_id}/config_instances/list"
       body: "*"
@@ -2273,7 +2273,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
 
   // 配置生成状态
   rpc ConfigGenerateStatus(ConfigGenerateStatusReq) returns (ConfigGenerateStatusResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       post: "/api/v1/config/biz_id/{biz_id}/config_generate/status"
       body: "*"
@@ -2282,7 +2282,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
 
   // 配置预览
   rpc PreviewConfig(PreviewConfigReq) returns (PreviewConfigResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       post: "/api/v1/config/biz_id/{biz_id}/config_instances/preview"
       body: "*"
@@ -2291,7 +2291,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
 
   // 配置对比
   rpc CompareConfig(CompareConfigReq) returns (CompareConfigResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       post: "/api/v1/config/biz_id/{biz_id}/config_instances/compare"
       body: "*"
@@ -2320,7 +2320,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
 
   // 配置对比
   rpc GetConfigDiff(GetConfigDiffReq) returns (GetConfigDiffResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       get: "/api/v1/config/biz_id/{biz_id}/config_instances/diff/{task_id}"
     };
@@ -2328,7 +2328,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
 
   // 获取配置
   rpc GetConfigView(GetConfigViewReq) returns (GetConfigViewResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       get: "/api/v1/config/biz_id/{biz_id}/config_instances/view"
     };
@@ -2336,7 +2336,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
 
   // 配置生成操作
   rpc OperateGenerateConfig(OperateGenerateConfigReq) returns (OperateGenerateConfigResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       post: "/api/v1/config/biz_id/{biz_id}/config_instances/operate"
       body: "*"
@@ -2355,7 +2355,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
 
   // 查看配置生成结果
   rpc GetConfigRenderResult(GetConfigRenderResultReq) returns (GetConfigRenderResultResp) {
-    option (google.api.method_visibility).restriction = "INTERNAL";
+    option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
       get: "/api/v1/config/biz_id/{biz_id}/render_task/{task_id}/result"
     };

@@ -47,6 +47,17 @@ func newVariableService(cfgClient pbcs.ConfigClient) *variableService {
 }
 
 // ExportGlobalVariables exports global variables.
+// ExportGlobalVariables godoc
+//
+//	@Summary	导出项目下的全局变量
+//	@Tags		变量相关
+//	@Produce	json
+//	@Param		biz_id		path		int		true	"业务ID"
+//	@Param		project_id	path		int		true	"项目ID"
+//	@Param		format		query		string	true	"导出格式：json、yaml"
+//	@Success	200			{string}	string	"导出的文件内容"
+//	@Router		/api/v1/config/biz/{biz_id}/projects/{project_id}/variables/export [get]
+//	@ID			export_global_variables
 func (s *variableService) ExportGlobalVariables(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
 
@@ -97,6 +108,19 @@ func (s *variableService) ExportGlobalVariables(w http.ResponseWriter, r *http.R
 }
 
 // ExportAppVariables exports app variables.
+// ExportAppVariables godoc
+//
+//	@Summary	导出服务未命名版本的变量
+//	@Tags		变量相关
+//	@Produce	json
+//	@Param		biz_id		path		int		true	"业务ID"
+//	@Param		project_id	path		int		true	"项目ID"
+//	@Param		env_id		path		int		true	"环境ID"
+//	@Param		app_id		path		int		true	"服务ID"
+//	@Param		format		query		string	true	"导出格式：json、yaml"
+//	@Success	200			{string}	string	"导出的文件内容"
+//	@Router		/api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/variables/export [get]
+//	@ID			export_app_variables
 func (s *variableService) ExportAppVariables(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
 
@@ -154,6 +178,20 @@ func (s *variableService) ExportAppVariables(w http.ResponseWriter, r *http.Requ
 }
 
 // ExportReleasedAppVariables exports released app variables.
+// ExportReleasedAppVariables godoc
+//
+//	@Summary	导出服务已命名版本的变量
+//	@Tags		变量相关
+//	@Produce	json
+//	@Param		biz_id		path		int		true	"业务ID"
+//	@Param		project_id	path		int		true	"项目ID"
+//	@Param		env_id		path		int		true	"环境ID"
+//	@Param		app_id		path		int		true	"服务ID"
+//	@Param		release_id	path		int		true	"版本ID"
+//	@Param		format		query		string	true	"导出格式：json、yaml"
+//	@Success	200			{string}	string	"导出的文件内容"
+//	@Router		/api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/variables/export [get]
+//	@ID			export_released_app_variables
 func (s *variableService) ExportReleasedAppVariables(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
 	format := r.URL.Query().Get("format")
