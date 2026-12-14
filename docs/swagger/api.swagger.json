@@ -26638,20 +26638,7 @@
           "description": "模板套餐ID，需要添加至某个套餐中"
         }
       },
-      "description": "请求参数",
-      "required": [
-        "file_mode",
-        "byte_size",
-        "path",
-        "name",
-        "user",
-        "user_group",
-        "privilege",
-        "sign",
-        "revision_name",
-        "file_type",
-        "md5"
-      ]
+      "description": "请求参数"
     },
     "ConfigCheckAppTemplateBindingBody": {
       "type": "object",
@@ -29088,7 +29075,6 @@
       "description": "请求参数",
       "required": [
         "alias",
-        "config_type",
         "dataType",
         "name"
       ]
@@ -32039,7 +32025,19 @@
           "type": "string",
           "description": "文件编码"
         }
-      }
+      },
+      "required": [
+        "fileMode",
+        "byteSize",
+        "path",
+        "name",
+        "user",
+        "userGroup",
+        "privilege",
+        "sign",
+        "fileType",
+        "md5"
+      ]
     },
     "pbcsBatchUpsertTemplatesResp": {
       "type": "object",

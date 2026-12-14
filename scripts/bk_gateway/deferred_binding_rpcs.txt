@@ -1,0 +1,21 @@
+# 以下 rpc（主绑定 operationId）只注册主绑定，项目、环境、inner 等其他绑定暂不注册到蓝鲸网关。
+# 均为网关上已有的存量资源。SaaS 化需要某个接口的项目/环境绑定时，从名单中删除对应的名字。
+Config_CreateDefaultTmplSpace
+Config_DeleteAppBoundTmplSets
+Config_DeleteAppTemplateBinding
+Config_DeleteTemplate
+Config_ExtractAppTmplVariables
+Config_GetAllBizsOfTmplSpaces
+Config_GetRelease
+Config_GetTemplateAndNonTemplateCICount
+Config_ListAppTemplateSets
+Config_ListAppsRest
+Config_ListTemplateByTuple
+Config_ListTemplateRevisionsByIDs
+Config_ListTemplateSetsByIDs
+Config_ListTemplateVariables
+Config_ListTmplBoundNamedApps
+Config_ListTmplSetBoundCounts
+Config_ListTmplSetBoundNamedApps
+Config_ListTmplSpacesByIDs
+Config_UpdateTemplate

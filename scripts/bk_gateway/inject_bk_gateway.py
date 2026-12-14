@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import copy
 import json
+import os
 import re
 import sys
 
@@ -26,7 +28,30 @@ PROJECT_TOKEN = "Project"
 # /inner/ 接口仅供内部系统以应用身份调用，不注册为 MCP 工具，不受此限制。
 MAX_OPERATION_ID_LENGTH = 40
 # 改名后仍超长时，按顺序缩写 rpc 部分，直到满足长度要求。
-RPC_ABBREVIATIONS = (("Revisions", "Revs"),)
+# 已注册资源的名字依赖这里的顺序，只能在末尾追加。
+RPC_ABBREVIATIONS = (
+    ("Revisions", "Revs"),
+    ("Revision", "Rev"),
+    ("Template", "Tmpl"),
+    ("References", "Refs"),
+    ("Variables", "Vars"),
+    ("Variable", "Var"),
+    ("Permissions", "Perms"),
+    ("Released", "Rel"),
+    ("Unnamed", "Unnm"),
+    ("Bound", "Bnd"),
+    ("Multi", "Mul"),
+)
+# 网关上早已存在的超长资源名，未注册为 MCP 工具，改名会丢失调用方的授权，因此保留原名。
+LENGTH_EXEMPT_OPERATION_IDS = {"Config_ImportOtherFormatTemplateVariables"}
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+# 不带项目/环境维度的非 inner 资源只允许名单内的资源。
+UNSCOPED_ALLOWLIST_FILE = os.path.join(SCRIPT_DIR, "unscoped_resources.txt")
+# 名单内的资源不公开：网关文档不展示、第三方应用不能申请，只由网关管理员授权给指定应用（如 bscp UI SaaS）。
+PRIVATE_RESOURCES_FILE = os.path.join(SCRIPT_DIR, "private_resources.txt")
+# 名单内 rpc 的其他绑定（项目、环境、inner）暂不注册，需要时从名单中移除。
+DEFERRED_RPCS_FILE = os.path.join(SCRIPT_DIR, "deferred_binding_rpcs.txt")
 
 DEFAULT_EXTENSIONS = {
     "isPublic": True,
@@ -91,16 +116,71 @@ def build_binding_operation_id(base_id, path):
 
 
 def normalize_operation_ids(paths):
-    """把带序号的 operationId 改为稳定名字，返回改名数量与校验错误（重复、超长）。"""
+    """把带序号的 operationId 改为稳定名字，返回改名数量，以及附加绑定到主绑定 operationId 的映射。"""
     operation_ids = {config.get("operationId") for _, _, config in iter_operations(paths)}
     renamed = 0
-    for path, _, config in iter_operations(paths):
+    primary_of = {}
+    for path, method, config in iter_operations(paths):
         match = GENERATED_SUFFIX_PATTERN.match(config.get("operationId") or "")
         if not match or match.group(1) not in operation_ids:
             continue
+        primary_of[(path, method)] = match.group(1)
         config["operationId"] = build_binding_operation_id(match.group(1), path)
         renamed += 1
+    return renamed, primary_of
 
+
+def load_name_list(file_path):
+    with open(file_path, encoding="utf-8") as f:
+        return {line.strip() for line in f if line.strip() and not line.startswith("#")}
+
+
+def is_unscoped(path):
+    return "/inner/" not in path and not PROJECT_SCOPE_PATTERN.search(path)
+
+
+def filter_operations(paths, primary_of, unscoped_allowlist, deferred_rpcs):
+    """去掉不在存量名单内的无维度接口和暂缓注册的绑定，返回两类被去掉的接口。"""
+    unlisted, deferred = [], []
+    for path in list(paths):
+        path_item = paths[path]
+        for method, config in list(path_item.items()):
+            if not isinstance(config, dict):
+                continue
+            route = f"{method.upper()} {path} ({config.get('operationId')})"
+            if primary_of.get((path, method)) in deferred_rpcs:
+                deferred.append(route)
+            elif is_unscoped(path) and config.get("operationId") not in unscoped_allowlist:
+                unlisted.append(route)
+            else:
+                continue
+            del path_item[method]
+        if not any(isinstance(config, dict) for config in path_item.values()):
+            del paths[path]
+    return unlisted, deferred
+
+
+def inject_extensions(paths, private_ids):
+    """为未显式配置的接口注入网关扩展，名单内的非 inner 资源设为不公开。返回 inner、默认、不公开三类数量。"""
+    inner_count = default_count = private_count = 0
+    for path, method, config in iter_operations(paths):
+        if "/inner/" in path:
+            config["x-bk-apigateway-resource"] = build_inner_extensions(method, path)
+            inner_count += 1
+            continue
+        default_count += 1
+        if "x-bk-apigateway-resource" in config:
+            continue
+        extensions = copy.deepcopy(DEFAULT_EXTENSIONS)
+        if config.get("operationId") in private_ids:
+            extensions["isPublic"] = False
+            private_count += 1
+        config["x-bk-apigateway-resource"] = extensions
+    return inner_count, default_count, private_count
+
+
+def collect_operation_id_errors(paths):
+    """校验 operationId 不重复，且非 inner 接口不超长。"""
     owners = {}
     for path, method, config in iter_operations(paths):
         owners.setdefault(config.get("operationId"), []).append(f"{method.upper()} {path}")
@@ -108,8 +188,9 @@ def normalize_operation_ids(paths):
               for op_id, routes in owners.items() if len(routes) > 1]
     errors += [f"operationId 超过 {MAX_OPERATION_ID_LENGTH} 字符: {op_id}（{len(op_id)}）<- {', '.join(routes)}"
                for op_id, routes in owners.items()
-               if op_id and len(op_id) > MAX_OPERATION_ID_LENGTH and any("/inner/" not in r for r in routes)]
-    return renamed, errors
+               if op_id and len(op_id) > MAX_OPERATION_ID_LENGTH and op_id not in LENGTH_EXEMPT_OPERATION_IDS
+               and any("/inner/" not in r for r in routes)]
+    return errors
 
 
 def collect_path_errors(paths):
@@ -137,20 +218,24 @@ def inject_bk_gateway_config(file_path):
         return False
 
     paths = swagger_data.get("paths", {})
-    inner_count = 0
-    default_count = 0
+    renamed_count, primary_of = normalize_operation_ids(paths)
+    unscoped_allowlist = load_name_list(UNSCOPED_ALLOWLIST_FILE)
+    unlisted, deferred = filter_operations(paths, primary_of, unscoped_allowlist, load_name_list(DEFERRED_RPCS_FILE))
+    if unlisted:
+        print(f"跳过 {len(unlisted)} 个不带项目/环境维度、且不在 {os.path.basename(UNSCOPED_ALLOWLIST_FILE)} 中的接口:")
+        for route in unlisted:
+            print(f"  - {route}")
+    stale = sorted(unscoped_allowlist - {config.get("operationId") for _, _, config in iter_operations(paths)})
+    if stale:
+        print(f"提示: {os.path.basename(UNSCOPED_ALLOWLIST_FILE)} 中有 {len(stale)} 个名字已不在生成结果中，"
+              f"确认网关资源已下线后请从名单中删除: {', '.join(stale)}")
 
-    for path, path_item in paths.items():
-        is_inner = "/inner/" in path
-        for method, method_config in path_item.items():
-            if not isinstance(method_config, dict):
-                continue
-            if is_inner:
-                method_config["x-bk-apigateway-resource"] = build_inner_extensions(method, path)
-                inner_count += 1
-            else:
-                method_config.setdefault("x-bk-apigateway-resource", DEFAULT_EXTENSIONS)
-                default_count += 1
+    private_ids = load_name_list(PRIVATE_RESOURCES_FILE)
+    stale = sorted(private_ids - {config.get("operationId") for _, _, config in iter_operations(paths)})
+    if stale:
+        print(f"提示: {os.path.basename(PRIVATE_RESOURCES_FILE)} 中有 {len(stale)} 个名字不在生成结果中: "
+              f"{', '.join(stale)}")
+    inner_count, default_count, private_count = inject_extensions(paths, private_ids)
 
     inject_count = inner_count + default_count
     if inject_count == 0:
@@ -165,7 +250,7 @@ def inject_bk_gateway_config(file_path):
         print("请修改 proto 中 google.api.http 的路径（如 gRPC 自定义动词的冒号）后重新生成。")
         return False
 
-    renamed_count, errors = normalize_operation_ids(paths)
+    errors = collect_operation_id_errors(paths)
     if errors:
         print(f"校验失败, {file_path} 中存在 {len(errors)} 个不合规的 operationId, 已跳过写入:")
         for error in errors:
@@ -177,8 +262,8 @@ def inject_bk_gateway_config(file_path):
     try:
         with open(file_path, 'w', encoding='utf-8') as f:
             json.dump(swagger_data, f, indent=2, ensure_ascii=False)
-        print(f"成功, 已为 {file_path} 注入蓝鲸网关配置: inner={inner_count}, default={default_count}, "
-              f"operationId 改名={renamed_count}。")
+        print(f"成功, 已为 {file_path} 注入蓝鲸网关配置: inner={inner_count}, default={default_count}"
+              f"（其中不公开={private_count}）, operationId 改名={renamed_count}, 暂缓注册的绑定={len(deferred)}。")
     except Exception as e:
         print(f"写入文件失败 [{file_path}]: {e}")
         return False

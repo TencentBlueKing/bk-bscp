@@ -28,6 +28,14 @@ type bkNoticeService struct {
 }
 
 // GetCurrentAnnouncements get current announcements
+// GetCurrentAnnouncements godoc
+//
+//	@Summary	获取通知中心的当前公告
+//	@Tags		系统相关
+//	@Produce	json
+//	@Success	200	{object}	rest.OKResponse	"desc"
+//	@Router		/api/v1/announcements [get]
+//	@ID			list_announcements
 func (s *bkNoticeService) GetCurrentAnnouncements(w http.ResponseWriter, r *http.Request) {
 	// Prepare the new request
 	lang := tools.GetLangFromReq(r)

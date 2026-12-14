@@ -6,6 +6,58 @@
         "version": "0.1"
     },
     "paths": {
+        "/api/v1/announcements": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "系统相关"
+                ],
+                "summary": "获取通知中心的当前公告",
+                "operationId": "list_announcements",
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "$ref": "#/definitions/rest.OKResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/user/info": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "系统相关"
+                ],
+                "summary": "获取当前登录用户信息",
+                "operationId": "get_user_info",
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/kit.User"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/biz/{biz_id}/content/download": {
             "get": {
                 "consumes": [
@@ -190,6 +242,204 @@
                 }
             }
         },
+        "/api/v1/biz/{biz_id}/content/multipart/complete": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "完成文件分块上传",
+                "operationId": "complete_multipart_upload",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是应用配置项，则设置该应用ID",
+                        "name": "X-Bscp-App-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是模版配置项，则设置该模版空间ID",
+                        "name": "X-Bscp-Template-Space-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "上传文件内容的SHA256值",
+                        "name": "X-Bkapi-File-Content-Id",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "分块上传ID，由初始化分块上传接口返回",
+                        "name": "X-Bscp-Upload-Id",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/repository.ObjectMetadata"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/biz/{biz_id}/content/multipart/init": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "初始化文件分块上传",
+                "operationId": "init_multipart_upload",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是应用配置项，则设置该应用ID",
+                        "name": "X-Bscp-App-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是模版配置项，则设置该模版空间ID",
+                        "name": "X-Bscp-Template-Space-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "上传文件内容的SHA256值",
+                        "name": "X-Bkapi-File-Content-Id",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "分块上传ID",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/biz/{biz_id}/content/multipart/upload": {
+            "put": {
+                "consumes": [
+                    "text/plain"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "分块上传文件内容",
+                "operationId": "multipart_upload",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是应用配置项，则设置该应用ID",
+                        "name": "X-Bscp-App-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是模版配置项，则设置该模版空间ID",
+                        "name": "X-Bscp-Template-Space-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "上传文件内容的SHA256值",
+                        "name": "X-Bkapi-File-Content-Id",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "分块上传ID，由初始化分块上传接口返回",
+                        "name": "X-Bscp-Upload-Id",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "分块序号，从1开始",
+                        "name": "X-Bscp-Part-Num",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "$ref": "#/definitions/rest.OKResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/biz/{biz_id}/content/upload": {
             "put": {
                 "consumes": [
@@ -244,6 +494,274 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/repository.ObjectMetadata"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/kvs/export": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "kv相关"
+                ],
+                "summary": "导出服务的 kv（release_id 为 0 时导出未命名版本）",
+                "operationId": "export_kvs",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "环境ID",
+                        "name": "env_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "服务ID",
+                        "name": "app_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "版本ID，0 表示未命名版本",
+                        "name": "release_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "导出格式：json、yaml、xlsx、xml",
+                        "name": "format",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "导出的文件内容",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/variables/export": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "变量相关"
+                ],
+                "summary": "导出服务已命名版本的变量",
+                "operationId": "export_released_app_variables",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "环境ID",
+                        "name": "env_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "服务ID",
+                        "name": "app_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "版本ID",
+                        "name": "release_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "导出格式：json、yaml",
+                        "name": "format",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "导出的文件内容",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/variables/export": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "变量相关"
+                ],
+                "summary": "导出服务未命名版本的变量",
+                "operationId": "export_app_variables",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "环境ID",
+                        "name": "env_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "服务ID",
+                        "name": "app_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "导出格式：json、yaml",
+                        "name": "format",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "导出的文件内容",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/config/biz/{biz_id}/projects/{project_id}/variables/export": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "变量相关"
+                ],
+                "summary": "导出项目下的全局变量",
+                "operationId": "export_global_variables",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "导出格式：json、yaml",
+                        "name": "format",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "导出的文件内容",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/feature_flags": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "系统相关"
+                ],
+                "summary": "获取特性开关及资源限制配置（页面使用）",
+                "operationId": "get_ui_feature_flags",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "业务ID/业务标识",
+                        "name": "biz",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "成功获取特性开关列表",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.FeatureFlags"
                                         }
                                     }
                                 }
@@ -557,23 +1075,6 @@
                     }
                 }
             }
-        },
-        "/healthz": {
-            "get": {
-                "tags": [
-                    "Healthz"
-                ],
-                "summary": "Healthz 接口",
-                "operationId": "Healthz",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
         }
     },
     "definitions": {
@@ -595,6 +1096,23 @@
                 "tmplSetTmplCnt": {
                     "description": "TmplSetTmplCnt 单个模版套餐下允许创建的模版数，默认为2000",
                     "type": "integer"
+                }
+            }
+        },
+        "kit.User": {
+            "type": "object",
+            "properties": {
+                "avatar_url": {
+                    "type": "string"
+                },
+                "tenant_id": {
+                    "type": "string"
+                },
+                "time_zone": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
                 }
             }
         },

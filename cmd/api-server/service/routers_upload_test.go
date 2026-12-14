@@ -88,10 +88,20 @@ func newUploadRouter(a *recordAuthorizer) http.Handler {
 	upload := func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }
 	r := chi.NewRouter()
 	r.Route("/api/v1/biz/{biz_id}/content", func(r chi.Router) {
-		p.contentUploadRoutes(r, upload)
+		p.contentUploadRoutes(r, contentUploadHandlers{
+			upload:            upload,
+			initMultipart:     p.repo.InitMultipartUploadFile,
+			multipartUpload:   p.repo.MultipartUploadFile,
+			completeMultipart: p.repo.CompleteMultipartUploadFile,
+		})
 	})
 	r.Route("/api/v1/inner/biz/{biz_id}/content", func(r chi.Router) {
-		p.contentUploadRoutes(r, upload)
+		p.contentUploadRoutes(r, contentUploadHandlers{
+			upload:            upload,
+			initMultipart:     p.repo.InnerInitMultipartUploadFile,
+			multipartUpload:   p.repo.InnerMultipartUploadFile,
+			completeMultipart: p.repo.InnerCompleteMultipartUploadFile,
+		})
 	})
 	return r
 }

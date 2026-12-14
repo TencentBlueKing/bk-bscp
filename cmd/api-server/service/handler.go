@@ -62,6 +62,14 @@ func (p *proxy) LogoutHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // UserInfoHandler 鉴权后的用户信息接口
+// UserInfoHandler godoc
+//
+//	@Summary	获取当前登录用户信息
+//	@Tags		系统相关
+//	@Produce	json
+//	@Success	200	{object}	rest.OKResponse{data=kit.User}	"desc"
+//	@Router		/api/v1/auth/user/info [get]
+//	@ID			get_user_info
 func UserInfoHandler(w http.ResponseWriter, r *http.Request) {
 	k := kit.MustGetKit(r.Context())
 
@@ -90,6 +98,21 @@ type TrpcGoPlugin struct {
 	Enable           bool   `json:"enable"`
 	ModuleDomain     string `json:"module_domain"`
 	BscpModuleDomain string `json:"bscp_module_domain"`
+}
+
+// UIFeatureFlagsHandler 页面使用的特性开关接口。
+// 与 get_feature_flags 共用一个处理函数会使两个资源的 operationId 重复, 因此单独定义。
+// UIFeatureFlagsHandler godoc
+//
+//	@Summary	获取特性开关及资源限制配置（页面使用）
+//	@Tags		系统相关
+//	@Produce	json
+//	@Param		biz	query		string								false	"业务ID/业务标识"
+//	@Success	200	{object}	rest.OKResponse{data=FeatureFlags}	"成功获取特性开关列表"
+//	@Router		/api/v1/feature_flags [get]
+//	@ID			get_ui_feature_flags
+func (p *proxy) UIFeatureFlagsHandler(w http.ResponseWriter, r *http.Request) {
+	p.FeatureFlagsHandler(w, r)
 }
 
 // FeatureFlagsHandler 特性开关接口

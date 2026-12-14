@@ -1,0 +1,19 @@
+# 不公开的资源（operationId）：网关文档不展示，第三方应用不能申请权限，由网关管理员授权给 bscp UI SaaS 应用。
+# 用于只给 bscp 页面使用、不对第三方开放的资源，如不校验业务权限的跨业务统计接口。
+Auth_CheckPermission
+Config_CompareConfig
+Config_ConfigGenerateStatus
+Config_GetConfigDiff
+Config_GetConfigRenderResult
+Config_GetConfigView
+Config_ListConfigInstances
+Config_ListTaskBatch
+Config_OperateGenerateConfig
+Config_PreviewConfig
+Config_ProcessFilterOptions
+Config_RetryTasks
+Config_TaskFailureTasks
+Config_TaskStatistics
+get_ui_feature_flags
+get_user_info
+list_announcements

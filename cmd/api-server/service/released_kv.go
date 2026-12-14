@@ -116,6 +116,20 @@ func (xe *XMLExporter) Export() ([]byte, error) {
 }
 
 // Export is a method of kvService that handles the export functionality.
+// Export godoc
+//
+//	@Summary	导出服务的 kv（release_id 为 0 时导出未命名版本）
+//	@Tags		kv相关
+//	@Produce	json
+//	@Param		biz_id		path		int		true	"业务ID"
+//	@Param		project_id	path		int		true	"项目ID"
+//	@Param		env_id		path		int		true	"环境ID"
+//	@Param		app_id		path		int		true	"服务ID"
+//	@Param		release_id	path		int		true	"版本ID，0 表示未命名版本"
+//	@Param		format		query		string	true	"导出格式：json、yaml、xlsx、xml"
+//	@Success	200			{string}	string	"导出的文件内容"
+//	@Router		/api/v1/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/kvs/export [get]
+//	@ID			export_kvs
 func (m *kvService) Export(w http.ResponseWriter, r *http.Request) {
 
 	kt := kit.MustGetKit(r.Context())
