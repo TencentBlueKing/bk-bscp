@@ -91,7 +91,7 @@ export const getConfigTemplateDetail = (biz_id: string, config_template_id: numb
  * @param biz_id
  */
 export const getConfigTemplateVariable = (biz_id: string) =>
-  http.get(`/config/biz_id/${biz_id}/config_template/variable`).then((res) => res.data);
+  http.get(`/config/biz_id/${biz_id}/config_template_variables`).then((res) => res.data);
 
 /**
  * 绑定进程实例

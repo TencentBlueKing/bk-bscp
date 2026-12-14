@@ -3,8 +3,8 @@
 
 import unittest
 
-from inject_bk_gateway import (collect_operation_id_errors, filter_operations, inject_extensions,
-                               normalize_operation_ids)
+from inject_bk_gateway import (collect_operation_id_errors, collect_route_conflict_errors, collect_tag_errors,
+                               filter_operations, inject_extensions, normalize_operation_ids)
 
 
 def build_paths(routes):
@@ -222,6 +222,45 @@ class InjectExtensionsTest(unittest.TestCase):
         inject_extensions(paths, set())
 
         self.assertIs(paths["/api/v1/auth/user/info"]["get"]["x-bk-apigateway-resource"], explicit)
+
+
+class GatewayConflictTest(unittest.TestCase):
+
+    def test_report_static_segment_overlapping_param_segment(self):
+        paths = build_paths([
+            ("get", "/api/v1/config/biz_id/{bizId}/config_template/{configTemplateId}", "Config_GetConfigTemplate"),
+            ("get", "/api/v1/config/biz_id/{bizId}/config_template/variable", "Config_ConfigTemplateVariable"),
+            ("get", "/api/v1/config/biz/{bizId}/apps/{appId}/releases/{releaseId}/kvs/{key}", "Config_GetReleasedKv"),
+            ("get", "/api/v1/config/biz/{bizId}/apps/{appId}/releases/name/{name}/check", "Config_CheckReleaseName"),
+        ])
+
+        errors = collect_route_conflict_errors(paths)
+
+        self.assertEqual(len(errors), 2)
+        self.assertIn("Config_ConfigTemplateVariable", errors[0] + errors[1])
+        self.assertIn("Config_CheckReleaseName", errors[0] + errors[1])
+
+    def test_allow_distinct_segments_and_methods(self):
+        paths = build_paths([
+            ("get", "/api/v1/config/biz_id/{bizId}/config_template/{configTemplateId}", "Config_GetConfigTemplate"),
+            ("get", "/api/v1/config/biz_id/{bizId}/config_template_variables", "Config_ConfigTemplateVariable"),
+            ("get", "/api/v1/config/biz/{bizId}/apps/{appId}/config_items/{id}", "Config_GetConfigItem"),
+            ("post", "/api/v1/config/biz/{bizId}/apps/{appId}/config_items/list", "Config_ListConfigItems"),
+            ("get", "/api/v1/config/biz/{bizId}/apps/{appId}/config_items/{configItemId}/x", "Config_X"),
+        ])
+
+        self.assertEqual(collect_route_conflict_errors(paths), [])
+
+    def test_report_tags_differing_only_in_case(self):
+        paths = {
+            "/api/v1/auth/user/spaces": {"get": {"operationId": "list_user_spaces", "tags": ["auth"]}},
+            "/api/v1/auth/iam/permission/check": {"post": {"operationId": "Auth_CheckPermission", "tags": ["Auth"]}},
+            "/api/v1/config/biz/{bizId}/apps": {"get": {"operationId": "Config_ListApps", "tags": ["Config"]}},
+        }
+
+        self.assertEqual(collect_tag_errors(paths), ["标签只有大小写不同: Auth, auth"])
+        paths["/api/v1/auth/iam/permission/check"]["post"]["tags"] = ["auth"]
+        self.assertEqual(collect_tag_errors(paths), [])
 
 
 if __name__ == "__main__":

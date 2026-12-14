@@ -633,7 +633,7 @@ export const importFromHistoryVersion = (
   bizId: string,
   appId: number,
   params: { other_app_id: number; release_id: number },
-) => http.get(`/config/biz/${bizId}/apps/${appId}/config_items/compare_conflicts`, { params });
+) => http.get(`/config/biz/${bizId}/apps/${appId}/config_item_conflicts`, { params });
 
 /**
  * 从历史版本导入kv配置项
@@ -647,7 +647,7 @@ export const importKvFromHistoryVersion = (
   bizId: string,
   appId: number,
   params: { other_app_id: number; release_id: number },
-) => http.get(`/config/biz/${bizId}/apps/${appId}/kvs/compare_conflicts`, { params });
+) => http.get(`/config/biz/${bizId}/apps/${appId}/kv_conflicts`, { params });
 
 /**
  * 简单文本导入kv配置项

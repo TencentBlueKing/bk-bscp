@@ -7,17 +7,11 @@
 """
 
 import json
-import re
 import sys
 
 import yaml
 
-PATH_PARAM_PATTERN = re.compile(r"\{[^}]+\}")
 AUTH_KEYS = ("appVerifiedRequired", "userVerifiedRequired", "resourcePermissionRequired")
-
-
-def normalize_path(path):
-    return PATH_PARAM_PATTERN.sub("{}", path)
 
 
 def load_resources(paths):
@@ -30,8 +24,8 @@ def load_resources(paths):
             backend_path = (extensions.get("backend") or {}).get("path") or path
             auth = extensions.get("authConfig") or {}
             resources[config.get("operationId")] = {
-                "route": f"{method.upper()} {normalize_path(path)}",
-                "backend": normalize_path(backend_path),
+                "route": f"{method.upper()} {path}",
+                "backend": backend_path,
                 "isPublic": extensions.get("isPublic", True),
                 "auth": {key: auth.get(key) for key in AUTH_KEYS},
             }
@@ -70,6 +64,10 @@ def main(swagger_file, gateway_file):
     print(f"\n配置不一致（网关 -> 代码，导入后以代码为准）: {len(changed)}")
     for name, field, gateway_value, local_value in changed:
         print(f"  ~ {name} {field}: {gateway_value} -> {local_value}")
+    moved = [name for name, field, _, _ in changed if field == "route"]
+    if moved:
+        print(f"\n其中 {len(moved)} 个资源的请求路径有变化（包括只有路径参数名不同）。导入按路径匹配资源，"
+              f"会报资源名称重复，需先在网关上把这些资源的请求路径和后端路径改成代码中的写法: {', '.join(moved)}")
     return not (only_local or only_gateway or changed)
 
 

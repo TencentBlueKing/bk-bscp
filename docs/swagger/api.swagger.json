@@ -4819,7 +4819,7 @@
         ]
       }
     },
-    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/name/{name}/check": {
+    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/release_names/{name}/check": {
       "get": {
         "summary": "检测服务版本名",
         "operationId": "Config_CheckReleaseName2",
@@ -22896,7 +22896,7 @@
         ]
       }
     },
-    "/api/v1/config/biz/{bizId}/apps/{appId}/config_items/compare_conflicts": {
+    "/api/v1/config/biz/{bizId}/apps/{appId}/config_item_conflicts": {
       "get": {
         "summary": "文件服务以及和其他服务版本之间对比",
         "operationId": "Config_CompareConfigItemConflicts",
@@ -22969,7 +22969,7 @@
         ]
       }
     },
-    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/compare_conflicts": {
+    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_item_conflicts": {
       "get": {
         "summary": "文件服务以及和其他服务版本之间对比",
         "operationId": "Config_CompareConfigItemConflicts2",
@@ -23042,7 +23042,7 @@
         ]
       }
     },
-    "/api/v1/config/biz/{bizId}/apps/{appId}/kvs/compare_conflicts": {
+    "/api/v1/config/biz/{bizId}/apps/{appId}/kv_conflicts": {
       "get": {
         "summary": "键值服务以及和其他服务版本之间对比",
         "operationId": "Config_CompareKvConflicts",
@@ -23115,7 +23115,7 @@
         ]
       }
     },
-    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/compare_conflicts": {
+    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kv_conflicts": {
       "get": {
         "summary": "键值服务以及和其他服务版本之间对比",
         "operationId": "Config_CompareKvConflicts2",
@@ -25214,7 +25214,7 @@
         ]
       }
     },
-    "/api/v1/config/biz_id/{bizId}/config_template/variable": {
+    "/api/v1/config/biz_id/{bizId}/config_template_variables": {
       "get": {
         "summary": "配置模板变量",
         "operationId": "Config_ConfigTemplateVariable",
