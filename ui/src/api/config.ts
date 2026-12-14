@@ -834,7 +834,7 @@ export const importFromHistoryVersion = (
   projectId: string,
   envId: string,
   params: { other_app_id: number; release_id: number },
-) => http.get(`/config/biz/${bizId}/projects/${projectId}/envs/${envId}/apps/${appId}/config_items/compare_conflicts`, { params });
+) => http.get(`/config/biz/${bizId}/projects/${projectId}/envs/${envId}/apps/${appId}/config_item_conflicts`, { params });
 
 /**
  * 从历史版本导入kv配置项
@@ -852,7 +852,7 @@ export const importKvFromHistoryVersion = (
   projectId: string,
   envId: string,
   params: { other_app_id: number; release_id: number },
-) => http.get(`/config/biz/${bizId}/projects/${projectId}/envs/${envId}/apps/${appId}/kvs/compare_conflicts`, { params });
+) => http.get(`/config/biz/${bizId}/projects/${projectId}/envs/${envId}/apps/${appId}/kv_conflicts`, { params });
 
 /**
  * 简单文本导入kv配置项
@@ -910,7 +910,7 @@ export const importKvFormYaml = (bizId: string, appId: number, projectId: string
  * @returns
  */
 export const createVersionNameCheck = (bizId: string, appId: number, projectId: string, envId: string, name: string) =>
-  http.get(`/config/biz/${bizId}/projects/${projectId}/envs/${envId}/apps/${appId}/releases/name/${name}/check`);
+  http.get(`/config/biz/${bizId}/projects/${projectId}/envs/${envId}/apps/${appId}/release_names/${name}/check`);
 
 /**
  * 从配置模板导入配置文件

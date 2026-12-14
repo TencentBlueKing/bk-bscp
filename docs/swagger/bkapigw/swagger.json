@@ -44,7 +44,7 @@
     "/api/v1/auth/iam/permission/check": {
       "post": {
         "tags": [
-          "Auth"
+          "auth"
         ],
         "summary": "权限中心权限检测",
         "operationId": "Auth_CheckPermission",
@@ -2009,6 +2009,84 @@
         }
       }
     },
+    "/api/v1/config/biz/{bizId}/apps/{appId}/config_item_conflicts": {
+      "get": {
+        "tags": [
+          "Config"
+        ],
+        "summary": "文件服务以及和其他服务版本之间对比",
+        "operationId": "Config_CompareConfigItemConflicts",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "业务ID",
+            "name": "bizId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "服务ID",
+            "name": "appId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "服务版本ID",
+            "name": "releaseId",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "需对比其他的服务ID",
+            "name": "otherAppId",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "项目ID",
+            "name": "projectId",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "环境ID",
+            "name": "envId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsCompareConfigItemConflictsResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "x-bk-apigateway-resource": {
+          "isPublic": true,
+          "allowApplyPermission": true,
+          "authConfig": {
+            "appVerifiedRequired": true,
+            "userVerifiedRequired": true,
+            "resourcePermissionRequired": true
+          }
+        }
+      }
+    },
     "/api/v1/config/biz/{bizId}/apps/{appId}/config_items": {
       "put": {
         "tags": [
@@ -2161,84 +2239,6 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/pbcsBatchDeleteResp"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "x-bk-apigateway-resource": {
-          "isPublic": true,
-          "allowApplyPermission": true,
-          "authConfig": {
-            "appVerifiedRequired": true,
-            "userVerifiedRequired": true,
-            "resourcePermissionRequired": true
-          }
-        }
-      }
-    },
-    "/api/v1/config/biz/{bizId}/apps/{appId}/config_items/compare_conflicts": {
-      "get": {
-        "tags": [
-          "Config"
-        ],
-        "summary": "文件服务以及和其他服务版本之间对比",
-        "operationId": "Config_CompareConfigItemConflicts",
-        "parameters": [
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "业务ID",
-            "name": "bizId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "服务ID",
-            "name": "appId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "服务版本ID",
-            "name": "releaseId",
-            "in": "query"
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "需对比其他的服务ID",
-            "name": "otherAppId",
-            "in": "query"
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "项目ID",
-            "name": "projectId",
-            "in": "query"
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "环境ID",
-            "name": "envId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/pbcsCompareConfigItemConflictsResp"
             }
           },
           "default": {
@@ -2517,6 +2517,84 @@
         }
       }
     },
+    "/api/v1/config/biz/{bizId}/apps/{appId}/kv_conflicts": {
+      "get": {
+        "tags": [
+          "Config"
+        ],
+        "summary": "键值服务以及和其他服务版本之间对比",
+        "operationId": "Config_CompareKvConflicts",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "业务ID",
+            "name": "bizId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "服务ID",
+            "name": "appId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "服务版本ID",
+            "name": "releaseId",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "其他服务ID",
+            "name": "otherAppId",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "项目ID",
+            "name": "projectId",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "环境ID",
+            "name": "envId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsCompareKvConflictsResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "x-bk-apigateway-resource": {
+          "isPublic": true,
+          "allowApplyPermission": true,
+          "authConfig": {
+            "appVerifiedRequired": true,
+            "userVerifiedRequired": true,
+            "resourcePermissionRequired": true
+          }
+        }
+      }
+    },
     "/api/v1/config/biz/{bizId}/apps/{appId}/kvs": {
       "put": {
         "tags": [
@@ -2727,84 +2805,6 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/pbcsBatchUnDeleteKvResp"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "x-bk-apigateway-resource": {
-          "isPublic": true,
-          "allowApplyPermission": true,
-          "authConfig": {
-            "appVerifiedRequired": true,
-            "userVerifiedRequired": true,
-            "resourcePermissionRequired": true
-          }
-        }
-      }
-    },
-    "/api/v1/config/biz/{bizId}/apps/{appId}/kvs/compare_conflicts": {
-      "get": {
-        "tags": [
-          "Config"
-        ],
-        "summary": "键值服务以及和其他服务版本之间对比",
-        "operationId": "Config_CompareKvConflicts",
-        "parameters": [
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "业务ID",
-            "name": "bizId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "服务ID",
-            "name": "appId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "服务版本ID",
-            "name": "releaseId",
-            "in": "query"
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "其他服务ID",
-            "name": "otherAppId",
-            "in": "query"
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "项目ID",
-            "name": "projectId",
-            "in": "query"
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "环境ID",
-            "name": "envId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/pbcsCompareKvConflictsResp"
             }
           },
           "default": {
@@ -9710,6 +9710,86 @@
         }
       }
     },
+    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_item_conflicts": {
+      "get": {
+        "tags": [
+          "Config"
+        ],
+        "summary": "文件服务以及和其他服务版本之间对比",
+        "operationId": "Config_Env_CompareConfigItemConflicts",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "业务ID",
+            "name": "bizId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "项目ID",
+            "name": "projectId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "环境ID",
+            "name": "envId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "服务ID",
+            "name": "appId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "服务版本ID",
+            "name": "releaseId",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "需对比其他的服务ID",
+            "name": "otherAppId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsCompareConfigItemConflictsResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "x-bk-apigateway-resource": {
+          "isPublic": true,
+          "allowApplyPermission": true,
+          "authConfig": {
+            "appVerifiedRequired": true,
+            "userVerifiedRequired": true,
+            "resourcePermissionRequired": true
+          }
+        }
+      }
+    },
     "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items": {
       "put": {
         "tags": [
@@ -9984,86 +10064,6 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/pbcsBatchUnDeleteConfigItemResp"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "x-bk-apigateway-resource": {
-          "isPublic": true,
-          "allowApplyPermission": true,
-          "authConfig": {
-            "appVerifiedRequired": true,
-            "userVerifiedRequired": true,
-            "resourcePermissionRequired": true
-          }
-        }
-      }
-    },
-    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/compare_conflicts": {
-      "get": {
-        "tags": [
-          "Config"
-        ],
-        "summary": "文件服务以及和其他服务版本之间对比",
-        "operationId": "Config_Env_CompareConfigItemConflicts",
-        "parameters": [
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "业务ID",
-            "name": "bizId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "项目ID",
-            "name": "projectId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "环境ID",
-            "name": "envId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "服务ID",
-            "name": "appId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "服务版本ID",
-            "name": "releaseId",
-            "in": "query"
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "需对比其他的服务ID",
-            "name": "otherAppId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/pbcsCompareConfigItemConflictsResp"
             }
           },
           "default": {
@@ -10688,6 +10688,86 @@
         }
       }
     },
+    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kv_conflicts": {
+      "get": {
+        "tags": [
+          "Config"
+        ],
+        "summary": "键值服务以及和其他服务版本之间对比",
+        "operationId": "Config_Env_CompareKvConflicts",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "业务ID",
+            "name": "bizId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "项目ID",
+            "name": "projectId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "环境ID",
+            "name": "envId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "服务ID",
+            "name": "appId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "服务版本ID",
+            "name": "releaseId",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "其他服务ID",
+            "name": "otherAppId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsCompareKvConflictsResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "x-bk-apigateway-resource": {
+          "isPublic": true,
+          "allowApplyPermission": true,
+          "authConfig": {
+            "appVerifiedRequired": true,
+            "userVerifiedRequired": true,
+            "resourcePermissionRequired": true
+          }
+        }
+      }
+    },
     "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs": {
       "put": {
         "tags": [
@@ -10962,86 +11042,6 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/pbcsBatchUnDeleteKvResp"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "x-bk-apigateway-resource": {
-          "isPublic": true,
-          "allowApplyPermission": true,
-          "authConfig": {
-            "appVerifiedRequired": true,
-            "userVerifiedRequired": true,
-            "resourcePermissionRequired": true
-          }
-        }
-      }
-    },
-    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/compare_conflicts": {
-      "get": {
-        "tags": [
-          "Config"
-        ],
-        "summary": "键值服务以及和其他服务版本之间对比",
-        "operationId": "Config_Env_CompareKvConflicts",
-        "parameters": [
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "业务ID",
-            "name": "bizId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "项目ID",
-            "name": "projectId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "环境ID",
-            "name": "envId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "服务ID",
-            "name": "appId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "服务版本ID",
-            "name": "releaseId",
-            "in": "query"
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "其他服务ID",
-            "name": "otherAppId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/pbcsCompareKvConflictsResp"
             }
           },
           "default": {
@@ -11894,6 +11894,79 @@
         }
       }
     },
+    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/release_names/{name}/check": {
+      "get": {
+        "tags": [
+          "Config"
+        ],
+        "summary": "检测服务版本名",
+        "operationId": "Config_Env_CheckReleaseName",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "业务ID",
+            "name": "bizId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "项目ID",
+            "name": "projectId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "环境ID",
+            "name": "envId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "服务ID",
+            "name": "appId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "服务版本名",
+            "name": "name",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsCheckReleaseNameResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "x-bk-apigateway-resource": {
+          "isPublic": true,
+          "allowApplyPermission": true,
+          "authConfig": {
+            "appVerifiedRequired": true,
+            "userVerifiedRequired": true,
+            "resourcePermissionRequired": true
+          }
+        }
+      }
+    },
     "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases": {
       "get": {
         "tags": [
@@ -12045,79 +12118,6 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/pbcsCreateReleaseResp"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "x-bk-apigateway-resource": {
-          "isPublic": true,
-          "allowApplyPermission": true,
-          "authConfig": {
-            "appVerifiedRequired": true,
-            "userVerifiedRequired": true,
-            "resourcePermissionRequired": true
-          }
-        }
-      }
-    },
-    "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/name/{name}/check": {
-      "get": {
-        "tags": [
-          "Config"
-        ],
-        "summary": "检测服务版本名",
-        "operationId": "Config_Env_CheckReleaseName",
-        "parameters": [
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "业务ID",
-            "name": "bizId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "项目ID",
-            "name": "projectId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "环境ID",
-            "name": "envId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "服务ID",
-            "name": "appId",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "string",
-            "description": "服务版本名",
-            "name": "name",
-            "in": "path",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/pbcsCheckReleaseNameResp"
             }
           },
           "default": {
@@ -23857,48 +23857,6 @@
         }
       }
     },
-    "/api/v1/config/biz_id/{bizId}/config_template/variable": {
-      "get": {
-        "tags": [
-          "Config"
-        ],
-        "summary": "配置模板变量",
-        "operationId": "Config_ConfigTemplateVariable",
-        "parameters": [
-          {
-            "type": "integer",
-            "format": "int64",
-            "description": "业务ID",
-            "name": "bizId",
-            "in": "path",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/pbcsConfigTemplateVariableResp"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "x-bk-apigateway-resource": {
-          "isPublic": true,
-          "allowApplyPermission": true,
-          "authConfig": {
-            "appVerifiedRequired": true,
-            "userVerifiedRequired": true,
-            "resourcePermissionRequired": true
-          }
-        }
-      }
-    },
     "/api/v1/config/biz_id/{bizId}/config_template/{configTemplateId}": {
       "get": {
         "tags": [
@@ -24199,6 +24157,48 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/pbcsListConfigTemplateRevisionsResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "x-bk-apigateway-resource": {
+          "isPublic": true,
+          "allowApplyPermission": true,
+          "authConfig": {
+            "appVerifiedRequired": true,
+            "userVerifiedRequired": true,
+            "resourcePermissionRequired": true
+          }
+        }
+      }
+    },
+    "/api/v1/config/biz_id/{bizId}/config_template_variables": {
+      "get": {
+        "tags": [
+          "Config"
+        ],
+        "summary": "配置模板变量",
+        "operationId": "Config_ConfigTemplateVariable",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "业务ID",
+            "name": "bizId",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsConfigTemplateVariableResp"
             }
           },
           "default": {

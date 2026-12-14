@@ -193,6 +193,46 @@ def collect_operation_id_errors(paths):
     return errors
 
 
+def is_path_param(segment):
+    return segment.startswith("{") and segment.endswith("}")
+
+
+def routes_overlap(path_a, path_b):
+    """同一请求能否同时匹配两条路径：段数相同，每段要么相同，要么至少一边是参数，且存在静态段对参数段。"""
+    segments_a, segments_b = path_a.strip("/").split("/"), path_b.strip("/").split("/")
+    if len(segments_a) != len(segments_b):
+        return False
+    mixed = False
+    for a, b in zip(segments_a, segments_b):
+        if is_path_param(a) and is_path_param(b):
+            continue
+        if is_path_param(a) or is_path_param(b):
+            mixed = True
+        elif a != b:
+            return False
+    return mixed
+
+
+def collect_route_conflict_errors(paths):
+    """网关（APISIX radixtree）对都带参数的路径按路径长度而不是静态段优先匹配，并会把能同时匹配的两条路径判为重复资源。"""
+    routes = [(method.upper(), path, config.get("operationId")) for path, method, config in iter_operations(paths)]
+    errors = []
+    for i, (method_a, path_a, op_a) in enumerate(routes):
+        for method_b, path_b, op_b in routes[i + 1:]:
+            if method_a == method_b and routes_overlap(path_a, path_b):
+                errors.append(f"{method_a} {path_a} ({op_a}) 与 {path_b} ({op_b})")
+    return errors
+
+
+def collect_tag_errors(paths):
+    """网关不允许只有大小写不同的标签。"""
+    variants = {}
+    for _, _, config in iter_operations(paths):
+        for tag in config.get("tags") or []:
+            variants.setdefault(tag.lower(), set()).add(tag)
+    return [f"标签只有大小写不同: {', '.join(sorted(tags))}" for tags in variants.values() if len(tags) > 1]
+
+
 def collect_path_errors(paths):
     """校验注入结果中的路径能否被蓝鲸网关接受。未显式配置 backend 时，网关以前端路径作为后端路径。"""
     errors = []
@@ -257,6 +297,23 @@ def inject_bk_gateway_config(file_path):
             print(f"  - {error}")
         print("同一 rpc 的多个绑定需在 inner、项目、环境维度上可区分，请调整 proto 中的绑定路径；"
               "超长时请缩短 rpc 名或在 RPC_ABBREVIATIONS 中补充缩写。")
+        return False
+
+    errors = collect_route_conflict_errors(paths)
+    if errors:
+        print(f"校验失败, {file_path} 中存在 {len(errors)} 组网关会判为重复的路径, 已跳过写入:")
+        for error in errors:
+            print(f"  - {error}")
+        print("请修改 proto 中的绑定路径，让静态段不与另一条路径的参数段落在同一位置（如 config_items/compare_conflicts "
+              "与 config_items/{id} 冲突，改为 config_item_conflicts）。")
+        return False
+
+    errors = collect_tag_errors(paths)
+    if errors:
+        print(f"校验失败, {file_path} 中存在 {len(errors)} 组网关不接受的标签, 已跳过写入:")
+        for error in errors:
+            print(f"  - {error}")
+        print("请统一 proto 中 openapiv2_operation 的 tags 或 swag 注解的 @Tags。")
         return False
 
     try:

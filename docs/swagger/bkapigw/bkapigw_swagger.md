@@ -51,10 +51,10 @@
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/clients/version_statistics | [Config_ClientVersionStatistics](#config-client-version-statistics) | 客户端组件版本统计 |
 | GET | /api/v1/config/biz_id/{bizId}/sync/sync_status | [Config_CmdbGseStatus](#config-cmdb-gse-status) | 获取同步的状态 |
 | POST | /api/v1/config/biz_id/{bizId}/config_instances/compare | [Config_CompareConfig](#config-compare-config) | 配置对比 |
-| GET | /api/v1/config/biz/{bizId}/apps/{appId}/config_items/compare_conflicts | [Config_CompareConfigItemConflicts](#config-compare-config-item-conflicts) | 文件服务以及和其他服务版本之间对比 |
-| GET | /api/v1/config/biz/{bizId}/apps/{appId}/kvs/compare_conflicts | [Config_CompareKvConflicts](#config-compare-kv-conflicts) | 键值服务以及和其他服务版本之间对比 |
+| GET | /api/v1/config/biz/{bizId}/apps/{appId}/config_item_conflicts | [Config_CompareConfigItemConflicts](#config-compare-config-item-conflicts) | 文件服务以及和其他服务版本之间对比 |
+| GET | /api/v1/config/biz/{bizId}/apps/{appId}/kv_conflicts | [Config_CompareKvConflicts](#config-compare-kv-conflicts) | 键值服务以及和其他服务版本之间对比 |
 | POST | /api/v1/config/biz_id/{bizId}/config_generate/status | [Config_ConfigGenerateStatus](#config-config-generate-status) | 配置生成状态 |
-| GET | /api/v1/config/biz_id/{bizId}/config_template/variable | [Config_ConfigTemplateVariable](#config-config-template-variable) | 配置模板变量 |
+| GET | /api/v1/config/biz_id/{bizId}/config_template_variables | [Config_ConfigTemplateVariable](#config-config-template-variable) | 配置模板变量 |
 | POST | /api/v1/config/create/app/app/biz_id/{bizId} | [Config_CreateApp](#config-create-app) | 创建服务 |
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/template_bindings | [Config_CreateAppTemplateBinding](#config-create-app-template-binding) | 创建绑定服务的模板(暂无用到) |
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/client_querys | [Config_CreateClientQuery](#config-create-client-query) | 创建客户端查询条件 |
@@ -105,7 +105,7 @@
 | PUT | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs | [Config_Env_BatchUpsertKvs](#config-env-batch-upsert-kvs) | 批量创建或更新键值配置项 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings/conflict_check | [Config_Env_CheckAppTemplateBinding](#config-env-check-app-template-binding) | 检测服务绑定的模板套餐 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys/check_exists | [Config_Env_CheckClientQueryName](#config-env-check-client-query-name) | 检测客户端查询条件名 |
-| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/name/{name}/check | [Config_Env_CheckReleaseName](#config-env-check-release-name) | 检测服务版本名 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/release_names/{name}/check | [Config_Env_CheckReleaseName](#config-env-check-release-name) | 检测服务版本名 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/annotation_statistics | [Config_Env_ClientAnnotationStatistics](#config-env-client-annotation-statistics) | 客户端附加信息统计 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/config_version_statistics | [Config_Env_ClientConfigVersionStatistics](#config-env-client-config-version-statistics) | 客户端配置版本统计 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/label_statistics | [Config_Env_ClientLabelStatistics](#config-env-client-label-statistics) | 客户端标签统计 |
@@ -114,8 +114,8 @@
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/specific_failed_reason | [Config_Env_ClientSpecificFailedReason](#config-env-client-specific-failed-reason) | 获取客户端失败原因 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/clients/version_statistics | [Config_Env_ClientVersionStatistics](#config-env-client-version-statistics) | 客户端组件版本统计 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/clone | [Config_Env_CloneApp](#config-env-clone-app) | 克隆服务 |
-| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/compare_conflicts | [Config_Env_CompareConfigItemConflicts](#config-env-compare-config-item-conflicts) | 文件服务以及和其他服务版本之间对比 |
-| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/compare_conflicts | [Config_Env_CompareKvConflicts](#config-env-compare-kv-conflicts) | 键值服务以及和其他服务版本之间对比 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_item_conflicts | [Config_Env_CompareConfigItemConflicts](#config-env-compare-config-item-conflicts) | 文件服务以及和其他服务版本之间对比 |
+| GET | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kv_conflicts | [Config_Env_CompareKvConflicts](#config-env-compare-kv-conflicts) | 键值服务以及和其他服务版本之间对比 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps | [Config_Env_CreateApp](#config-env-create-app) | 创建服务 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/template_bindings | [Config_Env_CreateAppTemplateBinding](#config-env-create-app-template-binding) | 创建绑定服务的模板(暂无用到) |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/client_querys | [Config_Env_CreateClientQuery](#config-env-create-client-query) | 创建客户端查询条件 |
@@ -2132,7 +2132,7 @@ Content-Type: application/json
 ### <span id="config-compare-config-item-conflicts"></span> 文件服务以及和其他服务版本之间对比 (*Config_CompareConfigItemConflicts*)
 
 ```
-GET /api/v1/config/biz/{bizId}/apps/{appId}/config_items/compare_conflicts
+GET /api/v1/config/biz/{bizId}/apps/{appId}/config_item_conflicts
 ```
 
 #### 输入参数
@@ -2154,7 +2154,7 @@ GET /api/v1/config/biz/{bizId}/apps/{appId}/config_items/compare_conflicts
 #### 输入示例
 
 ```bash
-GET /api/v1/config/biz/{bizId}/apps/{appId}/config_items/compare_conflicts HTTP/1.1
+GET /api/v1/config/biz/{bizId}/apps/{appId}/config_item_conflicts HTTP/1.1
 Content-Type: application/json
 
 
@@ -2169,7 +2169,7 @@ Content-Type: application/json
 ### <span id="config-compare-kv-conflicts"></span> 键值服务以及和其他服务版本之间对比 (*Config_CompareKvConflicts*)
 
 ```
-GET /api/v1/config/biz/{bizId}/apps/{appId}/kvs/compare_conflicts
+GET /api/v1/config/biz/{bizId}/apps/{appId}/kv_conflicts
 ```
 
 #### 输入参数
@@ -2191,7 +2191,7 @@ GET /api/v1/config/biz/{bizId}/apps/{appId}/kvs/compare_conflicts
 #### 输入示例
 
 ```bash
-GET /api/v1/config/biz/{bizId}/apps/{appId}/kvs/compare_conflicts HTTP/1.1
+GET /api/v1/config/biz/{bizId}/apps/{appId}/kv_conflicts HTTP/1.1
 Content-Type: application/json
 
 
@@ -2241,7 +2241,7 @@ Content-Type: application/json
 ### <span id="config-config-template-variable"></span> 配置模板变量 (*Config_ConfigTemplateVariable*)
 
 ```
-GET /api/v1/config/biz_id/{bizId}/config_template/variable
+GET /api/v1/config/biz_id/{bizId}/config_template_variables
 ```
 
 #### 输入参数
@@ -2258,7 +2258,7 @@ GET /api/v1/config/biz_id/{bizId}/config_template/variable
 #### 输入示例
 
 ```bash
-GET /api/v1/config/biz_id/{bizId}/config_template/variable HTTP/1.1
+GET /api/v1/config/biz_id/{bizId}/config_template_variables HTTP/1.1
 Content-Type: application/json
 
 
@@ -4412,7 +4412,7 @@ Content-Type: application/json
 ### <span id="config-env-check-release-name"></span> 检测服务版本名 (*Config_Env_CheckReleaseName*)
 
 ```
-GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/name/{name}/check
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/release_names/{name}/check
 ```
 
 #### 输入参数
@@ -4433,7 +4433,7 @@ GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/re
 #### 输入示例
 
 ```bash
-GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/name/{name}/check HTTP/1.1
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/release_names/{name}/check HTTP/1.1
 Content-Type: application/json
 
 
@@ -5054,7 +5054,7 @@ Content-Type: application/json
 ### <span id="config-env-compare-config-item-conflicts"></span> 文件服务以及和其他服务版本之间对比 (*Config_Env_CompareConfigItemConflicts*)
 
 ```
-GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/compare_conflicts
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_item_conflicts
 ```
 
 #### 输入参数
@@ -5076,7 +5076,7 @@ GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/co
 #### 输入示例
 
 ```bash
-GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/compare_conflicts HTTP/1.1
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_item_conflicts HTTP/1.1
 Content-Type: application/json
 
 
@@ -5091,7 +5091,7 @@ Content-Type: application/json
 ### <span id="config-env-compare-kv-conflicts"></span> 键值服务以及和其他服务版本之间对比 (*Config_Env_CompareKvConflicts*)
 
 ```
-GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/compare_conflicts
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kv_conflicts
 ```
 
 #### 输入参数
@@ -5113,7 +5113,7 @@ GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kv
 #### 输入示例
 
 ```bash
-GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/compare_conflicts HTTP/1.1
+GET /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kv_conflicts HTTP/1.1
 Content-Type: application/json
 
 
