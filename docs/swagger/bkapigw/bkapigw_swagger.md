@@ -10477,7 +10477,8 @@ POST /api/v1/inner/config/biz_id/{bizId}/config_template/{configTemplateId}/revi
 | bizId | int64 (formatted integer) | ✓ | 业务ID |
 | configTemplateId | int64 (formatted integer) | ✓ | 配置模板ID |
 | all | boolean |  | 是否获取所有 |
-| latest | boolean |  | 只返回最新创建的版本，即生成、检查、下发实际使用的版本。为 true 时忽略 search、start、limit、all |
+| latest | boolean |  | 只返回最新正式版本（排除草稿），即生成、检查、下发实际使用的版本。只有草稿、还没有正式版本时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 draft 同时为 true |
+| draft | boolean |  | 只返回当前草稿版本。草稿不参与生成、检查、下发，没有草稿时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 latest 同时为 true |
 | limit | int64 (formatted integer) |  | 每页条数 |
 | search | [interface{}](#interface) |  | 搜索 |
 | start | int64 (formatted integer) |  | 当前页码 |
@@ -10496,6 +10497,7 @@ Content-Type: application/json
 
 {
   "all": false,
+  "draft": false,
   "latest": false,
   "limit": 0,
   "search": {},
@@ -11940,7 +11942,8 @@ POST /api/v1/config/biz_id/{bizId}/config_template/{configTemplateId}/revisions
 | bizId | int64 (formatted integer) | ✓ | 业务ID |
 | configTemplateId | int64 (formatted integer) | ✓ | 配置模板ID |
 | all | boolean |  | 是否获取所有 |
-| latest | boolean |  | 只返回最新创建的版本，即生成、检查、下发实际使用的版本。为 true 时忽略 search、start、limit、all |
+| latest | boolean |  | 只返回最新正式版本（排除草稿），即生成、检查、下发实际使用的版本。只有草稿、还没有正式版本时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 draft 同时为 true |
+| draft | boolean |  | 只返回当前草稿版本。草稿不参与生成、检查、下发，没有草稿时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 latest 同时为 true |
 | limit | int64 (formatted integer) |  | 每页条数 |
 | search | [interface{}](#interface) |  | 搜索 |
 | start | int64 (formatted integer) |  | 当前页码 |
@@ -11959,6 +11962,7 @@ Content-Type: application/json
 
 {
   "all": false,
+  "draft": false,
   "latest": false,
   "limit": 0,
   "search": {},
@@ -21074,7 +21078,8 @@ Content-Type: application/json
 | Name | Type | Go type | Required | Default | Description | Example |
 |------|------|---------|:--------:| ------- |-------------|---------|
 | all | boolean| `bool` |  | | 是否获取所有 |  |
-| latest | boolean| `bool` |  | | 只返回最新创建的版本，即生成、检查、下发实际使用的版本。为 true 时忽略 search、start、limit、all |  |
+| latest | boolean| `bool` |  | | 只返回最新正式版本（排除草稿），即生成、检查、下发实际使用的版本。只有草稿、还没有正式版本时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 draft 同时为 true |  |
+| draft | boolean| `bool` |  | | 只返回当前草稿版本。草稿不参与生成、检查、下发，没有草稿时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 latest 同时为 true |  |
 | limit | int64 (formatted integer)| `int64` |  | | 每页条数 |  |
 | search | [interface{}](#interface)| `interface{}` |  | | 搜索 |  |
 | start | int64 (formatted integer)| `int64` |  | | 当前页码 |  |
