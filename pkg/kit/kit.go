@@ -209,7 +209,8 @@ type Kit struct {
 	// Lang is request language
 	Lang string
 
-	// OperateWay is request from web header
+	// OperateWay is request from web header, only for audit display.
+	// NOTE: it is set by the caller and may be empty, never use it to decide whether a call is internal.
 	OperateWay string
 
 	// AppCode is app code.

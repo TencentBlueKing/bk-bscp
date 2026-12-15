@@ -16,7 +16,6 @@ package crontab
 import (
 	"context"
 	"errors"
-	"strings"
 	"sync"
 	"time"
 
@@ -138,16 +137,10 @@ func (c *SyncTicketStatus) processTicket(kit *kit.Kit, strategy *table.Strategy)
 	return c.handleApprove(kit, strategy)
 }
 
-// handleApprove 统一处理审批逻辑
+// handleApprove 统一处理审批逻辑。
+// 工单状态（通过/驳回/撤销/结束）与审批结论都由内部同步入口回查 ITSM 后决定，
+// 这里只负责定位发布单，避免两处判断逻辑不一致。
 func (c *SyncTicketStatus) handleApprove(kit *kit.Kit, strategy *table.Strategy) error {
-	approveReq := &pbds.ApproveReq{
-		BizId:         strategy.Attachment.BizID,
-		AppId:         strategy.Attachment.AppID,
-		ReleaseId:     strategy.Spec.ReleaseID,
-		PublishStatus: string(table.PendingPublish),
-		StrategyId:    strategy.ID,
-	}
-
 	app, err := c.set.App().GetByID(kit, strategy.Attachment.AppID)
 	if err != nil {
 		logs.Errorf("get app failed: %s", err.Error())
@@ -158,52 +151,18 @@ func (c *SyncTicketStatus) handleApprove(kit *kit.Kit, strategy *table.Strategy)
 		return errors.New("app not found")
 	}
 
-	approveReq.ProjectId = app.ProjID
-	approveReq.EnvId = app.EnvID
-
-	// itsm v4 获取active key, v2 使用state_id
-	activeKey := ""
-	if cc.DataService().ITSM.EnableV4 {
-		stateIDKey := itsm.BuildStateIDKey(kit.TenantID, table.ApproveType(strategy.Spec.ApproveType))
-		itsmSign, errC := c.set.Config().GetConfig(kit, stateIDKey)
-		if errC != nil {
-			logs.Errorf("get itsm config failed: %s", errC.Error())
-			return errC
-		}
-		activeKey = itsmSign.Value
+	approveReq := &pbds.ApproveReq{
+		BizId:         strategy.Attachment.BizID,
+		AppId:         strategy.Attachment.AppID,
+		ReleaseId:     strategy.Spec.ReleaseID,
+		PublishStatus: string(table.PendingPublish),
+		StrategyId:    strategy.ID,
+		ProjectId:     app.ProjID,
+		EnvId:         app.EnvID,
 	}
 
-	// 调用ITSM获取审批结果
-	approveResult, err := c.itsm.GetApproveResult(kit.Ctx, api.GetApproveResultReq{
-		TicketID:    strategy.Spec.ItsmTicketSn,
-		ActivityKey: activeKey,
-		StateID:     strategy.Spec.ItsmTicketStateID,
-	})
-	if err != nil {
-		logs.Errorf("get itsm approve result failed, err=%v, rid=%s", err, kit.Rid)
-		return err
-	}
-	logs.Infof("itsm approve result: %v", approveResult)
-
-	if approveResult.Result == nil {
-		logs.Warnf("itsm state is in processing, ticket %s", strategy.Spec.ItsmTicketSn)
-		return nil
-	}
-
-	if *approveResult.Result {
-		// 通过
-		approveReq.PublishStatus = string(table.PendingPublish)
-		approveReq.ApprovedBy = approveResult.PassUsers
-	} else {
-		// 拒绝
-		approveReq.PublishStatus = string(table.RejectedApproval)
-		approveReq.ApprovedBy = approveResult.RejectUsers
-		approveReq.Reason = strings.Join(approveResult.Reasons, ",")
-	}
-
-	logs.Infof("itsm approve req: %v", approveReq)
-	_, err = c.srv.Approve(kit.Ctx, approveReq)
-	if err != nil {
+	// 定时同步属于系统内部调用，走独立入口，审批结论由该入口重新回查 ITSM 确认
+	if _, err = c.srv.ApproveByItsm(kit.Ctx, approveReq); err != nil {
 		logs.Errorf("approve failed, err=%v, rid=%s", err, kit.Rid)
 		return err
 	}

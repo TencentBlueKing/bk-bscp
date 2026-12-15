@@ -125,7 +125,7 @@ func importApproveService(kt *kit.Kit, catalogID uint32, services []v2.Service) 
 	}
 	stringBuffer := &strings.Builder{}
 	if err = tmpl.Execute(stringBuffer, map[string]string{
-		"BCSPGateway": cc.DataService().ITSM.BscpGateway,
+		"BCSPGateway": strings.TrimRight(cc.DataService().ITSM.BscpGateway, "/"),
 		"BkAppCode":   cc.DataService().Esb.AppCode,
 		"BkAppSecret": cc.DataService().Esb.AppSecret,
 	}); err != nil {
@@ -156,6 +156,7 @@ func importApproveService(kt *kit.Kit, catalogID uint32, services []v2.Service) 
 		if err != nil {
 			return err
 		}
+		fmt.Printf("import itsm approve service success, serviceID: %d\n", serviceID)
 	} else {
 		err = v2.UpdateService(kt.Ctx, v2.UpdateServiceReq{
 			ID:               serviceID,
@@ -164,6 +165,7 @@ func importApproveService(kt *kit.Kit, catalogID uint32, services []v2.Service) 
 		if err != nil {
 			return err
 		}
+		fmt.Printf("update itsm approve service success, serviceID: %d\n", serviceID)
 	}
 
 	workflowId, err := v2.GetWorkflowByService(kt.Ctx, serviceID)

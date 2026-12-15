@@ -545,9 +545,9 @@ type ConfigClient interface {
 	GenerateReleaseAndPublish(ctx context.Context, in *GenerateReleaseAndPublishReq, opts ...grpc.CallOption) (*PublishResp, error)
 	// 上线服务版本
 	SubmitPublishApprove(ctx context.Context, in *SubmitPublishApproveReq, opts ...grpc.CallOption) (*PublishResp, error)
-	// 审批同步，其中v2版本中itsm也是复用这个接口进行回调
+	// 人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调
 	Approve(ctx context.Context, in *ApproveReq, opts ...grpc.CallOption) (*ApproveResp, error)
-	// itsm v4 回调接口
+	// ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认
 	ApprovalCallback(ctx context.Context, in *ApprovalCallbackReq, opts ...grpc.CallOption) (*ApprovalCallbackResp, error)
 	GetLastSelect(ctx context.Context, in *GetLastSelectReq, opts ...grpc.CallOption) (*GetLastSelectResp, error)
 	GetLastPublish(ctx context.Context, in *GetLastPublishReq, opts ...grpc.CallOption) (*GetLastPublishResp, error)
@@ -3172,9 +3172,9 @@ type ConfigServer interface {
 	GenerateReleaseAndPublish(context.Context, *GenerateReleaseAndPublishReq) (*PublishResp, error)
 	// 上线服务版本
 	SubmitPublishApprove(context.Context, *SubmitPublishApproveReq) (*PublishResp, error)
-	// 审批同步，其中v2版本中itsm也是复用这个接口进行回调
+	// 人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调
 	Approve(context.Context, *ApproveReq) (*ApproveResp, error)
-	// itsm v4 回调接口
+	// ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认
 	ApprovalCallback(context.Context, *ApprovalCallbackReq) (*ApprovalCallbackResp, error)
 	GetLastSelect(context.Context, *GetLastSelectReq) (*GetLastSelectResp, error)
 	GetLastPublish(context.Context, *GetLastPublishReq) (*GetLastPublishResp, error)

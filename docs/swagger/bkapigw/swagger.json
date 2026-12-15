@@ -12290,7 +12290,7 @@
         "tags": [
           "Config"
         ],
-        "summary": "itsm v4 回调接口",
+        "summary": "ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认",
         "operationId": "Config_Env_ApprovalCallback",
         "parameters": [
           {
@@ -12372,7 +12372,7 @@
         "tags": [
           "Config"
         ],
-        "summary": "审批同步，其中v2版本中itsm也是复用这个接口进行回调",
+        "summary": "人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调",
         "operationId": "Config_Env_Approve",
         "parameters": [
           {
@@ -22795,7 +22795,7 @@
         "tags": [
           "Config"
         ],
-        "summary": "itsm v4 回调接口",
+        "summary": "ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认",
         "operationId": "Config_ApprovalCallback",
         "parameters": [
           {
@@ -22861,7 +22861,7 @@
         "tags": [
           "Config"
         ],
-        "summary": "审批同步，其中v2版本中itsm也是复用这个接口进行回调",
+        "summary": "人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调",
         "operationId": "Config_Approve",
         "parameters": [
           {
@@ -28415,12 +28415,87 @@
         }
       }
     },
+    "/api/v1/inner/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approval_callback": {
+      "post": {
+        "tags": [
+          "Config"
+        ],
+        "summary": "ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认",
+        "operationId": "Config_Inner_ApprovalCallback",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "业务ID",
+            "name": "bizId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "服务ID",
+            "name": "appId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "description": "服务版本ID",
+            "name": "releaseId",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigApprovalCallbackBody"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsApprovalCallbackResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "x-bk-apigateway-resource": {
+          "isPublic": false,
+          "allowApplyPermission": true,
+          "backend": {
+            "type": "HTTP",
+            "method": "post",
+            "path": "/api/v1/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approval_callback",
+            "matchSubpath": false,
+            "timeout": 0,
+            "upstreams": {},
+            "transformHeaders": {}
+          },
+          "authConfig": {
+            "appVerifiedRequired": true,
+            "userVerifiedRequired": false,
+            "resourcePermissionRequired": true
+          }
+        }
+      }
+    },
     "/api/v1/inner/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approve": {
       "post": {
         "tags": [
           "Config"
         ],
-        "summary": "审批同步，其中v2版本中itsm也是复用这个接口进行回调",
+        "summary": "人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调",
         "operationId": "Config_Inner_Approve",
         "parameters": [
           {
@@ -29660,6 +29735,16 @@
       "properties": {
         "callbackToken": {
           "type": "string"
+        },
+        "envId": {
+          "description": "环境ID",
+          "type": "integer",
+          "format": "int64"
+        },
+        "projectId": {
+          "description": "项目ID",
+          "type": "integer",
+          "format": "int64"
         },
         "ticket": {
           "$ref": "#/definitions/pbreleaseTicket"
@@ -31459,13 +31544,13 @@
           "type": "boolean",
           "default": false
         },
-        "latest": {
-          "description": "只返回最新正式版本（排除草稿），即生成、检查、下发实际使用的版本。只有草稿、还没有正式版本时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 draft 同时为 true",
+        "draft": {
+          "description": "只返回当前草稿版本。草稿不参与生成、检查、下发，没有草稿时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 latest 同时为 true",
           "type": "boolean",
           "default": false
         },
-        "draft": {
-          "description": "只返回当前草稿版本。草稿不参与生成、检查、下发，没有草稿时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 latest 同时为 true",
+        "latest": {
+          "description": "只返回最新正式版本（排除草稿），即生成、检查、下发实际使用的版本。只有草稿、还没有正式版本时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 draft 同时为 true",
           "type": "boolean",
           "default": false
         },

@@ -73,7 +73,7 @@ func releaseResources(gw ApiGw, esbOpt cc.Esb, apiGwOpt cc.ApiGateway, language,
 		Name: apiGwOpt.Env,
 		Vars: map[string]string{},
 		ProxyHttp: ProxyHttp{
-			Timeout: 30,
+			Timeout: 600,
 			Upstreams: Upstreams{
 				Loadbalance: "roundrobin",
 				Hosts: []Host{{
