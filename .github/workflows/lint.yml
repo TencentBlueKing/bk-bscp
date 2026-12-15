@@ -38,6 +38,25 @@ jobs:
           args: --timeout=5m
           working-directory: .
 
+  # SaaS 下 UI 请求都经网关转发，前端新增接口却没在网关注册时直接失败
+  ui-gateway-coverage:
+    name: ui-gateway-coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: gateway script tests
+        run: python3 -m unittest discover -s scripts/bk_gateway -p 'test_*.py' -v
+
+      - name: check ui coverage
+        run: python3 scripts/bk_gateway/check_ui_coverage.py --strict --ignore scripts/bk_gateway/ui_coverage_ignore.txt
+
   generated-files-check:
     name: generated-files-check
     runs-on: ubuntu-latest
