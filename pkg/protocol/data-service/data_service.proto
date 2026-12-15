@@ -2913,7 +2913,11 @@ message ListConfigTemplateRevisionsReq {
   uint32 limit = 5;
   bool all = 6;
   bool with_content = 7;
+  // latest 只返回最新正式版本（排除草稿），即生成、检查、下发实际使用的版本。
+  // 不能与 draft 同时为 true。
   bool latest = 8;
+  // draft 只返回当前草稿版本。草稿不参与生成、检查、下发。不能与 latest 同时为 true。
+  bool draft = 9;
 }
 
 message ListConfigTemplateRevisionsResp {

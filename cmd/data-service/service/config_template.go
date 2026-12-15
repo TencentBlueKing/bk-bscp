@@ -150,6 +150,11 @@ func (s *Service) ListConfigTemplateRevisions(ctx context.Context,
 	req *pbds.ListConfigTemplateRevisionsReq) (*pbds.ListConfigTemplateRevisionsResp, error) {
 	grpcKit := kit.FromGrpcContext(ctx)
 
+	if req.GetLatest() && req.GetDraft() {
+		return nil, errf.Errorf(errf.InvalidParameter, "%s",
+			i18n.T(grpcKit, "latest and draft cannot both be true"))
+	}
+
 	// 配置模板关联模板文件，转换为已有的模板版本查询
 	configTemplate, err := s.dao.ConfigTemplate().GetByID(grpcKit, req.GetBizId(), req.GetConfigTemplateId())
 	if err != nil {
@@ -160,6 +165,8 @@ func (s *Service) ListConfigTemplateRevisions(ctx context.Context,
 	var r *pbds.ListTemplateRevisionsResp
 	if req.GetLatest() {
 		r, err = s.latestConfigTemplateRevision(grpcKit, req.GetBizId(), configTemplate)
+	} else if req.GetDraft() {
+		r, err = s.draftConfigTemplateRevision(grpcKit, req.GetBizId(), configTemplate)
 	} else {
 		r, err = s.ListTemplateRevisions(ctx, &pbds.ListTemplateRevisionsReq{
 			BizId:      req.GetBizId(),
@@ -211,6 +218,28 @@ func (s *Service) latestConfigTemplateRevision(kt *kit.Kit, bizID uint32, config
 		}
 		return nil, errf.Errorf(errf.DBOpFailed, "%s",
 			i18n.T(kt, "get latest template revision failed, err: %v", err))
+	}
+
+	isProcBound := len(configTemplate.Attachment.CcProcessIDs) > 0 ||
+		len(configTemplate.Attachment.CcTemplateProcessIDs) > 0
+	return &pbds.ListTemplateRevisionsResp{
+		Count:   1,
+		Details: []*pbtr.TemplateRevision{pbtr.PbTemplateRevision(revision, configTemplate.Spec.Name, isProcBound)},
+	}, nil
+}
+
+// draftConfigTemplateRevision 返回配置模板当前的草稿版本。
+// 一个模板最多一条草稿，草稿不参与生成、检查与下发。没有草稿时返回空列表。
+func (s *Service) draftConfigTemplateRevision(kt *kit.Kit, bizID uint32, configTemplate *table.ConfigTemplate) (
+	*pbds.ListTemplateRevisionsResp, error) {
+	templateID := configTemplate.Attachment.TemplateID
+	revision, err := s.dao.TemplateRevision().GetDraftByTemplateID(kt, bizID, templateID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return &pbds.ListTemplateRevisionsResp{Details: []*pbtr.TemplateRevision{}}, nil
+		}
+		return nil, errf.Errorf(errf.DBOpFailed, "%s",
+			i18n.T(kt, "get draft template revision failed, err: %v", err))
 	}
 
 	isProcBound := len(configTemplate.Attachment.CcProcessIDs) > 0 ||

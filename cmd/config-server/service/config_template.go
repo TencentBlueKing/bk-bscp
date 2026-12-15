@@ -80,6 +80,7 @@ func (s *Service) ListConfigTemplateRevisions(ctx context.Context, req *pbcs.Lis
 		All:              req.GetAll(),
 		WithContent:      req.GetWithContent(),
 		Latest:           req.GetLatest(),
+		Draft:            req.GetDraft(),
 	})
 	if err != nil {
 		return nil, err
