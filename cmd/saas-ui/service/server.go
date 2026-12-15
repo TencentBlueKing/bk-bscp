@@ -16,6 +16,8 @@ package service
 import (
 	"log/slog"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -49,16 +51,53 @@ func NewRouter(cfg *Config, web bscp.EmbedWebServer, logger *slog.Logger) http.H
 	r.Get("/favicon.ico", web.FaviconHandler)
 	r.Get("/web/*", web.StaticFileHandler("/web").ServeHTTP)
 	r.Get("/login_success.html", web.StaticFileHandler("").ServeHTTP)
-	r.Get("/403.html", web.Render403Handler(cfg.Index).ServeHTTP)
+	r.Get("/403.html", pageHandler(cfg, web.Render403Handler).ServeHTTP)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Get("/logout", logoutHandler(cfg))
 		r.Handle("/*", blockFileStream(newGatewayProxy(cfg, logger)))
 	})
 
-	index := requireLogin(cfg)(web.RenderIndexHandler(cfg.Index))
+	index := requireLogin(cfg)(pageHandler(cfg, web.RenderIndexHandler))
 	r.Get("/", index.ServeHTTP)
 	r.NotFound(index.ServeHTTP)
 
 	return r
+}
+
+// pageHandler 按请求的访问前缀渲染页面, 无前缀时复用启动时创建的 handler
+func pageHandler(cfg *Config, render func(*bscp.IndexConfig) http.Handler) http.Handler {
+	root := render(cfg.Index)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		prefix := sitePrefix(r, cfg.AppCode)
+		if prefix == "" {
+			root.ServeHTTP(w, r)
+			return
+		}
+		render(indexWithPrefix(cfg.Index, prefix)).ServeHTTP(w, r)
+	})
+}
+
+// indexWithPrefix 页面变量里的静态资源、路由、接口地址加上访问前缀
+func indexWithPrefix(index *bscp.IndexConfig, prefix string) *bscp.IndexConfig {
+	c := *index
+	c.StaticURL = prefix + index.StaticURL
+	c.SiteURL = prefix + index.SiteURL
+	c.APIURL = prefix + index.APIURL
+	return &c
+}
+
+var scriptNamePattern = regexp.MustCompile(`^/[a-z0-9-]+$`)
+
+// sitePrefix PaaS 子路径访问时的前缀, 如 /bk-bscp-saas、/prod--bk-bscp-saas;
+// 入口转发前已去掉前缀, 并通过 X-Script-Name 传入。独立域名访问时该头可被伪造, 只接受本应用的子路径
+func sitePrefix(r *http.Request, appCode string) string {
+	v := strings.TrimRight(strings.TrimSpace(r.Header.Get("X-Script-Name")), "/")
+	if appCode == "" || !scriptNamePattern.MatchString(v) {
+		return ""
+	}
+	if v == "/"+appCode || strings.HasSuffix(v, "--"+appCode) {
+		return v
+	}
+	return ""
 }
