@@ -1,4 +1,11 @@
 import http from '../request';
+import {
+  isContentDirectAccess,
+  directDownloadContent,
+  directUploadContent,
+  directImportFile,
+  fetchExportFile,
+} from './direct-content';
 import { ICommonQuery } from '../../types/index';
 import { ITemplatePackageEditParams, ITemplateVersionEditingData, ITemplateCitedByPkgs } from '../../types/template';
 import { IConfigEditParams } from '../../types/config';
@@ -113,8 +120,14 @@ export const exportTemplatePackage = (
   projectId: string,
   template_space_id: number,
   template_id: number
-) =>
-  http
+) => {
+  if (isContentDirectAccess()) {
+    return http
+      .get(`/config/biz/${biz_id}/projects/${projectId}/template_spaces/${template_space_id}/templates/${template_id}/export_url`)
+      .then((res) => fetchExportFile(res.data))
+      .then((res) => res.blob);
+  }
+  return http
     .get<string, Blob | string>(
       `/config/biz/${biz_id}/projects/${projectId}/template_spaces/${template_space_id}/templates/${template_id}/export`,
       {
@@ -125,6 +138,7 @@ export const exportTemplatePackage = (
       },
     )
     .then((res) => res);
+};
 
 /**
  * 获取空间下的模板套餐列表
@@ -333,8 +347,11 @@ export const updateTemplateContent = (
   data: string | File,
   signature: string,
   progress?: Function,
-) =>
-  http
+) => {
+  if (isContentDirectAccess()) {
+    return directUploadContent(biz_id, { templateSpaceId }, data, signature, progress);
+  }
+  return http
     .put(`/biz/${biz_id}/content/upload`, data, {
       headers: {
         'X-Bscp-Template-Space-Id': templateSpaceId,
@@ -350,6 +367,7 @@ export const updateTemplateContent = (
       },
     })
     .then((res) => res.data);
+};
 
 /**
  * 下载模板配置内容
@@ -359,8 +377,11 @@ export const updateTemplateContent = (
  * @param isBlob 是否需要返回二进制流，下载配置文件时需要
  * @returns
  */
-export const downloadTemplateContent = (biz_id: string, templateSpaceId: number, signature: string, isBlob = false) =>
-  http
+export const downloadTemplateContent = (biz_id: string, templateSpaceId: number, signature: string, isBlob = false) => {
+  if (isContentDirectAccess()) {
+    return directDownloadContent(biz_id, { templateSpaceId }, signature, isBlob) as Promise<string>;
+  }
+  return http
     .get<string, string>(`/biz/${biz_id}/content/download`, {
       headers: {
         'X-Bscp-Template-Space-Id': templateSpaceId,
@@ -372,6 +393,7 @@ export const downloadTemplateContent = (biz_id: string, templateSpaceId: number,
       ...(isBlob && { responseType: 'blob' }), // 文件为二进制流，需要设置响应类型为blob才能正确解析
     })
     .then((res) => res);
+};
 
 /**
  * 判断上传的配置文件是否已存在
@@ -802,8 +824,19 @@ export const importTemplateFile = (
   file: any,
   isDecompression: boolean,
   progress: Function,
-) =>
-  http
+) => {
+  if (isContentDirectAccess()) {
+    return directImportFile(biz_id, { templateSpaceId: template_space_id }, file, progress, (transferId) =>
+      http
+        .post(`/config/biz/${biz_id}/projects/${projectId}/template_spaces/${template_space_id}/templates/import_by_transfer`, {
+          transfer_id: transferId,
+          file_name: file.name,
+          unzip: isDecompression,
+        })
+        .then((res) => res.data),
+    );
+  }
+  return http
     .post(
       `/config/biz/${biz_id}/projects/${projectId}/template_spaces/${template_space_id}/templates/import/${encodeURIComponent(file.name)}`,
       file,
@@ -818,6 +851,7 @@ export const importTemplateFile = (
       },
     )
     .then((res) => res.data);
+};
 
 /**
  * 模板批量新增
