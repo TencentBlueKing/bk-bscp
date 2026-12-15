@@ -26,8 +26,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/TencentBlueKing/bk-bscp/pkg/config"
 )
 
 //go:embed ui/dist
@@ -83,11 +81,12 @@ type IndexConfig struct {
 	BKSharedResBaseJSURL string // 规则是${bkSharedResUrl}/${目录名 aka app_code}/base.js
 	NodeManHost          string
 	UserManHost          string
-	UserManUseESB        bool   // 用户列表是否走 ESB, 与 UserManHost 一起下发前端
-	UserCenterURL        string // 用户中心(个人中心)跳转地址, 仅多租户环境配置
-	NewUIURL             string // 新 UI 路径/地址, 用于跳转到新 UI 页面
-	OldUIURL             string // 旧 UI 路径/地址, 用于跳转回旧 UI 页面
-	ContentDirectAccess  bool   // 文件内容是否由浏览器直连存储上传下载
+	UserManUseESB        bool              // 用户列表是否走 ESB, 与 UserManHost 一起下发前端
+	UserCenterURL        string            // 用户中心(个人中心)跳转地址, 仅多租户环境配置
+	NewUIURL             string            // 新 UI 路径/地址, 用于跳转到新 UI 页面
+	OldUIURL             string            // 旧 UI 路径/地址, 用于跳转回旧 UI 页面
+	ContentDirectAccess  bool              // 文件内容是否由浏览器直连存储上传下载
+	Docs                 map[string]string // 文档链接, 覆盖 config.json 中的同名项
 }
 
 // EmbedWebServer 前端 web server
@@ -179,12 +178,12 @@ func (e *EmbedWeb) readConfigFile() (map[string]string, error) {
 }
 
 // mergeConfig 合并默认和自定义配置
-func (e *EmbedWeb) mergeConfig() ([]byte, error) {
+func (e *EmbedWeb) mergeConfig(docs map[string]string) ([]byte, error) {
 	c, err := e.readConfigFile()
 	if err != nil {
 		return nil, err
 	}
-	for k, v := range config.G.Frontend.Docs {
+	for k, v := range docs {
 		c[k] = v
 	}
 
@@ -197,7 +196,7 @@ func (e *EmbedWeb) mergeConfig() ([]byte, error) {
 
 // RenderIndexHandler vue html 模板渲染
 func (e *EmbedWeb) RenderIndexHandler(conf *IndexConfig) http.Handler {
-	configBytes, err := e.mergeConfig()
+	configBytes, err := e.mergeConfig(conf.Docs)
 	if err != nil {
 		panic(fmt.Errorf("init bscp config err, %s", err))
 	}

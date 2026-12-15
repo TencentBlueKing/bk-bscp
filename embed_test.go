@@ -13,6 +13,7 @@
 package bscp
 
 import (
+	"encoding/json"
 	"html/template"
 	"net/http"
 	"net/http/httptest"
@@ -28,6 +29,26 @@ func TestIndexTemplateDataContentDirectAccess(t *testing.T) {
 	if data := indexTemplateData(&IndexConfig{ProxyAPI: true}, "{}"); data["CONTENT_DIRECT_ACCESS"] != false ||
 		data["BK_BCS_BSCP_API"] != "/bscp" {
 		t.Fatalf("unexpected template data: %v", data)
+	}
+}
+
+// TestMergeConfigUsesCallerDocs 文档链接由调用方传入并覆盖 config.json
+func TestMergeConfigUsesCallerDocs(t *testing.T) {
+	e := NewEmbedWeb()
+	base, err := e.mergeConfig(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	merged, err := e.mergeConfig(map[string]string{"help": "https://docs/help", "extra": "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]string
+	if err := json.Unmarshal(merged, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["help"] != "https://docs/help" || got["extra"] != "x" {
+		t.Fatalf("docs not merged: %s (base %s)", merged, base)
 	}
 }
 

@@ -7,6 +7,7 @@ RUN apk --update --no-cache add ca-certificates bash vim curl \
     libxml2 libxslt
 
 COPY build/bk-bscp/bk-bscp-ui/bk-bscp-ui /bk-bscp/
+COPY build/bk-bscp/bk-bscp-saas-ui/bk-bscp-saas-ui /bk-bscp/
 COPY build/bk-bscp/bk-bscp-apiserver/bk-bscp-apiserver /bk-bscp/
 COPY build/bk-bscp/bk-bscp-authserver/bk-bscp-authserver /bk-bscp/
 COPY build/bk-bscp/bk-bscp-cacheservice/bk-bscp-cacheservice /bk-bscp/
