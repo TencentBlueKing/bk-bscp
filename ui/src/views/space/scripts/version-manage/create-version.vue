@@ -28,7 +28,6 @@
     width="480"
     :is-show="dialogShow"
     :is-loading="listLoading"
-    @value-change="afterDialogShow"
     @confirm="handleLoadScript"
     @closed="dialogShow = false">
     <bk-form ref="formRef" form-type="vertical" :model="{ selectedScript }">
@@ -85,20 +84,22 @@
   const selectedScript = ref<number | string>('');
   const formRef = ref();
 
-  const afterDialogShow = async (val: boolean) => {
-    if (val) {
-      selectedScript.value = '';
-      listLoading.value = true;
+  const loadVersionList = async () => {
+    selectedScript.value = '';
+    list.value = [];
+    listLoading.value = true;
+    try {
       const res = await getScriptVersionList(spaceId.value, projectId.value, props.scriptId, { start: 0, all: true });
       list.value = res.details.map((item: IScriptVersionListItem) => {
         const { id, spec } = item.hook_revision;
         const name = spec.memo ? `${spec.name}(${spec.memo})` : spec.name;
         return { id, name, content: spec.content, isOnline: spec.state === 'deployed' };
       });
-      listLoading.value = false;
       if (list.value.length > 0) {
         selectedScript.value = list.value[0].id;
       }
+    } finally {
+      listLoading.value = false;
     }
   };
 
@@ -110,6 +111,7 @@
       return;
     }
     dialogShow.value = true;
+    loadVersionList();
   };
 
   const handleEditClick = () => {
