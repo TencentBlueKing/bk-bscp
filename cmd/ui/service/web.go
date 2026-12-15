@@ -201,6 +201,7 @@ func (s *WebServer) subRouter() http.Handler {
 		UserCenterURL:        config.G.Frontend.Host.UserCenterURL,
 		NewUIURL:             config.G.Frontend.Host.NewUIURL,
 		OldUIURL:             config.G.Frontend.Host.OldUIURL,
+		ContentDirectAccess:  config.G.Frontend.ContentDirectAccess,
 	}
 
 	if shouldProxyAPI {

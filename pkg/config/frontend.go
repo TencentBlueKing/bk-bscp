@@ -116,10 +116,11 @@ func (h *HostConf) UserManBaseURL() string {
 
 // FrontendConf docs and host conf
 type FrontendConf struct {
-	Docs           map[string]string `yaml:"docs"`
-	Host           *HostConf         `yaml:"hosts"`
-	Helper         string            `yaml:"helper"`           // 白名单对接人员
-	EnableBKNotice bool              `yaml:"enable_bk_notice"` // 是否启用蓝鲸通知中心
+	Docs                map[string]string `yaml:"docs"`
+	Host                *HostConf         `yaml:"hosts"`
+	Helper              string            `yaml:"helper"`                // 白名单对接人员
+	EnableBKNotice      bool              `yaml:"enable_bk_notice"`      // 是否启用蓝鲸通知中心
+	ContentDirectAccess bool              `yaml:"content_direct_access"` // 文件内容是否由浏览器直连存储上传下载
 }
 
 // defaultFrontendConf 默认配置

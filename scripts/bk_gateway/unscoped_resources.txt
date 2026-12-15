@@ -221,6 +221,8 @@ Config_UpdateTemplateSet
 Config_UpdateTemplateSpace
 Config_UpdateTemplateVariable
 complete_multipart_upload
+confirm_content_upload
+create_content_upload_url
 download_content
 get_content_download_url
 get_content_metadata

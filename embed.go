@@ -87,6 +87,7 @@ type IndexConfig struct {
 	UserCenterURL        string // 用户中心(个人中心)跳转地址, 仅多租户环境配置
 	NewUIURL             string // 新 UI 路径/地址, 用于跳转到新 UI 页面
 	OldUIURL             string // 旧 UI 路径/地址, 用于跳转回旧 UI 页面
+	ContentDirectAccess  bool   // 文件内容是否由浏览器直连存储上传下载
 }
 
 // EmbedWebServer 前端 web server
@@ -203,37 +204,42 @@ func (e *EmbedWeb) RenderIndexHandler(conf *IndexConfig) http.Handler {
 	bscpConfig := string(configBytes)
 
 	fn := func(w http.ResponseWriter, r *http.Request) {
-		tplData := map[string]interface{}{
-			"BK_STATIC_URL":             conf.StaticURL,
-			"RUN_ENV":                   conf.RunEnv,
-			"BK_BCS_BSCP_API":           conf.APIURL,
-			"BK_IAM_HOST":               conf.IAMHost,
-			"BK_IAM_APPLY_URL":          conf.IAMApplyURL,
-			"BK_CC_HOST":                conf.CMDBHost,
-			"BK_SHARED_RES_BASE_JS_URL": conf.BKSharedResBaseJSURL,
-			"BK_BSCP_CONFIG":            bscpConfig,
-			"SITE_URL":                  conf.SiteURL,
-			"ENABLE_BK_NOTICE":          conf.EnableBKNotice,
-			"HELPER":                    conf.Helper,
-			"GRPC_ADDR":                 conf.GrpcAddr,
-			"HTTP_ADDR":                 conf.HttpAddr,
-			"BK_NODE_HOST":              conf.NodeManHost,
-			"USER_MAN_HOST":             conf.UserManHost,
-			"USER_MAN_USE_ESB":          conf.UserManUseESB,
-			"USER_CENTER_URL":           conf.UserCenterURL,
-			"NEW_UI_URL":                conf.NewUIURL,
-			"OLD_UI_URL":                conf.OldUIURL,
-		}
-
-		// 本地开发模式 / 代理请求
-		if conf.ProxyAPI {
-			tplData["BK_BCS_BSCP_API"] = "/bscp"
-		}
-
-		e.tpl.ExecuteTemplate(w, "index.html", tplData) //nolint
+		e.tpl.ExecuteTemplate(w, "index.html", indexTemplateData(conf, bscpConfig)) //nolint
 	}
 
 	return http.HandlerFunc(fn)
+}
+
+// indexTemplateData index.html 模板变量
+func indexTemplateData(conf *IndexConfig, bscpConfig string) map[string]interface{} {
+	tplData := map[string]interface{}{
+		"BK_STATIC_URL":             conf.StaticURL,
+		"RUN_ENV":                   conf.RunEnv,
+		"BK_BCS_BSCP_API":           conf.APIURL,
+		"BK_IAM_HOST":               conf.IAMHost,
+		"BK_IAM_APPLY_URL":          conf.IAMApplyURL,
+		"BK_CC_HOST":                conf.CMDBHost,
+		"BK_SHARED_RES_BASE_JS_URL": conf.BKSharedResBaseJSURL,
+		"BK_BSCP_CONFIG":            bscpConfig,
+		"SITE_URL":                  conf.SiteURL,
+		"ENABLE_BK_NOTICE":          conf.EnableBKNotice,
+		"HELPER":                    conf.Helper,
+		"GRPC_ADDR":                 conf.GrpcAddr,
+		"HTTP_ADDR":                 conf.HttpAddr,
+		"BK_NODE_HOST":              conf.NodeManHost,
+		"USER_MAN_HOST":             conf.UserManHost,
+		"USER_MAN_USE_ESB":          conf.UserManUseESB,
+		"USER_CENTER_URL":           conf.UserCenterURL,
+		"NEW_UI_URL":                conf.NewUIURL,
+		"OLD_UI_URL":                conf.OldUIURL,
+		"CONTENT_DIRECT_ACCESS":     conf.ContentDirectAccess,
+	}
+
+	// 本地开发模式 / 代理请求
+	if conf.ProxyAPI {
+		tplData["BK_BCS_BSCP_API"] = "/bscp"
+	}
+	return tplData
 }
 
 // get403Msg base64 decode msg

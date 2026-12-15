@@ -18,6 +18,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/render"
 	"k8s.io/klog/v2"
@@ -68,7 +69,7 @@ func (s *repoService) UploadFile(w http.ResponseWriter, r *http.Request) {
 
 	// 检测上传文件的大小
 	_, singleContentLength := getUploadConfig(kt.BizID)
-	if err := checkUploadSize(kt, r, singleContentLength); err != nil {
+	if err := checkUploadSize(kt, r.ContentLength, singleContentLength); err != nil {
 		_ = render.Render(w, r, rest.BadRequest(err))
 		return
 	}
@@ -346,6 +347,7 @@ type DownloadURLResponse struct {
 //	@Param		X-Bscp-App-Id				header		int											false	"如果是应用配置项，则设置该应用ID"
 //	@Param		X-Bscp-Template-Space-Id	header		int											false	"如果是模版配置项，则设置该模版空间ID"
 //	@Param		X-Bkapi-File-Content-Id		header		string										true	"上传文件内容的SHA256值"
+//	@Param		expire_seconds				query		int											false	"链接有效期（秒），范围 60～3600，不传时为 3600。存储不支持直连时固定为 3600"
 //	@Success	200							{object}	rest.OKResponse{data=DownloadURLResponse}	"desc"
 //	@Router		/api/v1/biz/{biz_id}/content/download_url [get]
 //	@ID			get_content_download_url
@@ -366,6 +368,12 @@ func (s *repoService) DownloadFileURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	expire, err := parseDownloadURLExpire(r)
+	if err != nil {
+		render.Render(w, r, rest.BadRequest(err))
+		return
+	}
+
 	// 生成预签名 URL 前先预检内容存在性: bkrepo/cos 的 DownloadLink 只拼接 URL 不校验对象是否存在,
 	// 未预检会对未上传的 sign 返回指向空对象的 URL
 	if _, err = s.provider.Metadata(kt, sign); err != nil {
@@ -375,6 +383,12 @@ func (s *repoService) DownloadFileURL(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		render.Render(w, r, rest.BadRequest(err))
+		return
+	}
+
+	// DownloadLink 的有效期固定为 1 小时，指定有效期时改用直连能力签发；不支持直连的存储忽略该参数
+	if direct, ok := repository.AsDirectAccessor(s.provider); ok && expire > 0 {
+		s.renderDirectDownloadURL(w, r, kt, direct, sign, expire)
 		return
 	}
 
@@ -400,6 +414,24 @@ func (s *repoService) DownloadFileURL(w http.ResponseWriter, r *http.Request) {
 	render.Render(w, r, rest.OKRender(&DownloadURLResponse{
 		DownloadURL:   downloadURL,
 		ExpireSeconds: repository.TempDownloadURLExpireSeconds,
+	}))
+}
+
+func (s *repoService) renderDirectDownloadURL(w http.ResponseWriter, r *http.Request, kt *kit.Kit,
+	direct repository.DirectAccessor, sign string, expire time.Duration) {
+	obj, err := repository.ContentObject(kt.BizID, sign)
+	if err != nil {
+		render.Render(w, r, rest.BadRequest(err))
+		return
+	}
+	downloadURL, err := direct.TempDownloadURL(kt, obj, expire)
+	if err != nil {
+		render.Render(w, r, rest.BadRequest(err))
+		return
+	}
+	render.Render(w, r, rest.OKRender(&DownloadURLResponse{
+		DownloadURL:   downloadURL,
+		ExpireSeconds: int(expire.Seconds()),
 	}))
 }
 

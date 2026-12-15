@@ -13,11 +13,41 @@
 package bscp
 
 import (
+	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
+
+func TestIndexTemplateDataContentDirectAccess(t *testing.T) {
+	data := indexTemplateData(&IndexConfig{ContentDirectAccess: true, APIURL: "https://api"}, "{}")
+	if data["CONTENT_DIRECT_ACCESS"] != true || data["BK_BCS_BSCP_API"] != "https://api" {
+		t.Fatalf("unexpected template data: %v", data)
+	}
+	if data := indexTemplateData(&IndexConfig{ProxyAPI: true}, "{}"); data["CONTENT_DIRECT_ACCESS"] != false ||
+		data["BK_BCS_BSCP_API"] != "/bscp" {
+		t.Fatalf("unexpected template data: %v", data)
+	}
+}
+
+// TestUIIndexRendersContentDirectAccess 前端源模板 ui/index.html 下发直连开关
+func TestUIIndexRendersContentDirectAccess(t *testing.T) {
+	tpl := template.Must(template.ParseFiles("ui/index.html"))
+	for _, enabled := range []bool{true, false} {
+		var out strings.Builder
+		if err := tpl.Execute(&out, indexTemplateData(&IndexConfig{ContentDirectAccess: enabled}, "{}")); err != nil {
+			t.Fatal(err)
+		}
+		want := "var CONTENT_DIRECT_ACCESS = 'false';"
+		if enabled {
+			want = "var CONTENT_DIRECT_ACCESS = 'true';"
+		}
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("expected %q in rendered index.html", want)
+		}
+	}
+}
 
 func TestParseFrontendVariant(t *testing.T) {
 	cases := []struct {
