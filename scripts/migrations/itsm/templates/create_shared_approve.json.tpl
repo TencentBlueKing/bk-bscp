@@ -600,7 +600,7 @@
 						"timeout": 10
 					},
 					"success_exp": "resp.data.code==0",
-					"url": "[[.BCSPGateway]]/api/v1/config/biz_id/{{BIZ_ID}}/app_id/{{APP_ID}}/release_id/{{RELEASE_ID}}/approve"
+					"url": "[[.BCSPGateway]]/api/v1/inner/config/biz_id/{{BIZ_ID}}/app_id/{{APP_ID}}/release_id/{{RELEASE_ID}}/approve"
 				}
 			},
 			"is_draft": false,
@@ -646,7 +646,7 @@
 			"extras": {
 				"webhook_info": {
 					"method": "POST",
-					"url": "[[.BCSPGateway]]/api/v1/config/biz_id/{{BIZ_ID}}/app_id/{{APP_ID}}/release_id/{{RELEASE_ID}}/approve",
+					"url": "[[.BCSPGateway]]/api/v1/inner/config/biz_id/{{BIZ_ID}}/app_id/{{APP_ID}}/release_id/{{RELEASE_ID}}/approve",
 					"query_params": [],
 					"auth": {
 						"auth_type": "bearer_token",
