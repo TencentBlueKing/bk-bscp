@@ -72,6 +72,14 @@ type FeatureFlags struct {
 	ResourceLimit FeatureResourceLimit `json:"resource_limit" yaml:"RESOURCE_LIMIT"`
 	// TrpcGoPlugin trpc go plugin
 	TrpcGoPlugin TrpcGoPlugin `json:"trpc_go_plugin" yaml:"TRPC_GO_PLUGIN"`
+	// ProcessConfigView 进程与配置管理自助开通
+	ProcessConfigView ProcessConfigViewFeature `json:"process_config_view" yaml:"processConfigView"`
+}
+
+// ProcessConfigViewFeature 进程与配置管理自助开通配置
+type ProcessConfigViewFeature struct {
+	// NotifyReceivers 业务点击开启后，RTX 通知的平台管理员，逗号分隔。为空则不通知。
+	NotifyReceivers string `json:"notifyReceivers" yaml:"notifyReceivers"`
 }
 
 // FeatureBizView 业务白名单

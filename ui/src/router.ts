@@ -234,6 +234,14 @@ const routes = [
         ],
       },
       {
+        path: 'process-config-experience',
+        name: 'process-config-experience',
+        meta: {
+          navModule: 'process-and-config',
+        },
+        component: () => import('./views/space/process-config-experience/index.vue'),
+      },
+      {
         path: 'process',
         name: 'process-management',
         meta: {
@@ -372,7 +380,10 @@ router.beforeEach(async (to, _from, next) => {
   });
 
   if (!hasPermission) {
-    next('/');
+    next({
+      name: 'process-config-experience',
+      params: { spaceId: to.params.spaceId },
+    });
     return;
   }
 

@@ -143,6 +143,10 @@ featureFlags:
   # 开启租户模式时调用 CMDB、GSE 等组件使用的用户名，为空时使用 bk_admin。
   # 可填虚拟用户的登录名或用户的 bk_username，该用户需要在对应组件中具备全部业务权限。
   bkUserName: ""
+  # 进程与配置管理自助开通。业务点击「开始体验」后，向这些平台管理员发 RTX，逗号分隔。为空则不通知。
+  # 实际发送还依赖 pushProvider.config.enabled=true。
+  processConfigView:
+    notifyReceivers:
   # 业务展示白名单
   BIZ_VIEW:
     # 全局默认配置(优先级低于业务级配置)，默认为true（展示）

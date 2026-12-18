@@ -95,6 +95,10 @@ featureFlags:
         appConfigCnt:
         # 单个模版套餐下允许创建的模版数
         tmplSetTmplCnt:
+  # 进程与配置管理自助开通。业务点击「开始体验」后，向这些平台管理员发 RTX。为空则不通知。
+  # 实际发送还依赖全局 pushProvider.config.enabled=true。
+  processConfigView:
+    notifyReceivers:
 
 # defines service related settings.
 service:

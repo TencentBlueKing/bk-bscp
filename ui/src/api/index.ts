@@ -39,6 +39,14 @@ export const getSpaceFeatureFlag = (biz: string) =>
   http.get('feature_flags', { params: { biz } }).then((resp) => resp.data);
 
 /**
+ * 业务自助开启进程与配置管理
+ * @param bizId 业务 ID
+ * @param bizName 业务名，用于通知平台管理员
+ */
+export const enableProcessConfigView = (bizId: string, bizName: string) =>
+  http.post(`config/biz_id/${bizId}/process_config_view/enable`, { biz_name: bizName }).then((resp) => resp.data);
+
+/**
  * 获取服务列表
  * @param biz_id 业务ID
  * @param projectId 项目ID

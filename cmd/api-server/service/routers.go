@@ -98,6 +98,14 @@ func (p *proxy) routers() http.Handler {
 		r.Mount("/", p.cfgSvrMux)
 	})
 
+	// 业务用户自助开启进程与配置管理。登录且具备该业务访问权限即可，不走全局 KV 管理接口。
+	r.Route("/api/v1/config/biz_id/{biz_id}/process_config_view/enable", func(r chi.Router) {
+		r.Use(p.authorizer.UnifiedAuthentication)
+		r.Use(p.authorizer.BizVerified)
+		r.Use(p.HttpServerHandledTotal("", "EnableProcessConfigView"))
+		r.Post("/", p.EnableProcessConfigView)
+	})
+
 	// configs 表 KV 管理接口, 仅平台 app 凭证放行(无下游权限校验, 用严格式避免登录态绕过)
 	r.Route("/api/v1/config/manage_config_kv", func(r chi.Router) {
 		r.Use(p.authorizer.PlatformAppKeyAuthentication)

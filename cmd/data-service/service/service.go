@@ -59,6 +59,8 @@ type Service struct {
 	gseSvc              *gse.Service
 	configKVCache       *ConfigKVCache
 	configKVCacheCancel context.CancelFunc
+	// pcvBizReader 读取 pcv_biz。生产环境留空，走 dao；测试注入它以覆盖本进程缓存。
+	pcvBizReader dao.Config
 }
 
 // NewService create a service instance.

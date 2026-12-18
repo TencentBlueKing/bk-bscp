@@ -14,6 +14,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -21,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TencentBlueKing/bk-bscp/internal/dal/dao"
 	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 	"github.com/TencentBlueKing/bk-bscp/pkg/logs"
@@ -410,17 +412,34 @@ func parsePcvBizIDs(val string) []int {
 	return ids
 }
 
-// getConfigValue 优先从缓存获取，缓存未命中则兜底查 DB。
+// configValueReader 返回 pcv_biz 的读取来源。测试可注入 pcvBizReader。
+func (s *Service) configValueReader() dao.Config {
+	if s.pcvBizReader != nil {
+		return s.pcvBizReader
+	}
+	if s.dao != nil {
+		return s.dao.Config()
+	}
+	return nil
+}
+
+// getConfigValue 以数据库为准。本进程缓存只在数据库故障时兜底，
+// 避免其他副本写入后，页面开关仍读到最多 5 分钟前的旧名单。
 func (s *Service) getConfigValue(key string) string {
+	if reader := s.configValueReader(); reader != nil {
+		config, err := reader.GetConfig(kit.New(), key)
+		if err == nil {
+			return config.Value
+		}
+		if errors.Is(err, dao.ErrRecordNotFound) {
+			return ""
+		}
+		logs.Errorf("read config key %s from db failed, fallback to cache: %v", key, err)
+	}
 	if s.configKVCache != nil {
 		if val, ok := s.configKVCache.Get(key); ok {
 			return val
 		}
 	}
-	kt := kit.New()
-	config, err := s.dao.Config().GetConfig(kt, key)
-	if err != nil {
-		return ""
-	}
-	return config.Value
+	return ""
 }

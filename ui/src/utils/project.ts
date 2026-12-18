@@ -34,6 +34,7 @@ export const getCachedProjectList = (spaceId: string): Promise<IProjectItem[]> =
  */
 export const NO_PROJECT_CONCEPT_MODULES = [
   'process',
+  'process-and-config',
   'config-template',
   'task',
   'project-manage',
