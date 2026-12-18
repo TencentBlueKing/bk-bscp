@@ -18,10 +18,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/render"
@@ -34,9 +36,17 @@ import (
 	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 	"github.com/TencentBlueKing/bk-bscp/pkg/iam/meta"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
+	"github.com/TencentBlueKing/bk-bscp/pkg/logs"
 	pbcs "github.com/TencentBlueKing/bk-bscp/pkg/protocol/config-server"
 	pbtr "github.com/TencentBlueKing/bk-bscp/pkg/protocol/core/template-revision"
 	"github.com/TencentBlueKing/bk-bscp/pkg/rest"
+)
+
+const (
+	// exportTemporaryDirectory 导出压缩包的本地临时目录，与导入目录分开，避免计入导入目录大小指标
+	exportTemporaryDirectory = "export/files"
+	// exportURLExpire 导出压缩包下载链接的有效期
+	exportURLExpire = 5 * time.Minute
 )
 
 func newConfigExportService(settings cc.Repository, authorizer auth.Authorizer,
@@ -64,21 +74,80 @@ type download struct {
 	configItemSpec *table.ConfigItemSpec
 }
 
+// ExportURLResponse 导出链接接口的响应
+type ExportURLResponse struct {
+	// DownloadURL 压缩包的临时下载链接，只能用 1 次
+	DownloadURL string `json:"download_url"`
+	// FileName 压缩包文件名
+	FileName string `json:"file_name"`
+	// ExpireSeconds 链接有效期
+	ExpireSeconds int `json:"expire_seconds"`
+}
+
 // ConfigFileExport 配置文件导出压缩包
 func (c *configExport) ConfigFileExport(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
+	fileName, downloads, errResp := c.collectConfigItems(kt, r)
+	if errResp != nil {
+		_ = render.Render(w, r, errResp)
+		return
+	}
+
+	w.Header().Set("Content-Disposition", "attachment; filename="+fileName)
+	w.Header().Set("Content-Type", "application/zip")
+	w.WriteHeader(http.StatusOK)
+
+	if err := c.writeConfigItemsZip(kt, downloads, w); err != nil {
+		_ = render.Render(w, r, rest.BadRequest(fmt.Errorf("failed to download files: %v", err)))
+	}
+}
+
+// ConfigFileExportURL 导出服务配置压缩包到中转仓库，返回临时下载链接
+// ConfigFileExportURL godoc
+//
+//	@Summary	获取配置项压缩包下载链接
+//	@Tags		文件相关
+//	@Accept		json
+//	@Produce	json
+//	@Param		biz_id		path		int										true	"业务ID"
+//	@Param		project_id	path		int										true	"项目ID"
+//	@Param		env_id		path		int										true	"环境ID"
+//	@Param		app_id		path		int										true	"服务ID"
+//	@Param		release_id	path		int										true	"版本ID，0 表示未命名版本"
+//	@Success	200			{object}	rest.OKResponse{data=ExportURLResponse}	"desc"
+//	@Router		/api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/config_item/export_url [get]
+//	@ID			get_config_items_export_url
+func (c *configExport) ConfigFileExportURL(w http.ResponseWriter, r *http.Request) {
+	kt := kit.MustGetKit(r.Context())
+	direct, ok := repository.AsDirectAccessor(c.provider)
+	if !ok {
+		_ = render.Render(w, r, rest.BadRequest(repository.ErrDirectAccessUnsupported))
+		return
+	}
+
+	fileName, downloads, errResp := c.collectConfigItems(kt, r)
+	if errResp != nil {
+		_ = render.Render(w, r, errResp)
+		return
+	}
+
+	c.renderExportURL(w, r, kt, direct, fileName, func(out io.Writer) error {
+		return c.writeConfigItemsZip(kt, downloads, out)
+	})
+}
+
+// collectConfigItems 鉴权并收集要导出的服务配置，返回压缩包文件名
+func (c *configExport) collectConfigItems(kt *kit.Kit, r *http.Request) (string, []*download, render.Renderer) {
 	appIdStr := chi.URLParam(r, "app_id")
 	appId, _ := strconv.Atoi(appIdStr)
 	if appId == 0 {
-		_ = render.Render(w, r, rest.BadRequest(errors.New("validation parameter fail")))
-		return
+		return "", nil, rest.BadRequest(errors.New("validation parameter fail"))
 	}
 	kt.AppID = uint32(appId)
 
 	res := meta.AppAuthResources(kt.BizID, kt.ProjectID, kt.EnvID, kt.AppID, meta.View)
 	if err := c.authorizer.Authorize(kt, res...); err != nil {
-		_ = render.Render(w, r, rest.GRPCErr(err))
-		return
+		return "", nil, rest.GRPCErr(err)
 	}
 
 	releaseIDStr := chi.URLParam(r, "release_id")
@@ -93,12 +162,10 @@ func (c *configExport) ConfigFileExport(w http.ResponseWriter, r *http.Request) 
 		EnvId:     kt.EnvID,
 	})
 	if err != nil {
-		_ = render.Render(w, r, rest.BadRequest(err))
-		return
+		return "", nil, rest.BadRequest(err)
 	}
 	if ci.ConflictNumber > 0 {
-		_ = render.Render(w, r, rest.BadRequest(errors.New("create release failed there is a file conflict")))
-		return
+		return "", nil, rest.BadRequest(errors.New("create release failed there is a file conflict"))
 	}
 
 	// 获取服务信息
@@ -109,8 +176,7 @@ func (c *configExport) ConfigFileExport(w http.ResponseWriter, r *http.Request) 
 		EnvId:     kt.EnvID,
 	})
 	if err != nil {
-		_ = render.Render(w, r, rest.BadRequest(err))
-		return
+		return "", nil, rest.BadRequest(err)
 	}
 
 	var downloads []*download
@@ -125,44 +191,95 @@ func (c *configExport) ConfigFileExport(w http.ResponseWriter, r *http.Request) 
 			EnvId:     kt.EnvID,
 		})
 		if errR != nil {
-			_ = render.Render(w, r, rest.BadRequest(errR))
-			return
+			return "", nil, rest.BadRequest(errR)
 		}
 		fileName = fmt.Sprintf("%s_%s.zip", app.GetSpec().Name, release.Spec.Name)
 		downloads, err = c.getPublishedConfigItems(kt, uint32(releaseID))
 		if err != nil {
-			_ = render.Render(w, r, rest.BadRequest(err))
-			return
+			return "", nil, rest.BadRequest(err)
 		}
 	} else {
 		fileName = fmt.Sprintf("%s.zip", app.GetSpec().Name)
 		downloads, err = c.getUnPublishedConfigItems(kt)
 		if err != nil {
-			_ = render.Render(w, r, rest.BadRequest(err))
-			return
+			return "", nil, rest.BadRequest(err)
 		}
 	}
 
 	if len(downloads) == 0 {
-		_ = render.Render(w, r, rest.BadRequest(errors.New("There are no files to download")))
+		return "", nil, rest.BadRequest(errors.New("There are no files to download"))
+	}
+	return fileName, downloads, nil
+}
+
+// writeConfigItemsZip 把服务配置打包成 zip 写入 out
+func (c *configExport) writeConfigItemsZip(kt *kit.Kit, downloads []*download, out io.Writer) error {
+	// 创建 zip writer，将文件内容写入到 zip 文件中
+	zipWriter := zip.NewWriter(out)
+	for _, file := range downloads {
+		if err := c.downloadFileToZip(kt, file, zipWriter); err != nil {
+			return err
+		}
+	}
+	return zipWriter.Close()
+}
+
+// renderExportURL 压缩包先写到本地临时文件，上传到中转仓库后返回临时下载链接
+func (c *configExport) renderExportURL(w http.ResponseWriter, r *http.Request, kt *kit.Kit,
+	direct repository.DirectAccessor, fileName string, writeZip func(out io.Writer) error) {
+	start := time.Now()
+
+	dirPath := filepath.Join(os.TempDir(), exportTemporaryDirectory)
+	if err := createTemporaryDirectory(dirPath); err != nil {
+		_ = render.Render(w, r, rest.BadRequest(fmt.Errorf("create directory failed, err: %v", err)))
+		return
+	}
+	tmpFile, err := os.CreateTemp(dirPath, "export-*.zip")
+	if err != nil {
+		_ = render.Render(w, r, rest.BadRequest(fmt.Errorf("create temporary file failed, err: %v", err)))
+		return
+	}
+	defer func() {
+		_ = tmpFile.Close()
+		_ = os.Remove(tmpFile.Name())
+	}()
+
+	if err = writeZip(tmpFile); err != nil {
+		_ = render.Render(w, r, rest.BadRequest(fmt.Errorf("failed to download files: %v", err)))
+		return
+	}
+	size, err := tmpFile.Seek(0, io.SeekCurrent)
+	if err != nil {
+		_ = render.Render(w, r, rest.BadRequest(err))
+		return
+	}
+	if _, err = tmpFile.Seek(0, io.SeekStart); err != nil {
+		_ = render.Render(w, r, rest.BadRequest(err))
 		return
 	}
 
-	w.Header().Set("Content-Disposition", "attachment; filename="+fileName)
-	w.Header().Set("Content-Type", "application/zip")
-	w.WriteHeader(http.StatusOK)
-
-	// 创建 zip writer，将文件内容写入到 zip 文件中
-	zipWriter := zip.NewWriter(w)
-	defer func() { _ = zipWriter.Close() }()
-
-	for _, file := range downloads {
-		err := c.downloadFileToZip(kt, file, zipWriter)
-		if err != nil {
-			_ = render.Render(w, r, rest.BadRequest(fmt.Errorf("failed to download files: %v", err)))
-			return
-		}
+	obj, _, err := repository.NewTransferObject(kt.BizID, time.Now())
+	if err != nil {
+		_ = render.Render(w, r, rest.BadRequest(err))
+		return
 	}
+	if _, err = direct.Put(kt, obj, tmpFile, size); err != nil {
+		renderRepoErr(w, r, kt, err)
+		return
+	}
+	downloadURL, err := direct.TempDownloadURL(kt, obj, exportURLExpire)
+	if err != nil {
+		renderRepoErr(w, r, kt, err)
+		return
+	}
+
+	logs.Infof("export %s to transfer %s, size: %d, cost: %s, rid: %s", fileName, obj.Path, size,
+		time.Since(start), kt.Rid)
+	_ = render.Render(w, r, rest.OKRender(&ExportURLResponse{
+		DownloadURL:   downloadURL,
+		FileName:      fileName,
+		ExpireSeconds: int(exportURLExpire.Seconds()),
+	}))
 }
 
 // 下载文件且压缩成zip
@@ -313,11 +430,63 @@ func (c *configExport) getUnPublishedConfigItems(kt *kit.Kit) ([]*download, erro
 // TemplateExport 模板导出
 func (c *configExport) TemplateExport(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
+	fileName, resp, errResp := c.collectTemplates(kt, r)
+	if errResp != nil {
+		_ = render.Render(w, r, errResp)
+		return
+	}
+
+	w.Header().Set("Content-Disposition", "attachment; filename="+fileName)
+	w.Header().Set("Content-Type", "application/zip")
+	w.WriteHeader(http.StatusOK)
+
+	if err := c.writeTemplatesZip(kt, resp, w); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		_ = render.Render(w, r, rest.BadRequest(fmt.Errorf("failed to download files: %v", err)))
+		return
+	}
+}
+
+// TemplateExportURL 导出模板压缩包到中转仓库，返回临时下载链接
+// TemplateExportURL godoc
+//
+//	@Summary	获取模板压缩包下载链接
+//	@Tags		文件相关
+//	@Accept		json
+//	@Produce	json
+//	@Param		biz_id				path		int										true	"业务ID"
+//	@Param		project_id			path		int										true	"项目ID"
+//	@Param		template_space_id	path		int										true	"模板空间ID"
+//	@Param		template_id			path		int										true	"模板ID，0 表示导出整个模板空间"
+//	@Success	200					{object}	rest.OKResponse{data=ExportURLResponse}	"desc"
+//	@Router		/api/v1/config/biz/{biz_id}/projects/{project_id}/template_spaces/{template_space_id}/templates/{template_id}/export_url [get]
+//	@ID			get_template_export_url
+func (c *configExport) TemplateExportURL(w http.ResponseWriter, r *http.Request) {
+	kt := kit.MustGetKit(r.Context())
+	direct, ok := repository.AsDirectAccessor(c.provider)
+	if !ok {
+		_ = render.Render(w, r, rest.BadRequest(repository.ErrDirectAccessUnsupported))
+		return
+	}
+
+	fileName, resp, errResp := c.collectTemplates(kt, r)
+	if errResp != nil {
+		_ = render.Render(w, r, errResp)
+		return
+	}
+
+	c.renderExportURL(w, r, kt, direct, fileName, func(out io.Writer) error {
+		return c.writeTemplatesZip(kt, resp, out)
+	})
+}
+
+// collectTemplates 查询要导出的模板，返回压缩包文件名
+func (c *configExport) collectTemplates(kt *kit.Kit, r *http.Request) (
+	string, *pbcs.GetLatestTemplateVersionsInSpaceResp, render.Renderer) {
 	templateSpaceId := chi.URLParam(r, "template_space_id")
 	tsId, _ := strconv.Atoi(templateSpaceId)
 	if tsId == 0 {
-		_ = render.Render(w, r, rest.BadRequest(errors.New("validation parameter fail")))
-		return
+		return "", nil, rest.BadRequest(errors.New("validation parameter fail"))
 	}
 	templateId := chi.URLParam(r, "template_id")
 	tId, _ := strconv.Atoi(templateId)
@@ -329,21 +498,20 @@ func (c *configExport) TemplateExport(w http.ResponseWriter, r *http.Request) {
 		ProjectId:       kt.ResolvedProjectID(0),
 	})
 	if err != nil {
-		_ = render.Render(w, r, rest.BadRequest(err))
-		return
+		return "", nil, rest.BadRequest(err)
 	}
 
 	fileName := fmt.Sprintf("%s.zip", resp.GetTemplateSpace().GetName())
 
 	if len(resp.GetTemplateSet()) == 0 {
-		_ = render.Render(w, r, rest.BadRequest(errors.New("There are no files to download")))
-		return
+		return "", nil, rest.BadRequest(errors.New("There are no files to download"))
 	}
+	return fileName, resp, nil
+}
 
-	w.Header().Set("Content-Disposition", "attachment; filename="+fileName)
-	w.Header().Set("Content-Type", "application/zip")
-	w.WriteHeader(http.StatusOK)
-
+// writeTemplatesZip 把模板打包成 zip 写入 out
+func (c *configExport) writeTemplatesZip(kt *kit.Kit, resp *pbcs.GetLatestTemplateVersionsInSpaceResp,
+	out io.Writer) error {
 	var wg sync.WaitGroup
 	// 限制最大并发数
 	sem := make(chan struct{}, 10)
@@ -362,8 +530,7 @@ func (c *configExport) TemplateExport(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	// 创建 zip writer，将文件内容写入到 zip 文件中
-	zipWriter := zip.NewWriter(w)
-	defer func() { _ = zipWriter.Close() }()
+	zipWriter := zip.NewWriter(out)
 
 	eg, _ := errgroup.WithContext(kt.RpcCtx())
 	eg.Go(func() error {
@@ -413,10 +580,9 @@ func (c *configExport) TemplateExport(w http.ResponseWriter, r *http.Request) {
 	})
 
 	if err := eg.Wait(); err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		_ = render.Render(w, r, rest.BadRequest(fmt.Errorf("failed to download files: %v", err)))
-		return
+		return err
 	}
+	return zipWriter.Close()
 }
 
 // FileData 结构体用于存储下载的文件数据

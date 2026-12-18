@@ -1,5 +1,12 @@
 import http from '../request';
 import {
+  isContentDirectAccess,
+  directDownloadContent,
+  directUploadContent,
+  directImportFile,
+  fetchExportFile,
+} from './direct-content';
+import {
   IConfigEditParams,
   IConfigVersionQueryParams,
   ITemplateBoundByAppData,
@@ -180,8 +187,11 @@ export const updateConfigContent = (
   data: string | File,
   signature: string,
   progress?: Function,
-) =>
-  http
+) => {
+  if (isContentDirectAccess()) {
+    return directUploadContent(bizId, { appId }, data, signature, progress);
+  }
+  return http
     .put(`/biz/${bizId}/content/upload`, data, {
       headers: {
         'X-Bscp-App-Id': appId,
@@ -197,6 +207,7 @@ export const updateConfigContent = (
       },
     })
     .then((res) => res.data);
+};
 
 /**
  * 下载配置文件内容
@@ -206,8 +217,11 @@ export const updateConfigContent = (
  * @param isBlob 是否需要返回二进制流，下载配置文件时需要
  * @returns
  */
-export const downloadConfigContent = (bizId: string, appId: number, signature: string, isBlob = false) =>
-  http
+export const downloadConfigContent = (bizId: string, appId: number, signature: string, isBlob = false) => {
+  if (isContentDirectAccess()) {
+    return directDownloadContent(bizId, { appId }, signature, isBlob);
+  }
+  return http
     .get<string, Blob | string>(`/biz/${bizId}/content/download`, {
       headers: {
         'X-Bscp-App-Id': appId,
@@ -219,6 +233,7 @@ export const downloadConfigContent = (bizId: string, appId: number, signature: s
       ...(isBlob && { responseType: 'blob' }), // 文件为二进制流，需要设置响应类型为blob才能正确解析
     })
     .then((res) => res);
+};
 
 /**
  * 判断上传的配置文件是否已存在
@@ -588,8 +603,19 @@ export const importNonTemplateConfigFile = (
   file: any,
   isDecompression: boolean,
   progress: Function,
-) =>
-  http
+) => {
+  if (isContentDirectAccess()) {
+    return directImportFile(biz_id, { appId }, file, progress, (transferId) =>
+      http
+        .post(`/config/biz/${biz_id}/projects/${projectId}/envs/${envId}/apps/${appId}/config_item/import_by_transfer`, {
+          transfer_id: transferId,
+          file_name: file.name,
+          unzip: isDecompression,
+        })
+        .then((res) => res.data),
+    );
+  }
+  return http
     .post(`/config/biz/${biz_id}/projects/${projectId}/envs/${envId}/apps/${appId}/config_item/import/${encodeURIComponent(file.name)}`, file, {
       headers: {
         'X-Bscp-Unzip': isDecompression,
@@ -600,6 +626,7 @@ export const importNonTemplateConfigFile = (
       },
     })
     .then((res) => res.data);
+};
 
 /**
  * 批量添加非模板配置列表
@@ -793,6 +820,26 @@ export const getExportKvFile = (
     `/biz/${bizId}/projects/${projectId}/envs/${envId}/apps/${appId}/releases/${releaseId}/kvs/export`,
     { params: { format } },
   );
+
+/**
+ * 导出文件型服务配置压缩包（存储直连）
+ * @param bizId 业务ID
+ * @param projectId 项目ID
+ * @param envId 环境ID
+ * @param appId 应用ID
+ * @param releaseId 发布版本ID
+ * @returns 压缩包内容与文件名
+ */
+export const exportConfigFilesByURL = (
+  bizId: string,
+  projectId: string,
+  envId: string,
+  appId: number,
+  releaseId: number,
+) =>
+  http
+    .get(`/config/biz/${bizId}/projects/${projectId}/envs/${envId}/apps/${appId}/releases/${releaseId}/config_item/export_url`)
+    .then((res) => fetchExportFile(res.data));
 
 /**
  * 撤销修改配置文件

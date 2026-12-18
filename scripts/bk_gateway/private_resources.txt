@@ -14,6 +14,8 @@ Config_ProcessFilterOptions
 Config_RetryTasks
 Config_TaskFailureTasks
 Config_TaskStatistics
+confirm_content_upload
+create_content_upload_url
 get_ui_feature_flags
 get_user_info
 list_announcements

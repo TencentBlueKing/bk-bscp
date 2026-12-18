@@ -235,28 +235,7 @@ func (p *proxy) routers() http.Handler {
 			multipartUpload:   p.repo.MultipartUploadFile,
 			completeMultipart: p.repo.CompleteMultipartUploadFile,
 		})
-		// 下载、元数据接口: 保持原有统一认证, 不放开直连
-		// (download 走 DownloadFile 内的 IAM 用户级鉴权, 不适合 app 凭证路径)
-		r.Group(func(r chi.Router) {
-			r.Use(p.authorizer.UnifiedAuthentication)
-			r.Use(p.authorizer.BizVerified)
-			r.Use(p.authorizer.ContentVerified)
-			// 内容下载API
-			r.Route("/download", func(r chi.Router) {
-				r.Use(p.HttpServerHandledTotal("", "Download"))
-				r.Get("/", p.repo.DownloadFile)
-			})
-			// 内容下载URL API: 只返回临时预签名下载URL, 不透传文件字节
-			r.Route("/download_url", func(r chi.Router) {
-				r.Use(p.HttpServerHandledTotal("", "DownloadURL"))
-				r.Get("/", p.repo.DownloadFileURL)
-			})
-			// 获取二进制内容元数据API
-			r.Route("/metadata", func(r chi.Router) {
-				r.Use(p.HttpServerHandledTotal("", "Metadata"))
-				r.Get("/", p.repo.FileMetadata)
-			})
-		})
+		p.contentAccessRoutes(r)
 	})
 
 	// inner 上传接口: 网关 inner 资源会去掉 /inner/ 转发到上面的路由, 但通过 ingress 直连的调用方
@@ -288,6 +267,15 @@ func (p *proxy) routers() http.Handler {
 		r.Post("/", p.configImportService.TemplateConfigFileImport)
 	})
 
+	// 按中转文件导入模板压缩包
+	r.Route("/api/v1/config/biz/{biz_id}/projects/{project_id}/template_spaces/{template_space_id}/templates/import_by_transfer", func(r chi.Router) {
+		r.Use(p.authorizer.UnifiedAuthentication)
+		r.Use(p.authorizer.BizVerified)
+		r.Use(p.authorizer.VerifyProjectExists)
+		r.Use(p.HttpServerHandledTotal("", "TemplateConfigFileImportByTransfer"))
+		r.Post("/", p.configImportService.TemplateConfigFileImportByTransfer)
+	})
+
 	// 导入配置压缩包
 	r.Route("/api/v1/config/biz/{biz_id}/apps/{app_id}/config_item/import/{filename}", func(r chi.Router) {
 		r.Use(p.authorizer.UnifiedAuthentication)
@@ -308,6 +296,17 @@ func (p *proxy) routers() http.Handler {
 		r.Post("/", p.configImportService.ConfigFileImport)
 	})
 
+	// 按中转文件导入配置压缩包
+	r.Route("/api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/config_item/import_by_transfer", func(r chi.Router) {
+		r.Use(p.authorizer.UnifiedAuthentication)
+		r.Use(p.authorizer.BizVerified)
+		r.Use(p.authorizer.VerifyProjectExists)
+		r.Use(p.authorizer.VerifyEnvExists)
+		r.Use(p.AppProjectEnvVerified)
+		r.Use(p.HttpServerHandledTotal("", "ConfigFileImportByTransfer"))
+		r.Post("/", p.configImportService.ConfigFileImportByTransfer)
+	})
+
 	// 导出配置压缩包
 	r.Route("/api/v1/config/biz/{biz_id}/apps/{app_id}/releases/{release_id}/config_item/export", func(r chi.Router) {
 		r.Use(p.authorizer.UnifiedAuthentication)
@@ -326,6 +325,17 @@ func (p *proxy) routers() http.Handler {
 		r.Use(p.AppProjectEnvVerified)
 		r.Use(p.HttpServerHandledTotal("", "ConfigFileExport"))
 		r.Get("/", p.configExportService.ConfigFileExport)
+	})
+
+	// 获取配置压缩包下载链接
+	r.Route("/api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/config_item/export_url", func(r chi.Router) {
+		r.Use(p.authorizer.UnifiedAuthentication)
+		r.Use(p.authorizer.BizVerified)
+		r.Use(p.authorizer.VerifyProjectExists)
+		r.Use(p.authorizer.VerifyEnvExists)
+		r.Use(p.AppProjectEnvVerified)
+		r.Use(p.HttpServerHandledTotal("", "ConfigFileExportURL"))
+		r.Get("/", p.configExportService.ConfigFileExportURL)
 	})
 
 	// 获取通知中心通知列表
@@ -419,6 +429,15 @@ func (p *proxy) routers() http.Handler {
 		r.Get("/", p.configExportService.TemplateExport)
 	})
 
+	// 获取模板压缩包下载链接
+	r.Route("/api/v1/config/biz/{biz_id}/projects/{project_id}/template_spaces/{template_space_id}/templates/{template_id}/export_url", func(r chi.Router) {
+		r.Use(p.authorizer.UnifiedAuthentication)
+		r.Use(p.authorizer.BizVerified)
+		r.Use(p.authorizer.VerifyProjectExists)
+		r.Use(p.HttpServerHandledTotal("", "TemplateExportURL"))
+		r.Get("/", p.configExportService.TemplateExportURL)
+	})
+
 	return r
 }
 
@@ -429,6 +448,37 @@ type contentUploadHandlers struct {
 	initMultipart     http.HandlerFunc
 	multipartUpload   http.HandlerFunc
 	completeMultipart http.HandlerFunc
+}
+
+// contentAccessRoutes 注册内容下载、元数据与浏览器直传路由
+func (p *proxy) contentAccessRoutes(r chi.Router) {
+	// 下载、元数据接口: 保持原有统一认证, 不放开直连
+	// (download 走 DownloadFile 内的 IAM 用户级鉴权, 不适合 app 凭证路径)
+	r.Group(func(r chi.Router) {
+		r.Use(p.authorizer.UnifiedAuthentication)
+		r.Use(p.authorizer.BizVerified)
+		r.Use(p.authorizer.ContentVerified)
+		// 内容下载API
+		r.Route("/download", func(r chi.Router) {
+			r.Use(p.HttpServerHandledTotal("", "Download"))
+			r.Get("/", p.repo.DownloadFile)
+		})
+		// 内容下载URL API: 只返回临时预签名下载URL, 不透传文件字节
+		r.Route("/download_url", func(r chi.Router) {
+			r.Use(p.HttpServerHandledTotal("", "DownloadURL"))
+			r.Get("/", p.repo.DownloadFileURL)
+		})
+		// 获取二进制内容元数据API
+		r.Route("/metadata", func(r chi.Router) {
+			r.Use(p.HttpServerHandledTotal("", "Metadata"))
+			r.Get("/", p.repo.FileMetadata)
+		})
+		// 浏览器直传存储: 申请上传链接、确认上传, 文件内容不经过网关和 api-server
+		r.With(p.HttpServerHandledTotal("", "CreateUploadURL")).
+			Post("/upload_url", p.repo.CreateContentUploadURL)
+		r.With(p.HttpServerHandledTotal("", "ConfirmUpload")).
+			Post("/upload/confirm", p.repo.ConfirmContentUpload)
+	})
 }
 
 // contentUploadRoutes 注册内容上传与分块上传路由
