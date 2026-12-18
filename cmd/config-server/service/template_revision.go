@@ -231,6 +231,14 @@ func (s *Service) GetTemplateRevision(ctx context.Context, req *pbcs.GetTemplate
 	*pbcs.GetTemplateRevisionResp, error) {
 	grpcKit := kit.FromGrpcContext(ctx)
 
+	res := []*meta.ResourceAttribute{
+		{Basic: meta.Basic{Type: meta.Biz, Action: meta.FindBusinessResource}, BizID: req.BizId},
+		meta.ProjectViewResource(req.BizId, grpcKit.ResolvedProjectID(req.ProjectId)),
+	}
+	if err := s.authorizer.Authorize(grpcKit, res...); err != nil {
+		return nil, err
+	}
+
 	tr, err := s.client.DS.GetTemplateRevision(grpcKit.RpcCtx(), &pbds.GetTemplateRevisionReq{
 		BizId:        req.GetBizId(),
 		TemplateId:   req.GetTemplateId(),
