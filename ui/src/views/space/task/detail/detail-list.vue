@@ -441,7 +441,7 @@
       if (taskAction && !checkPerm(taskAction)) {
         return;
       }
-      const retryAction = ['config_generate', 'config_publish'].includes(action.value) ? action.value : 'process_operations';
+      const retryAction = ['config_generate', 'config_publish', 'config_check'].includes(action.value) ? action.value : 'process_operations';
       await retryTask(spaceId.value, taskId.value, retryAction);
       loadTaskList();
     } catch (error) {

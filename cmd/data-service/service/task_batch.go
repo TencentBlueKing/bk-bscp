@@ -22,6 +22,7 @@ import (
 	taskTypes "github.com/Tencent/bk-bcs/bcs-common/common/task/types"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/TencentBlueKing/bk-bscp/internal/criteria/constant"
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/dao"
 	commonExecutor "github.com/TencentBlueKing/bk-bscp/internal/task/executor/common"
 	"github.com/TencentBlueKing/bk-bscp/internal/task/executor/process"
@@ -594,6 +595,23 @@ func getTaskDetailFilterOptions() *pbtb.TaskDetailFilterOptions {
 	}
 }
 
+// retryTaskActionMatched 校验调用方声明的任务动作与任务批次持久化动作一致。
+// process_operations 覆盖所有进程操作类任务动作（start/stop/...）。
+func retryTaskActionMatched(declared string, actual table.TaskAction) bool {
+	switch declared {
+	case string(table.TaskActionConfigCheck):
+		return actual == table.TaskActionConfigCheck
+	case constant.TaskActionConfigPublish:
+		return actual == table.TaskActionConfigPublish
+	case constant.TaskActionConfigGenerate:
+		return actual == table.TaskActionConfigGenerate
+	case constant.TaskActionProcessOperations:
+		return actual.IsProcessOperate()
+	default:
+		return false
+	}
+}
+
 // RetryTasks implements pbds.DataServer.
 func (s *Service) RetryTasks(ctx context.Context, req *pbds.RetryTasksReq) (*pbds.RetryTasksResp, error) {
 	kt := kit.FromGrpcContext(ctx)
@@ -616,9 +634,16 @@ func (s *Service) RetryTasks(ctx context.Context, req *pbds.RetryTasksReq) (*pbd
 			i18n.T(kt, "get task batch %d failed, err: %v", req.GetBatchId(), err))
 	}
 
-	if taskBatch == nil {
+	if taskBatch == nil || taskBatch.Spec == nil {
 		return nil, errf.Errorf(errf.RecordNotFound, "%s",
 			i18n.T(kt, "task batch %d does not exist", req.GetBatchId()))
+	}
+
+	if !retryTaskActionMatched(req.GetTaskAction(), taskBatch.Spec.TaskAction) {
+		logs.Warnf("retry task action mismatch, batchID: %d, declared: %s, actual: %s, rid: %s",
+			req.GetBatchId(), req.GetTaskAction(), taskBatch.Spec.TaskAction, kt.Rid)
+		return nil, errf.Errorf(errf.InvalidParameter, "%s",
+			i18n.T(kt, "task action %s does not match task batch %d", req.GetTaskAction(), req.GetBatchId()))
 	}
 
 	switch taskBatch.Spec.TaskAction {
