@@ -165,7 +165,7 @@
         : 'process-config-experience',
       module: 'process-and-config',
       name: t('进程与配置管理'),
-      view: true,
+      view: spaceFeatureFlags.value.PROCESS_CONFIG_ENABLED !== false,
       children: spaceFeatureFlags.value.PROCESS_CONFIG_VIEW
         ? [
           { id: 'process-management', module: 'process', name: t('进程管理') },

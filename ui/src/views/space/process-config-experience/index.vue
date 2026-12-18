@@ -29,6 +29,10 @@
   };
 
   onMounted(() => {
+    if (spaceFeatureFlags.value.PROCESS_CONFIG_ENABLED === false) {
+      router.replace('/');
+      return;
+    }
     if (spaceFeatureFlags.value.PROCESS_CONFIG_VIEW) {
       enterProcess();
     }

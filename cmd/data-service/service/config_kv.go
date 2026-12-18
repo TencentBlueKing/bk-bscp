@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/dao"
+	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 	"github.com/TencentBlueKing/bk-bscp/pkg/logs"
@@ -365,8 +366,19 @@ func (s *Service) configKVCacheRefreshLoop(ctx context.Context) {
 	}
 }
 
+// processConfigFeatureOn 当前部署是否开放进程与配置管理。未注入时读服务配置，未配置视为开放。
+func (s *Service) processConfigFeatureOn() bool {
+	if s.processConfigOn != nil {
+		return *s.processConfigOn
+	}
+	return cc.DataService().FeatureFlags.ProcessConfigView.IsEnabled()
+}
+
 // IsProcessConfigViewEnabled checks whether process config view is enabled for a given biz.
 func (s *Service) IsProcessConfigViewEnabled(bizID uint32) bool {
+	if !s.processConfigFeatureOn() {
+		return false
+	}
 	val := s.getConfigValue(ConfigKeyPcvBiz)
 	if val == "" {
 		return false
@@ -383,6 +395,9 @@ func (s *Service) IsProcessConfigViewEnabled(bizID uint32) bool {
 // ListProcessConfigEnabledBizIDs 从 configs.pcv_biz 解析已开启进程配置的业务 ID，按升序去重。
 // 定时全量同步以该名单为准，不请求 CMDB 拉全量业务，避免返回顺序变化影响轮转。
 func (s *Service) ListProcessConfigEnabledBizIDs() []int {
+	if !s.processConfigFeatureOn() {
+		return nil
+	}
 	return parsePcvBizIDs(s.getConfigValue(ConfigKeyPcvBiz))
 }
 

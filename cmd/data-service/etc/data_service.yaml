@@ -112,6 +112,10 @@ sharding:
 
 # 特性配置
 featureFlags:
+  # 进程与配置管理。enabled 为 false 时不按白名单做进程同步，未配置时默认开启。
+  # 与 api-server 的同名配置保持一致，否则页面关闭后后台仍会同步。
+  processConfigView:
+    enabled:
   # 业务展示白名单
   BIZ_VIEW:
     # 全局默认配置(优先级低于业务级配置)，默认为true（展示）

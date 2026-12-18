@@ -43,9 +43,12 @@ func (stubPcvConfig) ListConfigByKeyPrefix(*kit.Kit, string) ([]*table.Config, e
 }
 func (stubPcvConfig) DeleteConfigByKey(*kit.Kit, string) error { return nil }
 
+func boolPtr(v bool) *bool { return &v }
+
 func TestIsProcessConfigViewEnabledPrefersDBOverCache(t *testing.T) {
 	svc := &Service{
-		pcvBizReader: stubPcvConfig{value: "2,3"},
+		processConfigOn: boolPtr(true),
+		pcvBizReader:    stubPcvConfig{value: "2,3"},
 		configKVCache: &ConfigKVCache{data: map[string]string{
 			ConfigKeyPcvBiz: "1",
 		}},
@@ -65,7 +68,8 @@ func TestIsProcessConfigViewEnabledPrefersDBOverCache(t *testing.T) {
 
 func TestIsProcessConfigViewEnabledCacheFallbackOnDBError(t *testing.T) {
 	svc := &Service{
-		pcvBizReader: stubPcvConfig{err: errors.New("db down")},
+		processConfigOn: boolPtr(true),
+		pcvBizReader:    stubPcvConfig{err: errors.New("db down")},
 		configKVCache: &ConfigKVCache{data: map[string]string{
 			ConfigKeyPcvBiz: "8",
 		}},
@@ -77,12 +81,26 @@ func TestIsProcessConfigViewEnabledCacheFallbackOnDBError(t *testing.T) {
 
 func TestIsProcessConfigViewEnabledNotFoundIgnoresCache(t *testing.T) {
 	svc := &Service{
-		pcvBizReader: stubPcvConfig{err: dao.ErrRecordNotFound},
+		processConfigOn: boolPtr(true),
+		pcvBizReader:    stubPcvConfig{err: dao.ErrRecordNotFound},
 		configKVCache: &ConfigKVCache{data: map[string]string{
 			ConfigKeyPcvBiz: "8",
 		}},
 	}
 	if svc.IsProcessConfigViewEnabled(8) {
 		t.Fatal("missing database row should not use a stale cache entry")
+	}
+}
+
+func TestIsProcessConfigViewEnabledRespectsFeatureSwitch(t *testing.T) {
+	svc := &Service{
+		processConfigOn: boolPtr(false),
+		pcvBizReader:    stubPcvConfig{value: "2"},
+	}
+	if svc.IsProcessConfigViewEnabled(2) {
+		t.Fatal("disabled deployment should not enable any biz")
+	}
+	if got := svc.ListProcessConfigEnabledBizIDs(); got != nil {
+		t.Fatalf("enabled biz ids = %v, want nil", got)
 	}
 }

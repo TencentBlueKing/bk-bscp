@@ -60,6 +60,11 @@ type processConfigEnableInput struct {
 // EnableProcessConfigView 业务用户自助开启进程与配置管理。
 // 已在白名单中时直接返回；写入成功后按配置给平台管理员发 RTX，通知失败不影响开通。
 func (p *proxy) EnableProcessConfigView(w http.ResponseWriter, r *http.Request) {
+	if !cc.ApiServer().FeatureFlags.ProcessConfigView.IsEnabled() {
+		_ = render.Render(w, r, rest.BadRequest(errors.New("process config management is disabled")))
+		return
+	}
+
 	kt := kit.MustGetKit(r.Context())
 	if err := p.authorizer.Authorize(kt, &meta.ResourceAttribute{
 		Basic: meta.Basic{Type: meta.Biz, Action: meta.FindBusinessResource},

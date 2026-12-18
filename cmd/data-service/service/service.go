@@ -61,6 +61,8 @@ type Service struct {
 	configKVCacheCancel context.CancelFunc
 	// pcvBizReader 读取 pcv_biz。生产环境留空，走 dao；测试注入它以覆盖本进程缓存。
 	pcvBizReader dao.Config
+	// processConfigOn 部署级开关。生产环境留空，读 featureFlags.processConfigView.enabled。
+	processConfigOn *bool
 }
 
 // NewService create a service instance.

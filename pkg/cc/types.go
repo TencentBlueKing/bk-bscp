@@ -78,8 +78,18 @@ type FeatureFlags struct {
 
 // ProcessConfigViewFeature 进程与配置管理自助开通配置
 type ProcessConfigViewFeature struct {
+	// Enabled 是否开放进程与配置管理。false 时菜单、开通入口和进程同步都关闭。未配置时默认 true。
+	Enabled *bool `json:"enabled" yaml:"enabled"`
 	// NotifyReceivers 业务点击开启后，RTX 通知的平台管理员，逗号分隔。为空则不通知。
 	NotifyReceivers string `json:"notifyReceivers" yaml:"notifyReceivers"`
+}
+
+// IsEnabled 报告进程与配置管理是否对该部署开放。未配置视为开放。
+func (p ProcessConfigViewFeature) IsEnabled() bool {
+	if p.Enabled == nil {
+		return true
+	}
+	return *p.Enabled
 }
 
 // FeatureBizView 业务白名单
@@ -180,6 +190,11 @@ func (f *FeatureFlags) trySetDefault() {
 	if f.BizView.Default == nil {
 		bizView := DefaultBizView
 		f.BizView.Default = &bizView
+	}
+
+	if f.ProcessConfigView.Enabled == nil {
+		enabled := true
+		f.ProcessConfigView.Enabled = &enabled
 	}
 
 	if f.ResourceLimit.Default.MaxFileSize == 0 {

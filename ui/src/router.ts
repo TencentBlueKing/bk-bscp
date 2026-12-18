@@ -364,6 +364,14 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   const permissions = to.matched.map((record) => record.meta?.permission).filter(Boolean);
+  const processFeatureOn = spaceFeatureFlags.value.PROCESS_CONFIG_ENABLED !== false;
+  const entersProcessConfig = to.name === 'process-config-experience'
+    || permissions.includes('process_config_view');
+
+  if (!processFeatureOn && entersProcessConfig) {
+    next('/');
+    return;
+  }
 
   if (!permissions.length) {
     next();
