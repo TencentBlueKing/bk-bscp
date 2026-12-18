@@ -491,7 +491,7 @@ func resolveProjectEnvFromReq(im *sfs.IncomingMeta, appCache AppCacheInterface, 
 }
 
 // getWaitTimeMil 流量控制
-func (s *Service) getWaitTimeMil(req *pbfs.GetDownloadURLReq, app *pkgtypes.AppCacheMeta) int64 {
+func (s *Service) getWaitTimeMil(req *pbfs.GetDownloadURLReq, app *pkgtypes.AppCacheMeta, size uint64) int64 {
 	if !s.rl.Enable() {
 		return 0
 	}
@@ -502,12 +502,12 @@ func (s *Service) getWaitTimeMil(req *pbfs.GetDownloadURLReq, app *pkgtypes.AppC
 	// 多个大文件的持续下载，会影响到限流器流控的精确性，当前暂时只计入每个大文件首次一秒内的流控情况，后续的流量消耗不计入
 	var gWaitTimeMil, bWaitTimeMil int64
 	bandwidth := int(s.rl.ClientBandwidth()) * ratelimiter.MB
-	if int(req.FileMeta.CommitSpec.Content.ByteSize) > bandwidth {
+	if int(size) > bandwidth {
 		gWaitTimeMil = s.rl.Global().WaitTimeMil(bandwidth)
 		bWaitTimeMil = s.rl.UseBiz(uint(req.BizId)).WaitTimeMil(bandwidth)
 	} else {
-		gWaitTimeMil = s.rl.Global().WaitTimeMil(int(req.FileMeta.CommitSpec.Content.ByteSize))
-		bWaitTimeMil = s.rl.UseBiz(uint(req.BizId)).WaitTimeMil(int(req.FileMeta.CommitSpec.Content.ByteSize))
+		gWaitTimeMil = s.rl.Global().WaitTimeMil(int(size))
+		bWaitTimeMil = s.rl.UseBiz(uint(req.BizId)).WaitTimeMil(int(size))
 	}
 
 	// 分别统计全局和业务粒度流控情况
@@ -525,7 +525,7 @@ func (s *Service) getWaitTimeMil(req *pbfs.GetDownloadURLReq, app *pkgtypes.AppC
 	logs.Warnf("rateLimiter: biz[%d] app[%s] download is limited, file name=%s, size=%s, waitTimeMil=%d, globalCount=%d, bizCount=%d", // nolint
 		req.BizId, app.Name,
 		req.FileMeta.ConfigItemSpec.Name,
-		humanize.Bytes(req.FileMeta.CommitSpec.Content.ByteSize),
+		humanize.Bytes(size),
 		wt,
 		gs.DelayCnt,
 		bs.DelayCnt,
@@ -536,6 +536,11 @@ func (s *Service) getWaitTimeMil(req *pbfs.GetDownloadURLReq, app *pkgtypes.AppC
 
 // GetDownloadURL get the download url of the file.
 func (s *Service) GetDownloadURL(ctx context.Context, req *pbfs.GetDownloadURLReq) (*pbfs.GetDownloadURLResp, error) {
+	if req.GetFileMeta().GetConfigItemAttachment() == nil || req.GetFileMeta().GetConfigItemSpec() == nil ||
+		req.GetFileMeta().GetCommitSpec().GetContent().GetSignature() == "" {
+		return nil, status.Error(codes.InvalidArgument, "missing download file metadata")
+	}
+
 	// check if the sidecar's version can be accepted.
 	if !sfs.IsAPIVersionMatch(req.ApiVersion) {
 		st := status.New(codes.FailedPrecondition, "sdk's api version is too low, should be upgraded")
@@ -577,19 +582,24 @@ func (s *Service) GetDownloadURL(ctx context.Context, req *pbfs.GetDownloadURLRe
 		return nil, status.Error(codes.PermissionDenied, "no permission to download file")
 	}
 
+	commit, err := s.bll.Release().DownloadCommit(im.Kit, req.BizId, projectID, envID, req.FileMeta)
+	if err != nil {
+		return nil, err
+	}
+
 	// range download swap buffer size is 2MB, so we need to set the permits to byteSize / 2MB,
 	// and then set permits to twice to left space for retry.
-	fetchLimit := uint32(req.FileMeta.CommitSpec.Content.ByteSize/1024) + 1
+	fetchLimit := uint32(commit.ByteSize/1024) + 1
 
 	// 生成下载链接
 	im.Kit.BizID = req.BizId
-	downloadLink, err := s.provider.DownloadLink(im.Kit, req.FileMeta.CommitSpec.Content.Signature, fetchLimit)
+	downloadLink, err := s.provider.DownloadLink(im.Kit, commit.Signature, fetchLimit)
 	if err != nil {
 		return nil, status.Errorf(codes.Aborted, "generate temp download url failed, %s", err.Error())
 	}
 
 	// 流量控制
-	waitTimeMil := s.getWaitTimeMil(req, app)
+	waitTimeMil := s.getWaitTimeMil(req, app, commit.ByteSize)
 
 	resp := &pbfs.GetDownloadURLResp{
 		Url:         downloadLink[0], // 保留Url兼容老版客户端，DownloadLink方法返回无错误则downloadLink长度必大于0，无需判断
@@ -816,6 +826,11 @@ func (s *Service) ListApps(ctx context.Context, req *pbfs.ListAppsReq) (*pbfs.Li
 
 // AsyncDownload 异步 p2p 下载，文件名为 sha256
 func (s *Service) AsyncDownload(ctx context.Context, req *pbfs.AsyncDownloadReq) (*pbfs.AsyncDownloadResp, error) {
+	if req.GetFileMeta().GetConfigItemAttachment() == nil || req.GetFileMeta().GetConfigItemSpec() == nil ||
+		req.GetFileMeta().GetCommitSpec().GetContent().GetSignature() == "" {
+		return nil, status.Error(codes.InvalidArgument, "missing download file metadata")
+	}
+
 	im, err := sfs.ParseFeedIncomingContext(ctx)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
@@ -893,12 +908,17 @@ func (s *Service) AsyncDownload(ctx context.Context, req *pbfs.AsyncDownloadReq)
 	logs.CtxInfof(im.Kit.Ctx, "async download verified agent belongs to biz, biz_id: %d, app_id: %d, agent_id: %s, step_duration_ms: %d",
 		req.BizId, req.FileMeta.ConfigItemAttachment.AppId, clientAgentID, time.Since(verifyStart).Milliseconds())
 
+	commit, err := s.bll.Release().DownloadCommit(im.Kit, req.BizId, projectID, envID, req.FileMeta)
+	if err != nil {
+		return nil, err
+	}
+
 	// 创建下载任务
 	createTaskStart := time.Now()
 	taskID, err := s.bll.AsyncDownload().CreateAsyncDownloadTask(im.Kit, req.BizId,
 		req.FileMeta.ConfigItemAttachment.AppId, req.FileMeta.ConfigItemSpec.Path, req.FileMeta.ConfigItemSpec.Name,
-		clientAgentID, clientContainerID, req.FileMeta.ConfigItemSpec.Permission.User, req.FileDir,
-		req.FileMeta.CommitSpec.Content.Signature)
+		clientAgentID, clientContainerID, req.FileMeta.ConfigItemSpec.GetPermission().GetUser(), req.FileDir,
+		commit.Signature)
 	if err != nil {
 		logs.CtxErrorf(im.Kit.Ctx, "async download create task failed, biz_id: %d, app_id: %d, agent_id: %s, duration_ms: %d, step_duration_ms: %d, err: %v",
 			req.BizId, req.FileMeta.ConfigItemAttachment.AppId, clientAgentID, time.Since(start).Milliseconds(),
