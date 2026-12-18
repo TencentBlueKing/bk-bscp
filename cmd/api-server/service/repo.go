@@ -20,6 +20,8 @@ import (
 	"strconv"
 
 	"github.com/go-chi/render"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"k8s.io/klog/v2"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/repository"
@@ -28,6 +30,7 @@ import (
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/errf"
 	"github.com/TencentBlueKing/bk-bscp/pkg/iam/meta"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
+	pbcs "github.com/TencentBlueKing/bk-bscp/pkg/protocol/config-server"
 	"github.com/TencentBlueKing/bk-bscp/pkg/rest"
 )
 
@@ -36,6 +39,34 @@ type repoService struct {
 	// authorizer auth related operations.
 	authorizer auth.Authorizer
 	provider   repository.Provider
+	cfgsvr     pbcs.ConfigClient
+}
+
+// verifyContentSign 校验摘要是否由当前服务或模板空间引用。
+func (s *repoService) verifyContentSign(kt *kit.Kit, sign string) error {
+	if (kt.AppID == 0) == (kt.TmplSpaceID == 0) {
+		return status.Error(codes.InvalidArgument, "expected exactly one app or template space")
+	}
+
+	if s.cfgsvr == nil {
+		return status.Error(codes.Internal, "config server client is not initialized")
+	}
+
+	resp, err := s.cfgsvr.CheckContentSign(kt.RpcCtx(), &pbcs.CheckContentSignReq{
+		BizId:           kt.BizID,
+		AppId:           kt.AppID,
+		TemplateSpaceId: kt.TmplSpaceID,
+		Sign:            sign,
+	})
+	if err != nil {
+		return err
+	}
+
+	if !resp.GetExists() {
+		return status.Error(codes.PermissionDenied, "file content does not belong to the requested resource")
+	}
+
+	return nil
 }
 
 // renderRepoErr 根据 provider 调用错误选择响应:
@@ -314,6 +345,11 @@ func (s *repoService) DownloadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err = s.verifyContentSign(kt, sign); err != nil {
+		_ = render.Render(w, r, rest.GRPCErr(err))
+		return
+	}
+
 	body, contentLength, err := s.provider.Download(kt, sign)
 	if err != nil {
 		render.Render(w, r, rest.BadRequest(err))
@@ -363,6 +399,11 @@ func (s *repoService) DownloadFileURL(w http.ResponseWriter, r *http.Request) {
 	sign, err := repository.GetFileSign(r)
 	if err != nil {
 		render.Render(w, r, rest.BadRequest(err))
+		return
+	}
+
+	if err = s.verifyContentSign(kt, sign); err != nil {
+		_ = render.Render(w, r, rest.GRPCErr(err))
 		return
 	}
 
@@ -444,7 +485,8 @@ func (s *repoService) FileMetadata(w http.ResponseWriter, r *http.Request) {
 	))
 }
 
-func newRepoService(settings cc.Repository, authorizer auth.Authorizer) (*repoService, error) {
+func newRepoService(settings cc.Repository, authorizer auth.Authorizer, cfgsvr pbcs.ConfigClient) (*repoService,
+	error) {
 	provider, err := repository.NewProvider(settings)
 	if err != nil {
 		return nil, err
@@ -453,6 +495,7 @@ func newRepoService(settings cc.Repository, authorizer auth.Authorizer) (*repoSe
 	repo := &repoService{
 		authorizer: authorizer,
 		provider:   provider,
+		cfgsvr:     cfgsvr,
 	}
 
 	return repo, nil

@@ -38,6 +38,8 @@ type Content interface {
 	BatchDeleteWithTx(kit *kit.Kit, tx *gen.QueryTx, contentIDs []uint32) error
 	// ListAllCISigns lists all non-template ci signatures of one biz, and only belongs to existing apps
 	ListAllCISigns(kit *kit.Kit, bizID uint32) ([]string, error)
+	// CheckSignExists checks whether the content sign exists under the specified app.
+	CheckSignExists(kit *kit.Kit, bizID, appID uint32, sign string) (bool, error)
 }
 
 var _ Content = new(contentDao)
@@ -206,4 +208,21 @@ func (dao *contentDao) ListAllCISigns(kit *kit.Kit, bizID uint32) ([]string, err
 	}
 
 	return signs, nil
+}
+
+// CheckSignExists checks whether the content sign exists under the specified app.
+func (dao *contentDao) CheckSignExists(kit *kit.Kit, bizID, appID uint32, sign string) (bool, error) {
+	if bizID == 0 || appID == 0 || sign == "" {
+		return false, nil
+	}
+
+	m := dao.genQ.Content
+	count, err := m.WithContext(kit.Ctx).
+		Where(m.BizID.Eq(bizID), m.AppID.Eq(appID), m.Signature.Eq(sign)).
+		Count()
+	if err != nil {
+		return false, err
+	}
+
+	return count > 0, nil
 }

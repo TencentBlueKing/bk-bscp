@@ -229,6 +229,10 @@ service Config {
       additional_bindings { get: "/api/v1/inner/config/biz/{biz_id}/apps/{app_id}/config_items/{id}" }
     };
   }
+  // 校验文件内容签名是否归属于指定服务或模板空间
+  rpc CheckContentSign(CheckContentSignReq) returns (CheckContentSignResp) {
+    option (google.api.method_visibility).restriction = "INTERNAL";
+  }
   // 获取已发布文件配置项
   rpc GetReleasedConfigItem(GetReleasedConfigItemReq) returns (GetReleasedConfigItemResp) {
     option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
@@ -2994,6 +2998,18 @@ message GetConfigItemReq {
 message GetConfigItemResp {
   pbci.ConfigItem config_item = 1;
   pbcontent.ContentSpec content = 2;
+}
+
+message CheckContentSignReq {
+  uint32 biz_id = 1 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "业务ID" }];
+  uint32 app_id = 2 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "服务ID" }];
+  string sign = 3 [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "文件sha256" }];
+  uint32 template_space_id = 4;
+}
+
+message CheckContentSignResp {
+  bool exists = 1
+      [(grpc.gateway.protoc_gen_openapiv2.options.openapiv2_field) = { description: "内容是否归属于该服务或模板空间" }];
 }
 
 message GetReleasedConfigItemReq {

@@ -14,6 +14,10 @@ package service
 
 import (
 	"context"
+	"strings"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
@@ -55,4 +59,30 @@ func (s *Service) GetContent(ctx context.Context, req *pbds.GetContentReq) (*pbc
 
 	resp := pbcontent.PbContent(content)
 	return resp, nil
+}
+
+// CheckContentSign checks whether the content sign belongs to the specified app or template space.
+func (s *Service) CheckContentSign(ctx context.Context, req *pbds.CheckContentSignReq) (
+	*pbds.CheckContentSignResp, error) {
+	grpcKit := kit.FromGrpcContext(ctx)
+
+	appID, spaceID := req.GetAppId(), req.GetTemplateSpaceId()
+	sign := strings.ToLower(req.GetSign())
+	var exists bool
+	var err error
+	switch {
+	case appID != 0 && spaceID == 0:
+		exists, err = s.dao.Content().CheckSignExists(grpcKit, req.GetBizId(), appID, sign)
+	case spaceID != 0 && appID == 0:
+		exists, err = s.dao.TemplateRevision().CheckSignExists(grpcKit, req.GetBizId(), spaceID, sign)
+	default:
+		return nil, status.Error(codes.InvalidArgument, "expected exactly one app or template space")
+	}
+	if err != nil {
+		logs.Errorf("check content sign failed, biz_id: %d, app_id: %d, err: %v, rid: %s",
+			req.GetBizId(), req.GetAppId(), err, grpcKit.Rid)
+		return nil, err
+	}
+
+	return &pbds.CheckContentSignResp{Exists: exists}, nil
 }

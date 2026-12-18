@@ -55,6 +55,7 @@ const (
 	Data_UpdateConfigHook_FullMethodName                  = "/pbds.Data/UpdateConfigHook"
 	Data_CreateContent_FullMethodName                     = "/pbds.Data/CreateContent"
 	Data_GetContent_FullMethodName                        = "/pbds.Data/GetContent"
+	Data_CheckContentSign_FullMethodName                  = "/pbds.Data/CheckContentSign"
 	Data_CreateCommit_FullMethodName                      = "/pbds.Data/CreateCommit"
 	Data_GetLatestCommit_FullMethodName                   = "/pbds.Data/GetLatestCommit"
 	Data_CreateRelease_FullMethodName                     = "/pbds.Data/CreateRelease"
@@ -311,6 +312,7 @@ type DataClient interface {
 	// content related interface.
 	CreateContent(ctx context.Context, in *CreateContentReq, opts ...grpc.CallOption) (*CreateResp, error)
 	GetContent(ctx context.Context, in *GetContentReq, opts ...grpc.CallOption) (*content.Content, error)
+	CheckContentSign(ctx context.Context, in *CheckContentSignReq, opts ...grpc.CallOption) (*CheckContentSignResp, error)
 	// commit related interface.
 	CreateCommit(ctx context.Context, in *CreateCommitReq, opts ...grpc.CallOption) (*CreateResp, error)
 	GetLatestCommit(ctx context.Context, in *GetLatestCommitReq, opts ...grpc.CallOption) (*commit.Commit, error)
@@ -817,6 +819,15 @@ func (c *dataClient) CreateContent(ctx context.Context, in *CreateContentReq, op
 func (c *dataClient) GetContent(ctx context.Context, in *GetContentReq, opts ...grpc.CallOption) (*content.Content, error) {
 	out := new(content.Content)
 	err := c.cc.Invoke(ctx, Data_GetContent_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *dataClient) CheckContentSign(ctx context.Context, in *CheckContentSignReq, opts ...grpc.CallOption) (*CheckContentSignResp, error) {
+	out := new(CheckContentSignResp)
+	err := c.cc.Invoke(ctx, Data_CheckContentSign_FullMethodName, in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2861,6 +2872,7 @@ type DataServer interface {
 	// content related interface.
 	CreateContent(context.Context, *CreateContentReq) (*CreateResp, error)
 	GetContent(context.Context, *GetContentReq) (*content.Content, error)
+	CheckContentSign(context.Context, *CheckContentSignReq) (*CheckContentSignResp, error)
 	// commit related interface.
 	CreateCommit(context.Context, *CreateCommitReq) (*CreateResp, error)
 	GetLatestCommit(context.Context, *GetLatestCommitReq) (*commit.Commit, error)
@@ -3230,6 +3242,9 @@ func (UnimplementedDataServer) CreateContent(context.Context, *CreateContentReq)
 }
 func (UnimplementedDataServer) GetContent(context.Context, *GetContentReq) (*content.Content, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetContent not implemented")
+}
+func (UnimplementedDataServer) CheckContentSign(context.Context, *CheckContentSignReq) (*CheckContentSignResp, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CheckContentSign not implemented")
 }
 func (UnimplementedDataServer) CreateCommit(context.Context, *CreateCommitReq) (*CreateResp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CreateCommit not implemented")
@@ -4322,6 +4337,24 @@ func _Data_GetContent_Handler(srv interface{}, ctx context.Context, dec func(int
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(DataServer).GetContent(ctx, req.(*GetContentReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Data_CheckContentSign_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckContentSignReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DataServer).CheckContentSign(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Data_CheckContentSign_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DataServer).CheckContentSign(ctx, req.(*CheckContentSignReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -8438,6 +8471,10 @@ var Data_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetContent",
 			Handler:    _Data_GetContent_Handler,
+		},
+		{
+			MethodName: "CheckContentSign",
+			Handler:    _Data_CheckContentSign_Handler,
 		},
 		{
 			MethodName: "CreateCommit",
