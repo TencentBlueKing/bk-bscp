@@ -1,7 +1,7 @@
 <template>
   <div class="experience">
     <div class="title">{{ t('开启进程与配置管理') }}</div>
-    <div class="desc">{{ t('开启后将同步该业务的进程与配置数据，平台管理员会收到通知。') }}</div>
+    <div class="desc">{{ t('开启进程配置管理后，会触发全量进程状态同步，请耐心等待同步完成后再开始操作') }}</div>
     <bk-button theme="primary" :loading="loading" @click="start">{{ t('开始体验') }}</bk-button>
   </div>
 </template>
@@ -62,10 +62,12 @@
       line-height: 24px;
     }
     .desc {
+      max-width: 480px;
       margin: 8px 0 24px;
       font-size: 12px;
       color: #979ba5;
       line-height: 20px;
+      text-align: center;
     }
   }
 </style>

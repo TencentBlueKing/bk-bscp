@@ -27,7 +27,9 @@ type fakeProcessConfigAPI struct {
 	enabled   bool
 	getErr    error
 	appendErr error
+	syncErr   error
 	appended  []string
+	synced    []uint32
 }
 
 func (f *fakeProcessConfigAPI) GetProcessConfigView(context.Context, *pbcs.GetProcessConfigViewReq, ...grpc.CallOption) (*pbcs.GetProcessConfigViewResp, error) {
@@ -48,6 +50,15 @@ func (f *fakeProcessConfigAPI) ManageConfigKV(_ context.Context, req *pbcs.Manag
 		return nil, errors.New("unexpected action " + req.Action)
 	}
 	return &pbcs.ManageConfigKVResp{}, nil
+}
+
+func (f *fakeProcessConfigAPI) SyncCmdbGseStatus(_ context.Context, req *pbcs.SyncCmdbGseStatusReq, _ ...grpc.CallOption) (
+	*pbcs.SyncCmdbGseStatusResp, error) {
+	f.synced = append(f.synced, req.BizId)
+	if f.syncErr != nil {
+		return nil, f.syncErr
+	}
+	return &pbcs.SyncCmdbGseStatusResp{TaskId: "task-1"}, nil
 }
 
 type fakePush struct {
@@ -84,6 +95,9 @@ func TestEnableProcessConfigViewAlreadyEnabled(t *testing.T) {
 	if push.calls != 0 {
 		t.Fatalf("notify calls = %d, want 0", push.calls)
 	}
+	if len(api.synced) != 0 {
+		t.Fatalf("sync called: %v", api.synced)
+	}
 }
 
 func TestEnableProcessConfigViewAppendsAndNotifies(t *testing.T) {
@@ -101,6 +115,9 @@ func TestEnableProcessConfigViewAppendsAndNotifies(t *testing.T) {
 	}
 	if len(api.appended) != 1 || api.appended[0] != "pcv_biz=7" {
 		t.Fatalf("appended = %v", api.appended)
+	}
+	if len(api.synced) != 1 || api.synced[0] != 7 {
+		t.Fatalf("synced = %v", api.synced)
 	}
 	if push.calls != 1 {
 		t.Fatalf("notify calls = %d, want 1", push.calls)
@@ -150,5 +167,25 @@ func TestEnableProcessConfigViewSkipsNotifyWithoutReceivers(t *testing.T) {
 	}
 	if len(api.appended) != 1 {
 		t.Fatal("whitelist should still be written")
+	}
+	if len(api.synced) != 1 || api.synced[0] != 7 {
+		t.Fatalf("synced = %v", api.synced)
+	}
+}
+
+func TestEnableProcessConfigViewSyncFailureStillSucceeds(t *testing.T) {
+	api := &fakeProcessConfigAPI{syncErr: errors.New("sync down")}
+	err := enableProcessConfigView(context.Background(), api, &fakePush{}, processConfigEnableInput{
+		BizID:    7,
+		Operator: "alice",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(api.appended) != 1 {
+		t.Fatal("whitelist write should still happen")
+	}
+	if len(api.synced) != 1 {
+		t.Fatal("sync should be attempted")
 	}
 }

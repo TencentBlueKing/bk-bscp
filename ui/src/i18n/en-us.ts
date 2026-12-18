@@ -138,8 +138,8 @@ export default {
   操作记录: 'Operation Log',
   进程与配置管理: 'Process and Config Management',
   开启进程与配置管理: 'Enable Process and Config Management',
-  '开启后将同步该业务的进程与配置数据，平台管理员会收到通知。':
-    'Enabling this syncs process and config data for the business and notifies platform admins.',
+  '开启进程配置管理后，会触发全量进程状态同步，请耐心等待同步完成后再开始操作':
+    'Enabling process and config management starts a full process status sync. Please wait until it finishes before operating.',
   开始体验: 'Start',
   配置模板: 'Config Template',
 

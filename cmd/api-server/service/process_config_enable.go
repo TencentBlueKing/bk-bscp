@@ -42,6 +42,8 @@ type processConfigViewAPI interface {
 		*pbcs.GetProcessConfigViewResp, error)
 	ManageConfigKV(ctx context.Context, in *pbcs.ManageConfigKVReq, opts ...grpc.CallOption) (
 		*pbcs.ManageConfigKVResp, error)
+	SyncCmdbGseStatus(ctx context.Context, in *pbcs.SyncCmdbGseStatusReq, opts ...grpc.CallOption) (
+		*pbcs.SyncCmdbGseStatusResp, error)
 }
 
 type pushEventSender interface {
@@ -58,7 +60,8 @@ type processConfigEnableInput struct {
 }
 
 // EnableProcessConfigView 业务用户自助开启进程与配置管理。
-// 已在白名单中时直接返回；写入成功后按配置给平台管理员发 RTX，通知失败不影响开通。
+// 已在白名单中时直接返回。首次写入成功后触发一次该业务的 CMDB/GSE 全量同步，
+// 并按配置给平台管理员发 RTX。同步或通知失败都不影响开通。
 func (p *proxy) EnableProcessConfigView(w http.ResponseWriter, r *http.Request) {
 	if !cc.ApiServer().FeatureFlags.ProcessConfigView.IsEnabled() {
 		_ = render.Render(w, r, rest.BadRequest(errors.New("process config management is disabled")))
@@ -124,6 +127,10 @@ func enableProcessConfigView(ctx context.Context, api processConfigViewAPI, push
 	})
 	if err != nil {
 		return err
+	}
+
+	if _, syncErr := api.SyncCmdbGseStatus(ctx, &pbcs.SyncCmdbGseStatusReq{BizId: in.BizID}); syncErr != nil {
+		logs.Errorf("trigger process config sync failed, biz: %d, err: %v", in.BizID, syncErr)
 	}
 
 	receivers := normalizeReceivers(in.Receivers)
