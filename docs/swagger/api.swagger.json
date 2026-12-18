@@ -32110,6 +32110,15 @@
         }
       }
     },
+    "pbcsCheckContentSignResp": {
+      "type": "object",
+      "properties": {
+        "exists": {
+          "type": "boolean",
+          "description": "内容是否归属于该服务或模板空间"
+        }
+      }
+    },
     "pbcsCheckCredentialNameResp": {
       "type": "object",
       "properties": {

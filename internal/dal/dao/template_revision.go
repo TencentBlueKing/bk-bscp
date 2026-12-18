@@ -30,6 +30,9 @@ import (
 
 // TemplateRevision supplies all the template revision related operations.
 type TemplateRevision interface {
+	// CheckSignExists 检查模板空间内任一版本是否引用该摘要。
+	CheckSignExists(kit *kit.Kit, bizID, spaceID uint32, sign string) (bool, error)
+
 	// Create one template revision instance.
 	Create(kit *kit.Kit, templateRevision *table.TemplateRevision) (uint32, error)
 	// CreateWithTx create one template revision instance with transaction.
@@ -537,4 +540,19 @@ func (dao *templateRevisionDao) ListAllCISigns(kit *kit.Kit, bizID uint32) ([]st
 	}
 
 	return signs, nil
+}
+
+// CheckSignExists 同时覆盖当前版本和历史版本。
+func (dao *templateRevisionDao) CheckSignExists(kt *kit.Kit, bizID, spaceID uint32, sign string) (bool, error) {
+	if bizID == 0 || spaceID == 0 || sign == "" {
+		return false, nil
+	}
+	m := dao.genQ.TemplateRevision
+	matches, err := m.WithContext(kt.Ctx).Select(m.ID).
+		Where(m.BizID.Eq(bizID), m.TemplateSpaceID.Eq(spaceID), m.Signature.Eq(sign)).
+		Limit(1).Find()
+	if err != nil {
+		return false, err
+	}
+	return len(matches) > 0, nil
 }

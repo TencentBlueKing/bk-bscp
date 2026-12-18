@@ -44,6 +44,7 @@ const (
 	Config_BatchUnDeleteConfigItem_FullMethodName            = "/pbcs.Config/BatchUnDeleteConfigItem"
 	Config_UndoConfigItem_FullMethodName                     = "/pbcs.Config/UndoConfigItem"
 	Config_GetConfigItem_FullMethodName                      = "/pbcs.Config/GetConfigItem"
+	Config_CheckContentSign_FullMethodName                   = "/pbcs.Config/CheckContentSign"
 	Config_GetReleasedConfigItem_FullMethodName              = "/pbcs.Config/GetReleasedConfigItem"
 	Config_ListConfigItems_FullMethodName                    = "/pbcs.Config/ListConfigItems"
 	Config_ListReleasedConfigItems_FullMethodName            = "/pbcs.Config/ListReleasedConfigItems"
@@ -305,6 +306,8 @@ type ConfigClient interface {
 	UndoConfigItem(ctx context.Context, in *UndoConfigItemReq, opts ...grpc.CallOption) (*UndoConfigItemResp, error)
 	// 获取文件配置项
 	GetConfigItem(ctx context.Context, in *GetConfigItemReq, opts ...grpc.CallOption) (*GetConfigItemResp, error)
+	// 校验文件内容签名是否归属于指定服务或模板空间
+	CheckContentSign(ctx context.Context, in *CheckContentSignReq, opts ...grpc.CallOption) (*CheckContentSignResp, error)
 	// 获取已发布文件配置项
 	GetReleasedConfigItem(ctx context.Context, in *GetReleasedConfigItemReq, opts ...grpc.CallOption) (*GetReleasedConfigItemResp, error)
 	// 获取文件配置项列表
@@ -899,6 +902,15 @@ func (c *configClient) UndoConfigItem(ctx context.Context, in *UndoConfigItemReq
 func (c *configClient) GetConfigItem(ctx context.Context, in *GetConfigItemReq, opts ...grpc.CallOption) (*GetConfigItemResp, error) {
 	out := new(GetConfigItemResp)
 	err := c.cc.Invoke(ctx, Config_GetConfigItem_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *configClient) CheckContentSign(ctx context.Context, in *CheckContentSignReq, opts ...grpc.CallOption) (*CheckContentSignResp, error) {
+	out := new(CheckContentSignResp)
+	err := c.cc.Invoke(ctx, Config_CheckContentSign_FullMethodName, in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2932,6 +2944,8 @@ type ConfigServer interface {
 	UndoConfigItem(context.Context, *UndoConfigItemReq) (*UndoConfigItemResp, error)
 	// 获取文件配置项
 	GetConfigItem(context.Context, *GetConfigItemReq) (*GetConfigItemResp, error)
+	// 校验文件内容签名是否归属于指定服务或模板空间
+	CheckContentSign(context.Context, *CheckContentSignReq) (*CheckContentSignResp, error)
 	// 获取已发布文件配置项
 	GetReleasedConfigItem(context.Context, *GetReleasedConfigItemReq) (*GetReleasedConfigItemResp, error)
 	// 获取文件配置项列表
@@ -3425,6 +3439,9 @@ func (UnimplementedConfigServer) UndoConfigItem(context.Context, *UndoConfigItem
 }
 func (UnimplementedConfigServer) GetConfigItem(context.Context, *GetConfigItemReq) (*GetConfigItemResp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetConfigItem not implemented")
+}
+func (UnimplementedConfigServer) CheckContentSign(context.Context, *CheckContentSignReq) (*CheckContentSignResp, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CheckContentSign not implemented")
 }
 func (UnimplementedConfigServer) GetReleasedConfigItem(context.Context, *GetReleasedConfigItemReq) (*GetReleasedConfigItemResp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetReleasedConfigItem not implemented")
@@ -4403,6 +4420,24 @@ func _Config_GetConfigItem_Handler(srv interface{}, ctx context.Context, dec fun
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ConfigServer).GetConfigItem(ctx, req.(*GetConfigItemReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Config_CheckContentSign_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckContentSignReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConfigServer).CheckContentSign(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Config_CheckContentSign_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConfigServer).CheckContentSign(ctx, req.(*CheckContentSignReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -8459,6 +8494,10 @@ var Config_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetConfigItem",
 			Handler:    _Config_GetConfigItem_Handler,
+		},
+		{
+			MethodName: "CheckContentSign",
+			Handler:    _Config_CheckContentSign_Handler,
 		},
 		{
 			MethodName: "GetReleasedConfigItem",
