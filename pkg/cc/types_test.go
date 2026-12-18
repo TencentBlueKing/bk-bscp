@@ -240,6 +240,21 @@ func TestWatchCmdbResourceStartFromOffsetCap(t *testing.T) {
 	}
 }
 
+func TestProcessConfigViewEnabled(t *testing.T) {
+	if !(ProcessConfigViewFeature{}).IsEnabled() {
+		t.Fatal("unset switch should stay enabled")
+	}
+	off := false
+	if (ProcessConfigViewFeature{Enabled: &off}).IsEnabled() {
+		t.Fatal("explicit false should disable the feature")
+	}
+	var ff FeatureFlags
+	ff.trySetDefault()
+	if ff.ProcessConfigView.Enabled == nil || !*ff.ProcessConfigView.Enabled {
+		t.Fatal("default should turn the feature on")
+	}
+}
+
 func TestFeatureFlagsTrySetDefault_TenantModeDefaults(t *testing.T) {
 	var ff FeatureFlags
 	ff.trySetDefault()

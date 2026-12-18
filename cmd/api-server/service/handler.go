@@ -89,7 +89,9 @@ type FeatureFlags struct {
 	EnableTenantMode bool `json:"ENABLE_TENANT_MODE"`
 	// TenantMode 租户模式
 	TenantMode string `json:"TENANT_MODE"`
-	// ProcessConfigView 进程与配置管理是否可见
+	// ProcessConfigEnabled 当前部署是否开放进程与配置管理。false 时菜单完全不展示。
+	ProcessConfigEnabled bool `json:"PROCESS_CONFIG_ENABLED"`
+	// ProcessConfigView 当前业务是否已加入进程与配置管理白名单
 	ProcessConfigView bool `json:"PROCESS_CONFIG_VIEW"`
 }
 
@@ -162,8 +164,13 @@ func (p *proxy) FeatureFlagsHandler(w http.ResponseWriter, r *http.Request) {
 	featureFlags.EnableTenantMode = cc.ApiServer().FeatureFlags.EnableTenantMode
 	featureFlags.TenantMode = string(cc.ApiServer().FeatureFlags.TenantMode)
 
-	// set process_config_view feature flag via config-server gRPC
+	// 部署级开关关闭时，不查询白名单，页面不展示进程与配置管理。
+	featureFlags.ProcessConfigEnabled = cc.ApiServer().FeatureFlags.ProcessConfigView.IsEnabled()
 	featureFlags.ProcessConfigView = false
+	if !featureFlags.ProcessConfigEnabled {
+		render.Render(w, r, rest.OKRender(featureFlags))
+		return
+	}
 	if bizID, err := strconv.ParseUint(biz, 10, 32); err == nil {
 		kt := kit.MustGetKit(r.Context())
 		resp, grpcErr := p.cfgClient.GetProcessConfigView(kt.RpcCtx(),

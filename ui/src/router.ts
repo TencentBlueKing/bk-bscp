@@ -234,6 +234,14 @@ const routes = [
         ],
       },
       {
+        path: 'process-config-experience',
+        name: 'process-config-experience',
+        meta: {
+          navModule: 'process-and-config',
+        },
+        component: () => import('./views/space/process-config-experience/index.vue'),
+      },
+      {
         path: 'process',
         name: 'process-management',
         meta: {
@@ -356,6 +364,14 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   const permissions = to.matched.map((record) => record.meta?.permission).filter(Boolean);
+  const processFeatureOn = spaceFeatureFlags.value.PROCESS_CONFIG_ENABLED !== false;
+  const entersProcessConfig = to.name === 'process-config-experience'
+    || permissions.includes('process_config_view');
+
+  if (!processFeatureOn && entersProcessConfig) {
+    next('/');
+    return;
+  }
 
   if (!permissions.length) {
     next();
@@ -372,7 +388,10 @@ router.beforeEach(async (to, _from, next) => {
   });
 
   if (!hasPermission) {
-    next('/');
+    next({
+      name: 'process-config-experience',
+      params: { spaceId: to.params.spaceId },
+    });
     return;
   }
 

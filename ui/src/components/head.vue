@@ -160,20 +160,24 @@
       ],
     },
     {
-      id: 'process-and-config-manage',
+      id: spaceFeatureFlags.value.PROCESS_CONFIG_VIEW
+        ? 'process-and-config-manage'
+        : 'process-config-experience',
       module: 'process-and-config',
       name: t('进程与配置管理'),
-      view: spaceFeatureFlags.value.PROCESS_CONFIG_VIEW,
-      children: [
-        { id: 'process-management', module: 'process', name: t('进程管理') },
-        { id: 'config-template-list', module: 'config-template', name: t('配置模板管理') },
-        { id: 'task-list', module: 'task', name: t('任务历史') },
-        {
-          id: 'process-operation-statistics',
-          module: 'process-operation-statistics',
-          name: t('进程操作统计'),
-        },
-      ],
+      view: spaceFeatureFlags.value.PROCESS_CONFIG_ENABLED !== false,
+      children: spaceFeatureFlags.value.PROCESS_CONFIG_VIEW
+        ? [
+          { id: 'process-management', module: 'process', name: t('进程管理') },
+          { id: 'config-template-list', module: 'config-template', name: t('配置模板管理') },
+          { id: 'task-list', module: 'task', name: t('任务历史') },
+          {
+            id: 'process-operation-statistics',
+            module: 'process-operation-statistics',
+            name: t('进程操作统计'),
+          },
+        ]
+        : undefined,
     },
     { id: 'records-all', module: 'records', name: t('操作记录'), view: true },
   ]);

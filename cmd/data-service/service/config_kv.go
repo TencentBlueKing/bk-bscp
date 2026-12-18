@@ -14,6 +14,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -21,6 +22,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TencentBlueKing/bk-bscp/internal/dal/dao"
+	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 	"github.com/TencentBlueKing/bk-bscp/pkg/logs"
@@ -363,8 +366,19 @@ func (s *Service) configKVCacheRefreshLoop(ctx context.Context) {
 	}
 }
 
+// processConfigFeatureOn 当前部署是否开放进程与配置管理。未注入时读服务配置，未配置视为开放。
+func (s *Service) processConfigFeatureOn() bool {
+	if s.processConfigOn != nil {
+		return *s.processConfigOn
+	}
+	return cc.DataService().FeatureFlags.ProcessConfigView.IsEnabled()
+}
+
 // IsProcessConfigViewEnabled checks whether process config view is enabled for a given biz.
 func (s *Service) IsProcessConfigViewEnabled(bizID uint32) bool {
+	if !s.processConfigFeatureOn() {
+		return false
+	}
 	val := s.getConfigValue(ConfigKeyPcvBiz)
 	if val == "" {
 		return false
@@ -381,6 +395,9 @@ func (s *Service) IsProcessConfigViewEnabled(bizID uint32) bool {
 // ListProcessConfigEnabledBizIDs 从 configs.pcv_biz 解析已开启进程配置的业务 ID，按升序去重。
 // 定时全量同步以该名单为准，不请求 CMDB 拉全量业务，避免返回顺序变化影响轮转。
 func (s *Service) ListProcessConfigEnabledBizIDs() []int {
+	if !s.processConfigFeatureOn() {
+		return nil
+	}
 	return parsePcvBizIDs(s.getConfigValue(ConfigKeyPcvBiz))
 }
 
@@ -410,17 +427,34 @@ func parsePcvBizIDs(val string) []int {
 	return ids
 }
 
-// getConfigValue 优先从缓存获取，缓存未命中则兜底查 DB。
+// configValueReader 返回 pcv_biz 的读取来源。测试可注入 pcvBizReader。
+func (s *Service) configValueReader() dao.Config {
+	if s.pcvBizReader != nil {
+		return s.pcvBizReader
+	}
+	if s.dao != nil {
+		return s.dao.Config()
+	}
+	return nil
+}
+
+// getConfigValue 以数据库为准。本进程缓存只在数据库故障时兜底，
+// 避免其他副本写入后，页面开关仍读到最多 5 分钟前的旧名单。
 func (s *Service) getConfigValue(key string) string {
+	if reader := s.configValueReader(); reader != nil {
+		config, err := reader.GetConfig(kit.New(), key)
+		if err == nil {
+			return config.Value
+		}
+		if errors.Is(err, dao.ErrRecordNotFound) {
+			return ""
+		}
+		logs.Errorf("read config key %s from db failed, fallback to cache: %v", key, err)
+	}
 	if s.configKVCache != nil {
 		if val, ok := s.configKVCache.Get(key); ok {
 			return val
 		}
 	}
-	kt := kit.New()
-	config, err := s.dao.Config().GetConfig(kt, key)
-	if err != nil {
-		return ""
-	}
-	return config.Value
+	return ""
 }
