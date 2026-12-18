@@ -59,15 +59,17 @@ type TemplateSet interface {
 	GetByUniqueKeyForUpdate(kit *kit.Kit, bizID, templateSpaceID, selfID uint32, name string) (
 		*table.TemplateSet, error)
 	// ListByIDs list template sets by template set ids.
-	ListByIDs(kit *kit.Kit, ids []uint32) ([]*table.TemplateSet, error)
+	ListByIDs(kit *kit.Kit, bizID uint32, ids []uint32) ([]*table.TemplateSet, error)
 	// ListByIDsWithTx list template sets by template set ids with transaction.
-	ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, ids []uint32) ([]*table.TemplateSet, error)
+	ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32, ids []uint32) ([]*table.TemplateSet, error)
 	// AddTmplsToTmplSetsWithTx add templates to template sets with transaction.
-	AddTmplsToTmplSetsWithTx(kit *kit.Kit, tx *gen.QueryTx, tmplIDs []uint32, tmplSetIDs []uint32) error
+	AddTmplsToTmplSetsWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32, tmplIDs []uint32,
+		tmplSetIDs []uint32) error
 	// DeleteTmplsFromTmplSetsWithTx delete templates from template sets with transaction.
-	DeleteTmplsFromTmplSetsWithTx(kit *kit.Kit, tx *gen.QueryTx, tmplIDs []uint32, tmplSetIDs []uint32) error
+	DeleteTmplsFromTmplSetsWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32, tmplIDs []uint32,
+		tmplSetIDs []uint32) error
 	// AddTmplToTmplSetsWithTx add a template to template sets with transaction.
-	AddTmplToTmplSetsWithTx(kit *kit.Kit, tx *gen.QueryTx, tmplID uint32, tmplSetIDs []uint32) error
+	AddTmplToTmplSetsWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32, tmplID uint32, tmplSetIDs []uint32) error
 	// DeleteTmplFromAllTmplSetsWithTx delete a template from all template sets with transaction.
 	DeleteTmplFromAllTmplSetsWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID, tmplID uint32) error
 	// ListAppTmplSets list all the template sets of the app.
@@ -88,7 +90,8 @@ type TemplateSet interface {
 	// AddTmplsToTmplSetsWithAuditTx 将模板添加至套餐中, 审计的 res_instance 仅记录本次新增的模板路径.
 	AddTmplsToTmplSetsWithAuditTx(kit *kit.Kit, tx *gen.QueryTx, tmplIDs []uint32, tmplSets []*table.TemplateSet) error
 	// ListByTemplateSpaceIdAndIds list template sets by template set ids and template_space_id.
-	ListByTemplateSpaceIdAndIds(kit *kit.Kit, templateSpaceID uint32, ids []uint32) ([]*table.TemplateSet, error)
+	ListByTemplateSpaceIdAndIds(kit *kit.Kit, bizID, templateSpaceID uint32, ids []uint32) (
+		[]*table.TemplateSet, error)
 
 	// GetSetBySpaceID get template set by template space id
 	GetSetBySpaceID(kit *kit.Kit, bizID, templateSpaceID uint32) (*table.TemplateSet, error)
@@ -112,7 +115,7 @@ func (dao *templateSetDao) CreateWithTx(kit *kit.Kit, tx *gen.QueryTx, g *table.
 		return 0, err
 	}
 
-	if err := dao.validateTemplatesExist(kit, g.Spec.TemplateIDs); err != nil {
+	if err := dao.validateTemplatesExist(kit, g.Attachment.BizID, g.Spec.TemplateIDs); err != nil {
 		return 0, err
 	}
 
@@ -125,7 +128,7 @@ func (dao *templateSetDao) CreateWithTx(kit *kit.Kit, tx *gen.QueryTx, g *table.
 
 	ts := dao.genQ.TemplateSpace
 	tsCtx := dao.genQ.TemplateSpace.WithContext(kit.Ctx)
-	tsRecord, err := tsCtx.Where(ts.ID.Eq(g.Attachment.TemplateSpaceID)).Take()
+	tsRecord, err := tsCtx.Where(ts.BizID.Eq(g.Attachment.BizID), ts.ID.Eq(g.Attachment.TemplateSpaceID)).Take()
 	if err != nil {
 		return 0, err
 	}
@@ -159,13 +162,13 @@ func (dao *templateSetDao) GetSetBySpaceID(kit *kit.Kit, bizID uint32, templateS
 }
 
 // ListByTemplateSpaceIdAndIds list template sets by template set ids and template_space_id.
-func (dao *templateSetDao) ListByTemplateSpaceIdAndIds(kit *kit.Kit, templateSpaceID uint32,
+func (dao *templateSetDao) ListByTemplateSpaceIdAndIds(kit *kit.Kit, bizID, templateSpaceID uint32,
 	ids []uint32) ([]*table.TemplateSet, error) {
 
 	m := dao.genQ.TemplateSet
 	q := dao.genQ.TemplateSet.WithContext(kit.Ctx)
 
-	return q.Where(m.TemplateSpaceID.Eq(templateSpaceID), m.ID.In(ids...)).Find()
+	return q.Where(m.BizID.Eq(bizID), m.TemplateSpaceID.Eq(templateSpaceID), m.ID.In(ids...)).Find()
 }
 
 // BatchAddTmplsToTmplSetsWithTx 批量添加至某个套餐中
@@ -181,14 +184,15 @@ func (dao *templateSetDao) BatchAddTmplsToTmplSetsWithTx(kit *kit.Kit, tx *gen.Q
 
 	// 单个添加模板套餐
 	for i := range templateSet {
-		templates, err := tx.Template.WithContext(kit.Ctx).Where(tx.Template.ID.In(templateSet[i].Spec.TemplateIDs...)).
-			Find()
+		templates, err := tx.Template.WithContext(kit.Ctx).Where(tx.Template.BizID.Eq(templateSet[i].Attachment.BizID),
+			tx.Template.ID.In(templateSet[i].Spec.TemplateIDs...)).Find()
 		if err != nil {
 			return err
 		}
 
 		templateSpace, err := tx.TemplateSpace.WithContext(kit.Ctx).
-			Where(tx.TemplateSpace.ID.Eq(templateSet[i].Attachment.TemplateSpaceID)).Take()
+			Where(tx.TemplateSpace.BizID.Eq(templateSet[i].Attachment.BizID),
+				tx.TemplateSpace.ID.Eq(templateSet[i].Attachment.TemplateSpaceID)).Take()
 		if err != nil {
 			return err
 		}
@@ -227,8 +231,10 @@ func (dao *templateSetDao) AddTmplsToTmplSetsWithAuditTx(kit *kit.Kit, tx *gen.Q
 		return nil
 	}
 
+	bizID := tmplSets[0].Attachment.BizID
 	// 仅查询本次新增的模板, 用于审计记录
-	templates, err := tx.Template.WithContext(kit.Ctx).Where(tx.Template.ID.In(tmplIDs...)).Find()
+	templates, err := tx.Template.WithContext(kit.Ctx).Where(tx.Template.BizID.Eq(bizID),
+		tx.Template.ID.In(tmplIDs...)).Find()
 	if err != nil {
 		return err
 	}
@@ -247,7 +253,8 @@ func (dao *templateSetDao) AddTmplsToTmplSetsWithAuditTx(kit *kit.Kit, tx *gen.Q
 		tmplSets[i].Spec.TemplateIDs = tools.MergeAndDeduplicate(tmplSets[i].Spec.TemplateIDs, tmplIDs)
 
 		templateSpace, err := tx.TemplateSpace.WithContext(kit.Ctx).
-			Where(tx.TemplateSpace.ID.Eq(tmplSets[i].Attachment.TemplateSpaceID)).Take()
+			Where(tx.TemplateSpace.BizID.Eq(tmplSets[i].Attachment.BizID),
+				tx.TemplateSpace.ID.Eq(tmplSets[i].Attachment.TemplateSpaceID)).Take()
 		if err != nil {
 			return err
 		}
@@ -293,7 +300,7 @@ func (dao *templateSetDao) Create(kit *kit.Kit, g *table.TemplateSet) (uint32, e
 		return 0, err
 	}
 
-	if err := dao.validateTemplatesExist(kit, g.Spec.TemplateIDs); err != nil {
+	if err := dao.validateTemplatesExist(kit, g.Attachment.BizID, g.Spec.TemplateIDs); err != nil {
 		return 0, err
 	}
 
@@ -306,7 +313,7 @@ func (dao *templateSetDao) Create(kit *kit.Kit, g *table.TemplateSet) (uint32, e
 
 	ts := dao.genQ.TemplateSpace
 	tsCtx := dao.genQ.TemplateSpace.WithContext(kit.Ctx)
-	tsRecord, err := tsCtx.Where(ts.ID.Eq(g.Attachment.TemplateSpaceID)).Take()
+	tsRecord, err := tsCtx.Where(ts.BizID.Eq(g.Attachment.BizID), ts.ID.Eq(g.Attachment.TemplateSpaceID)).Take()
 	if err != nil {
 		return 0, err
 	}
@@ -355,7 +362,7 @@ func (dao *templateSetDao) Update(kit *kit.Kit, g *table.TemplateSet) error {
 
 	ts := dao.genQ.TemplateSpace
 	tsCtx := dao.genQ.TemplateSpace.WithContext(kit.Ctx)
-	tsRecord, err := tsCtx.Where(ts.ID.Eq(g.Attachment.TemplateSpaceID)).Take()
+	tsRecord, err := tsCtx.Where(ts.BizID.Eq(g.Attachment.BizID), ts.ID.Eq(g.Attachment.TemplateSpaceID)).Take()
 	if err != nil {
 		return err
 	}
@@ -402,7 +409,7 @@ func (dao *templateSetDao) UpdateWithTx(kit *kit.Kit, tx *gen.QueryTx, g *table.
 	m := tx.TemplateSet
 	q := tx.TemplateSet.WithContext(kit.Ctx)
 
-	oldOne, err := q.Where(m.ID.Eq(g.ID)).Take()
+	oldOne, err := q.Where(m.BizID.Eq(g.Attachment.BizID), m.ID.Eq(g.ID)).Take()
 	if err != nil {
 		return err
 	}
@@ -411,15 +418,15 @@ func (dao *templateSetDao) UpdateWithTx(kit *kit.Kit, tx *gen.QueryTx, g *table.
 
 	ts := tx.TemplateSpace
 	tsCtx := tx.TemplateSpace.WithContext(kit.Ctx)
-	tsRecord, err := tsCtx.Where(ts.ID.Eq(g.Attachment.TemplateSpaceID)).Take()
+	tsRecord, err := tsCtx.Where(ts.BizID.Eq(g.Attachment.BizID), ts.ID.Eq(g.Attachment.TemplateSpaceID)).Take()
 	if err != nil {
 		return err
 	}
 
 	// 移除套餐的模板文件
 	if len(deleteTemplate) > 0 {
-		templates, err := tx.Template.WithContext(kit.Ctx).Where(tx.Template.ID.In(deleteTemplate...)).
-			Find()
+		templates, err := tx.Template.WithContext(kit.Ctx).
+			Where(tx.Template.BizID.Eq(g.Attachment.BizID), tx.Template.ID.In(deleteTemplate...)).Find()
 		if err != nil {
 			return err
 		}
@@ -519,7 +526,7 @@ func (dao *templateSetDao) Delete(kit *kit.Kit, g *table.TemplateSet) error {
 
 	ts := dao.genQ.TemplateSpace
 	tsCtx := dao.genQ.TemplateSpace.WithContext(kit.Ctx)
-	tsRecord, err := tsCtx.Where(ts.ID.Eq(g.Attachment.TemplateSpaceID)).Take()
+	tsRecord, err := tsCtx.Where(ts.BizID.Eq(g.Attachment.BizID), ts.ID.Eq(g.Attachment.TemplateSpaceID)).Take()
 	if err != nil {
 		return err
 	}
@@ -565,7 +572,7 @@ func (dao *templateSetDao) DeleteWithTx(kit *kit.Kit, tx *gen.QueryTx, g *table.
 	}
 	ts := tx.TemplateSpace
 	tsCtx := tx.TemplateSpace.WithContext(kit.Ctx)
-	tsRecord, err := tsCtx.Where(ts.ID.Eq(g.Attachment.TemplateSpaceID)).Take()
+	tsRecord, err := tsCtx.Where(ts.BizID.Eq(g.Attachment.BizID), ts.ID.Eq(g.Attachment.TemplateSpaceID)).Take()
 	if err != nil {
 		return err
 	}
@@ -617,10 +624,10 @@ func (dao *templateSetDao) GetByUniqueKeyForUpdate(kit *kit.Kit, bizID, template
 }
 
 // ListByIDs list template sets by template set ids.
-func (dao *templateSetDao) ListByIDs(kit *kit.Kit, ids []uint32) ([]*table.TemplateSet, error) {
+func (dao *templateSetDao) ListByIDs(kit *kit.Kit, bizID uint32, ids []uint32) ([]*table.TemplateSet, error) {
 	m := dao.genQ.TemplateSet
 	q := dao.genQ.TemplateSet.WithContext(kit.Ctx)
-	result, err := q.Where(m.ID.In(ids...)).Find()
+	result, err := q.Where(m.BizID.Eq(bizID), m.ID.In(ids...)).Find()
 	if err != nil {
 		return nil, err
 	}
@@ -629,10 +636,11 @@ func (dao *templateSetDao) ListByIDs(kit *kit.Kit, ids []uint32) ([]*table.Templ
 }
 
 // ListByIDsWithTx list template sets by template set ids with transaction.
-func (dao *templateSetDao) ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, ids []uint32) ([]*table.TemplateSet, error) {
+func (dao *templateSetDao) ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32, ids []uint32) (
+	[]*table.TemplateSet, error) {
 	m := tx.TemplateSet
 	q := tx.TemplateSet.WithContext(kit.Ctx)
-	result, err := q.Where(m.ID.In(ids...)).Find()
+	result, err := q.Where(m.BizID.Eq(bizID), m.ID.In(ids...)).Find()
 	if err != nil {
 		return nil, err
 	}
@@ -641,12 +649,12 @@ func (dao *templateSetDao) ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, ids []
 }
 
 // AddTmplsToTmplSetsWithTx add templates to template sets with transaction.
-func (dao *templateSetDao) AddTmplsToTmplSetsWithTx(kit *kit.Kit, tx *gen.QueryTx, tmplIDs []uint32,
+func (dao *templateSetDao) AddTmplsToTmplSetsWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32, tmplIDs []uint32,
 	tmplSetIDs []uint32) error {
 	m := tx.TemplateSet
 	q := tx.TemplateSet.WithContext(kit.Ctx)
 	for _, tmplID := range tmplIDs {
-		if _, err := q.Where(m.ID.In(tmplSetIDs...)).
+		if _, err := q.Where(m.BizID.Eq(bizID), m.ID.In(tmplSetIDs...)).
 			Not(rawgen.Cond(datatypes.JSONArrayQuery("template_ids").Contains(tmplID))...).
 			Update(m.TemplateIDs, gorm.Expr("JSON_ARRAY_APPEND(template_ids, '$', ?)", tmplID)); err != nil {
 			return err
@@ -656,7 +664,7 @@ func (dao *templateSetDao) AddTmplsToTmplSetsWithTx(kit *kit.Kit, tx *gen.QueryT
 }
 
 // DeleteTmplsFromTmplSetsWithTx delete templates from template sets with transaction.
-func (dao *templateSetDao) DeleteTmplsFromTmplSetsWithTx(kit *kit.Kit, tx *gen.QueryTx, tmplIDs,
+func (dao *templateSetDao) DeleteTmplsFromTmplSetsWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32, tmplIDs,
 	tmplSetIDs []uint32) error {
 	m := tx.TemplateSet
 	q := tx.TemplateSet.WithContext(kit.Ctx)
@@ -664,7 +672,7 @@ func (dao *templateSetDao) DeleteTmplsFromTmplSetsWithTx(kit *kit.Kit, tx *gen.Q
 		// subQuery get the array of template ids after delete the target template id, set it to '[]' if no records found
 		subQuery := "COALESCE ((SELECT JSON_ARRAYAGG(oid) new_oids FROM " +
 			"JSON_TABLE (template_ids, '$[*]' COLUMNS (oid BIGINT (1) UNSIGNED PATH '$')) AS t1 WHERE oid<> ?), '[]')"
-		if _, err := q.Where(m.ID.In(tmplSetIDs...)).
+		if _, err := q.Where(m.BizID.Eq(bizID), m.ID.In(tmplSetIDs...)).
 			Where(rawgen.Cond(datatypes.JSONArrayQuery("template_ids").Contains(tmplID))...).
 			Update(m.TemplateIDs, gorm.Expr(subQuery, tmplID)); err != nil {
 			return err
@@ -675,10 +683,10 @@ func (dao *templateSetDao) DeleteTmplsFromTmplSetsWithTx(kit *kit.Kit, tx *gen.Q
 
 // AddTmplToTmplSetsWithTx add a template to template sets with transaction.
 func (dao *templateSetDao) AddTmplToTmplSetsWithTx(
-	kit *kit.Kit, tx *gen.QueryTx, tmplID uint32, tmplSetIDs []uint32) error {
+	kit *kit.Kit, tx *gen.QueryTx, bizID uint32, tmplID uint32, tmplSetIDs []uint32) error {
 	m := tx.TemplateSet
 	q := tx.TemplateSet.WithContext(kit.Ctx)
-	if _, err := q.Where(m.ID.In(tmplSetIDs...)).
+	if _, err := q.Where(m.BizID.Eq(bizID), m.ID.In(tmplSetIDs...)).
 		Not(rawgen.Cond(datatypes.JSONArrayQuery("template_ids").Contains(tmplID))...).
 		Update(m.TemplateIDs, gorm.Expr("JSON_ARRAY_APPEND(template_ids, '$', ?)", tmplID)); err != nil {
 		return err
@@ -758,7 +766,7 @@ func (dao *templateSetDao) validateAttachmentExist(kit *kit.Kit, am *table.Templ
 	m := dao.genQ.TemplateSpace
 	q := dao.genQ.TemplateSpace.WithContext(kit.Ctx)
 
-	if _, err := q.Where(m.ID.Eq(am.TemplateSpaceID)).Take(); err != nil {
+	if _, err := q.Where(m.BizID.Eq(am.BizID), m.ID.Eq(am.TemplateSpaceID)).Take(); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return fmt.Errorf("template attached template space %d is not exist", am.TemplateSpaceID)
 		}
@@ -769,7 +777,7 @@ func (dao *templateSetDao) validateAttachmentExist(kit *kit.Kit, am *table.Templ
 }
 
 // validateTemplatesExist validate if all templates resource exists before operating template set
-func (dao *templateSetDao) validateTemplatesExist(kit *kit.Kit, templateIDs []uint32) error {
+func (dao *templateSetDao) validateTemplatesExist(kit *kit.Kit, bizID uint32, templateIDs []uint32) error {
 	// allow template ids to be empty
 	if len(templateIDs) == 0 {
 		return nil
@@ -778,7 +786,7 @@ func (dao *templateSetDao) validateTemplatesExist(kit *kit.Kit, templateIDs []ui
 	m := dao.genQ.Template
 	q := dao.genQ.Template.WithContext(kit.Ctx)
 	var existIDs []uint32
-	if err := q.Where(m.ID.In(templateIDs...)).Pluck(m.ID, &existIDs); err != nil {
+	if err := q.Where(m.BizID.Eq(bizID), m.ID.In(templateIDs...)).Pluck(m.ID, &existIDs); err != nil {
 		return fmt.Errorf("validate templates exist failed, err: %v", err)
 	}
 

@@ -28,25 +28,25 @@ import (
 // Validator supplies all the validate operations.
 type Validator interface {
 	// ValidateTmplSpacesExist validate if templates spaces exists
-	ValidateTmplSpacesExist(kit *kit.Kit, templateSpaceIDs []uint32) error
+	ValidateTmplSpacesExist(kit *kit.Kit, bizID uint32, templateSpaceIDs []uint32) error
 	// ValidateTemplatesExist validate if templates exists
-	ValidateTemplatesExist(kit *kit.Kit, templateIDs []uint32) error
+	ValidateTemplatesExist(kit *kit.Kit, bizID uint32, templateIDs []uint32) error
 	// ValidateTmplRevisionsExist validate if template releases exists
-	ValidateTmplRevisionsExist(kit *kit.Kit, templateRevisionIDs []uint32) error
+	ValidateTmplRevisionsExist(kit *kit.Kit, bizID uint32, templateRevisionIDs []uint32) error
 	// ValidateTmplRevisionsExistWithTx validate if template releases exists with transaction
-	ValidateTmplRevisionsExistWithTx(kit *kit.Kit, tx *gen.QueryTx, templateRevisionIDs []uint32) error
+	ValidateTmplRevisionsExistWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32, templateRevisionIDs []uint32) error
 	// ValidateTmplSetsExist validate if template sets exists
-	ValidateTmplSetsExist(kit *kit.Kit, templateSetIDs []uint32) error
+	ValidateTmplSetsExist(kit *kit.Kit, bizID uint32, templateSetIDs []uint32) error
 	// ValidateTemplateExist validate if one template exists
-	ValidateTemplateExist(kit *kit.Kit, id uint32) error
+	ValidateTemplateExist(kit *kit.Kit, bizID, id uint32) error
 	// ValidateTmplRevisionExist validate if one template release exists
-	ValidateTmplRevisionExist(kit *kit.Kit, id uint32) error
+	ValidateTmplRevisionExist(kit *kit.Kit, bizID, id uint32) error
 	// ValidateTmplSetExist validate if one template set exists
-	ValidateTmplSetExist(kit *kit.Kit, id uint32) error
+	ValidateTmplSetExist(kit *kit.Kit, bizID, id uint32) error
 	// ValidateTmplSpaceNoSubRes validate if one template space has not subresource
-	ValidateTmplSpaceNoSubRes(kit *kit.Kit, id uint32) error
+	ValidateTmplSpaceNoSubRes(kit *kit.Kit, bizID, id uint32) error
 	// ValidateTmplsBelongToTmplSet validate if templates belong to a template set
-	ValidateTmplsBelongToTmplSet(kit *kit.Kit, templateIDs []uint32, templateSetID uint32) error
+	ValidateTmplsBelongToTmplSet(kit *kit.Kit, bizID uint32, templateIDs []uint32, templateSetID uint32) error
 }
 
 var _ Validator = new(validatorDao)
@@ -58,11 +58,11 @@ type validatorDao struct {
 }
 
 // ValidateTmplSpacesExist validate if templates spaces exists
-func (dao *validatorDao) ValidateTmplSpacesExist(kit *kit.Kit, templateSpaceIDs []uint32) error {
+func (dao *validatorDao) ValidateTmplSpacesExist(kit *kit.Kit, bizID uint32, templateSpaceIDs []uint32) error {
 	m := dao.genQ.TemplateSpace
 	q := dao.genQ.TemplateSpace.WithContext(kit.Ctx)
 	var existIDs []uint32
-	if err := q.Where(m.ID.In(templateSpaceIDs...)).Pluck(m.ID, &existIDs); err != nil {
+	if err := q.Where(m.BizID.Eq(bizID), m.ID.In(templateSpaceIDs...)).Pluck(m.ID, &existIDs); err != nil {
 		return errf.Errorf(errf.DBOpFailed, i18n.T(kit, "validate templates exist failed, err: %v", err))
 	}
 
@@ -75,11 +75,11 @@ func (dao *validatorDao) ValidateTmplSpacesExist(kit *kit.Kit, templateSpaceIDs 
 }
 
 // ValidateTemplatesExist validate if templates exists
-func (dao *validatorDao) ValidateTemplatesExist(kit *kit.Kit, templateIDs []uint32) error {
+func (dao *validatorDao) ValidateTemplatesExist(kit *kit.Kit, bizID uint32, templateIDs []uint32) error {
 	m := dao.genQ.Template
 	q := dao.genQ.Template.WithContext(kit.Ctx)
 	var existIDs []uint32
-	if err := q.Where(m.ID.In(templateIDs...)).Pluck(m.ID, &existIDs); err != nil {
+	if err := q.Where(m.BizID.Eq(bizID), m.ID.In(templateIDs...)).Pluck(m.ID, &existIDs); err != nil {
 		return errf.Errorf(errf.DBOpFailed, i18n.T(kit, "validate templates exist failed, err: %v", err))
 	}
 
@@ -92,11 +92,11 @@ func (dao *validatorDao) ValidateTemplatesExist(kit *kit.Kit, templateIDs []uint
 }
 
 // ValidateTmplRevisionsExist validate if template releases exists
-func (dao *validatorDao) ValidateTmplRevisionsExist(kit *kit.Kit, templateRevisionIDs []uint32) error {
+func (dao *validatorDao) ValidateTmplRevisionsExist(kit *kit.Kit, bizID uint32, templateRevisionIDs []uint32) error {
 	m := dao.genQ.TemplateRevision
 	q := dao.genQ.TemplateRevision.WithContext(kit.Ctx)
 	var existIDs []uint32
-	if err := q.Where(m.ID.In(templateRevisionIDs...)).Pluck(m.ID, &existIDs); err != nil {
+	if err := q.Where(m.BizID.Eq(bizID), m.ID.In(templateRevisionIDs...)).Pluck(m.ID, &existIDs); err != nil {
 		return errf.Errorf(errf.DBOpFailed, i18n.T(kit, "validate template releases exist failed, err: %v", err))
 	}
 
@@ -109,12 +109,12 @@ func (dao *validatorDao) ValidateTmplRevisionsExist(kit *kit.Kit, templateRevisi
 }
 
 // ValidateTmplRevisionsExistWithTx validate if template releases exists with transaction
-func (dao *validatorDao) ValidateTmplRevisionsExistWithTx(kit *kit.Kit, tx *gen.QueryTx,
+func (dao *validatorDao) ValidateTmplRevisionsExistWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32,
 	templateRevisionIDs []uint32) error {
 	m := tx.TemplateRevision
 	q := tx.TemplateRevision.WithContext(kit.Ctx)
 	var existIDs []uint32
-	if err := q.Where(m.ID.In(templateRevisionIDs...)).Pluck(m.ID, &existIDs); err != nil {
+	if err := q.Where(m.BizID.Eq(bizID), m.ID.In(templateRevisionIDs...)).Pluck(m.ID, &existIDs); err != nil {
 		return errf.Errorf(errf.DBOpFailed, i18n.T(kit, "validate template releases exist failed, err: %v", err))
 	}
 
@@ -127,11 +127,11 @@ func (dao *validatorDao) ValidateTmplRevisionsExistWithTx(kit *kit.Kit, tx *gen.
 }
 
 // ValidateTmplSetsExist validate if template sets exists
-func (dao *validatorDao) ValidateTmplSetsExist(kit *kit.Kit, templateSetIDs []uint32) error {
+func (dao *validatorDao) ValidateTmplSetsExist(kit *kit.Kit, bizID uint32, templateSetIDs []uint32) error {
 	m := dao.genQ.TemplateSet
 	q := dao.genQ.TemplateSet.WithContext(kit.Ctx)
 	var existIDs []uint32
-	if err := q.Where(m.ID.In(templateSetIDs...)).Pluck(m.ID, &existIDs); err != nil {
+	if err := q.Where(m.BizID.Eq(bizID), m.ID.In(templateSetIDs...)).Pluck(m.ID, &existIDs); err != nil {
 		return errf.Errorf(errf.DBOpFailed, i18n.T(kit, "validate template sets exist failed, err: %v", err))
 	}
 
@@ -144,11 +144,11 @@ func (dao *validatorDao) ValidateTmplSetsExist(kit *kit.Kit, templateSetIDs []ui
 }
 
 // ValidateTemplateExist validate if one template exists
-func (dao *validatorDao) ValidateTemplateExist(kit *kit.Kit, id uint32) error {
+func (dao *validatorDao) ValidateTemplateExist(kit *kit.Kit, bizID, id uint32) error {
 	m := dao.genQ.Template
 	q := dao.genQ.Template.WithContext(kit.Ctx)
 
-	if _, err := q.Where(m.ID.Eq(id)).Take(); err != nil {
+	if _, err := q.Where(m.BizID.Eq(bizID), m.ID.Eq(id)).Take(); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errf.Errorf(errf.DBOpFailed, i18n.T(kit, "template %d is not exist", id))
 		}
@@ -159,11 +159,11 @@ func (dao *validatorDao) ValidateTemplateExist(kit *kit.Kit, id uint32) error {
 }
 
 // ValidateTmplRevisionExist validate if one template release exists
-func (dao *validatorDao) ValidateTmplRevisionExist(kit *kit.Kit, id uint32) error {
+func (dao *validatorDao) ValidateTmplRevisionExist(kit *kit.Kit, bizID, id uint32) error {
 	m := dao.genQ.TemplateRevision
 	q := dao.genQ.TemplateRevision.WithContext(kit.Ctx)
 
-	if _, err := q.Where(m.ID.Eq(id)).Take(); err != nil {
+	if _, err := q.Where(m.BizID.Eq(bizID), m.ID.Eq(id)).Take(); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errf.Errorf(errf.DBOpFailed, i18n.T(kit, "template release %d is not exist", id))
 		}
@@ -174,11 +174,11 @@ func (dao *validatorDao) ValidateTmplRevisionExist(kit *kit.Kit, id uint32) erro
 }
 
 // ValidateTmplSetExist validate if one template set exists
-func (dao *validatorDao) ValidateTmplSetExist(kit *kit.Kit, id uint32) error {
+func (dao *validatorDao) ValidateTmplSetExist(kit *kit.Kit, bizID, id uint32) error {
 	m := dao.genQ.TemplateSet
 	q := dao.genQ.TemplateSet.WithContext(kit.Ctx)
 
-	if _, err := q.Where(m.ID.Eq(id)).Take(); err != nil {
+	if _, err := q.Where(m.BizID.Eq(bizID), m.ID.Eq(id)).Take(); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errf.Errorf(errf.DBOpFailed, i18n.T(kit, "template set %d is not exist", id))
 		}
@@ -189,7 +189,7 @@ func (dao *validatorDao) ValidateTmplSetExist(kit *kit.Kit, id uint32) error {
 }
 
 // ValidateTmplSpaceNoSubRes validate if one template space has not subresource
-func (dao *validatorDao) ValidateTmplSpaceNoSubRes(kit *kit.Kit, id uint32) error {
+func (dao *validatorDao) ValidateTmplSpaceNoSubRes(kit *kit.Kit, bizID, id uint32) error {
 	var (
 		tmplSetCnt, tmplCnt int64
 		err                 error
@@ -197,7 +197,7 @@ func (dao *validatorDao) ValidateTmplSpaceNoSubRes(kit *kit.Kit, id uint32) erro
 
 	m := dao.genQ.TemplateSet
 	q := dao.genQ.TemplateSet.WithContext(kit.Ctx)
-	if tmplSetCnt, err = q.Where(m.TemplateSpaceID.Eq(id)).Count(); err != nil {
+	if tmplSetCnt, err = q.Where(m.BizID.Eq(bizID), m.TemplateSpaceID.Eq(id)).Count(); err != nil {
 		return errf.Errorf(errf.DBOpFailed, i18n.T(kit, "get template set count failed, err: %v", err))
 	}
 	if tmplSetCnt > 0 {
@@ -207,7 +207,7 @@ func (dao *validatorDao) ValidateTmplSpaceNoSubRes(kit *kit.Kit, id uint32) erro
 
 	tm := dao.genQ.Template
 	tq := dao.genQ.Template.WithContext(kit.Ctx)
-	if tmplCnt, err = tq.Where(tm.TemplateSpaceID.Eq(id)).Count(); err != nil {
+	if tmplCnt, err = tq.Where(tm.BizID.Eq(bizID), tm.TemplateSpaceID.Eq(id)).Count(); err != nil {
 		return errf.Errorf(errf.DBOpFailed, i18n.T(kit, "get template count failed, err: %v", err))
 	}
 	if tmplCnt > 0 {
@@ -220,7 +220,7 @@ func (dao *validatorDao) ValidateTmplSpaceNoSubRes(kit *kit.Kit, id uint32) erro
 
 // ValidateTmplsBelongToTmplSet validate if templates belong to a template set
 func (dao *validatorDao) ValidateTmplsBelongToTmplSet(
-	kit *kit.Kit, templateIDs []uint32, templateSetID uint32) error {
+	kit *kit.Kit, bizID uint32, templateIDs []uint32, templateSetID uint32) error {
 	m := dao.genQ.TemplateSet
 	q := dao.genQ.TemplateSet.WithContext(kit.Ctx)
 
@@ -228,7 +228,7 @@ func (dao *validatorDao) ValidateTmplsBelongToTmplSet(
 		TemplateIDs types.Uint32Slice `json:"template_ids"`
 	}
 	var existIDs existT
-	if err := q.Select(m.TemplateIDs).Where(m.ID.Eq(templateSetID)).Scan(&existIDs); err != nil {
+	if err := q.Select(m.TemplateIDs).Where(m.BizID.Eq(bizID), m.ID.Eq(templateSetID)).Scan(&existIDs); err != nil {
 		return errf.Errorf(errf.DBOpFailed,
 			i18n.T(kit, "validate templates in a template set failed, err: %v", err))
 	}

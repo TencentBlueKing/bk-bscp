@@ -38,7 +38,7 @@ func (s *Service) ListTmplBoundCounts(ctx context.Context, req *pbds.ListTmplBou
 	*pbds.ListTmplBoundCountsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTemplatesExist(kt, req.TemplateIds); err != nil {
+	if err := s.dao.Validator().ValidateTemplatesExist(kt, req.BizId, req.TemplateIds); err != nil {
 		return nil, err
 	}
 
@@ -105,7 +105,7 @@ func (s *Service) ListTmplRevisionBoundCounts(ctx context.Context, req *pbds.Lis
 	*pbds.ListTmplRevisionBoundCountsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTmplRevisionsExist(kt, req.TemplateRevisionIds); err != nil {
+	if err := s.dao.Validator().ValidateTmplRevisionsExist(kt, req.BizId, req.TemplateRevisionIds); err != nil {
 		return nil, err
 	}
 
@@ -166,7 +166,7 @@ func (s *Service) ListTmplSetBoundCounts(ctx context.Context, req *pbds.ListTmpl
 	*pbds.ListTmplSetBoundCountsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTmplSetsExist(kt, req.TemplateSetIds); err != nil {
+	if err := s.dao.Validator().ValidateTmplSetsExist(kt, req.BizId, req.TemplateSetIds); err != nil {
 		return nil, err
 	}
 
@@ -228,7 +228,7 @@ func (s *Service) ListTmplBoundUnnamedApps(ctx context.Context, req *pbds.ListTm
 	*pbds.ListTmplBoundUnnamedAppsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTemplateExist(kt, req.TemplateId); err != nil {
+	if err := s.dao.Validator().ValidateTemplateExist(kt, req.BizId, req.TemplateId); err != nil {
 		return nil, err
 	}
 
@@ -349,7 +349,7 @@ func (s *Service) ListTmplBoundNamedApps(ctx context.Context, req *pbds.ListTmpl
 
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTemplateExist(kt, req.TemplateId); err != nil {
+	if err := s.dao.Validator().ValidateTemplateExist(kt, req.BizId, req.TemplateId); err != nil {
 		return nil, err
 	}
 
@@ -477,7 +477,7 @@ func (s *Service) ListTmplBoundTmplSets(ctx context.Context,
 	*pbds.ListTmplBoundTmplSetsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTemplateExist(kt, req.TemplateId); err != nil {
+	if err := s.dao.Validator().ValidateTemplateExist(kt, req.BizId, req.TemplateId); err != nil {
 		return nil, err
 	}
 
@@ -489,7 +489,7 @@ func (s *Service) ListTmplBoundTmplSets(ctx context.Context,
 	}
 
 	// get template set details
-	tmplSets, err := s.dao.TemplateSet().ListByIDs(kt, tmplSetIDs)
+	tmplSets, err := s.dao.TemplateSet().ListByIDs(kt, req.BizId, tmplSetIDs)
 	if err != nil {
 		logs.Errorf("list template bound template set details failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -543,7 +543,7 @@ func (s *Service) ListMultiTmplBoundTmplSets(ctx context.Context,
 	kt := kit.FromGrpcContext(ctx)
 
 	templateIDs := tools.RemoveDuplicates(req.TemplateIds)
-	if err := s.dao.Validator().ValidateTemplatesExist(kt, templateIDs); err != nil {
+	if err := s.dao.Validator().ValidateTemplatesExist(kt, req.BizId, templateIDs); err != nil {
 		return nil, err
 	}
 
@@ -584,7 +584,7 @@ func (s *Service) ListMultiTmplBoundTmplSets(ctx context.Context,
 	allTmplSetIDs = tools.RemoveDuplicates(allTmplSetIDs)
 
 	// get template set details
-	tmplSets, err := s.dao.TemplateSet().ListByIDs(kt, allTmplSetIDs)
+	tmplSets, err := s.dao.TemplateSet().ListByIDs(kt, req.BizId, allTmplSetIDs)
 	if err != nil {
 		logs.Errorf("list multiple template bound template set details failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -595,7 +595,7 @@ func (s *Service) ListMultiTmplBoundTmplSets(ctx context.Context,
 	}
 
 	// get template details
-	tmpls, err := s.dao.Template().ListByIDs(kt, templateIDs)
+	tmpls, err := s.dao.Template().ListByIDs(kt, req.BizId, templateIDs)
 	if err != nil {
 		logs.Errorf("list multiple template bound template set details failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -651,7 +651,7 @@ func (s *Service) ListTmplRevisionBoundUnnamedApps(ctx context.Context, req *pbd
 	*pbds.ListTmplRevisionBoundUnnamedAppsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTmplRevisionExist(kt, req.TemplateRevisionId); err != nil {
+	if err := s.dao.Validator().ValidateTmplRevisionExist(kt, req.BizId, req.TemplateRevisionId); err != nil {
 		return nil, err
 	}
 
@@ -746,7 +746,7 @@ func (s *Service) ListTmplRevisionBoundNamedApps(ctx context.Context,
 	*pbds.ListTmplRevisionBoundNamedAppsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTmplRevisionExist(kt, req.TemplateRevisionId); err != nil {
+	if err := s.dao.Validator().ValidateTmplRevisionExist(kt, req.BizId, req.TemplateRevisionId); err != nil {
 		return nil, err
 	}
 
@@ -855,7 +855,7 @@ func (s *Service) ListTmplSetBoundUnnamedApps(ctx context.Context, req *pbds.Lis
 	*pbds.ListTmplSetBoundUnnamedAppsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTmplSetExist(kt, req.TemplateSetId); err != nil {
+	if err := s.dao.Validator().ValidateTmplSetExist(kt, req.BizId, req.TemplateSetId); err != nil {
 		return nil, err
 	}
 
@@ -925,7 +925,7 @@ func (s *Service) ListMultiTmplSetBoundUnnamedApps(ctx context.Context, req *pbd
 	kt := kit.FromGrpcContext(ctx)
 
 	templateSetIDs := tools.RemoveDuplicates(req.TemplateSetIds)
-	if err := s.dao.Validator().ValidateTmplSetsExist(kt, templateSetIDs); err != nil {
+	if err := s.dao.Validator().ValidateTmplSetsExist(kt, req.BizId, templateSetIDs); err != nil {
 		return nil, err
 	}
 
@@ -978,7 +978,7 @@ func (s *Service) ListMultiTmplSetBoundUnnamedApps(ctx context.Context, req *pbd
 	}
 
 	// get template set details
-	tmplSets, err := s.dao.TemplateSet().ListByIDs(kt, templateSetIDs)
+	tmplSets, err := s.dao.TemplateSet().ListByIDs(kt, req.BizId, templateSetIDs)
 	if err != nil {
 		logs.Errorf("list multiple template set bound unnamed app details failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -1047,7 +1047,7 @@ func (s *Service) ListTmplSetBoundNamedApps(ctx context.Context,
 	*pbds.ListTmplSetBoundNamedAppsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTmplSetExist(kt, req.TemplateSetId); err != nil {
+	if err := s.dao.Validator().ValidateTmplSetExist(kt, req.BizId, req.TemplateSetId); err != nil {
 		return nil, err
 	}
 
@@ -1144,7 +1144,7 @@ func (s *Service) ListLatestTmplBoundUnnamedApps(ctx context.Context,
 	*pbds.ListLatestTmplBoundUnnamedAppsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTemplateExist(kt, req.TemplateId); err != nil {
+	if err := s.dao.Validator().ValidateTemplateExist(kt, req.BizId, req.TemplateId); err != nil {
 		return nil, err
 	}
 
@@ -1196,7 +1196,7 @@ func (s *Service) ListLatestTmplBoundUnnamedApps(ctx context.Context,
 	}
 
 	// get template set details
-	tmplSets, err := s.dao.TemplateSet().ListByIDs(kt, tmplSetIDs)
+	tmplSets, err := s.dao.TemplateSet().ListByIDs(kt, req.BizId, tmplSetIDs)
 	if err != nil {
 		logs.Errorf("list the latest template bound unnamed app details failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -1255,7 +1255,8 @@ func (s *Service) CheckTemplateSetReferencesApps(ctx context.Context, req *pbds.
 	kit := kit.FromGrpcContext(ctx)
 
 	// 获取模板套餐信息
-	templateSets, err := s.dao.TemplateSet().ListByTemplateSpaceIdAndIds(kit, req.TemplateSpaceId, req.TemplateSetIds)
+	templateSets, err := s.dao.TemplateSet().ListByTemplateSpaceIdAndIds(kit, req.BizId, req.TemplateSpaceId,
+		req.TemplateSetIds)
 	if err != nil {
 		return nil, err
 	}
@@ -1364,7 +1365,7 @@ func (s *Service) checkTemplateSetExceedsLimit(kt *kit.Kit, bizID uint32, templa
 	tmplSetTmplCnt := getTmplSetTmplCnt(bizID)
 
 	// 1. 查询套餐数据
-	templateSets, err := s.dao.TemplateSet().ListByIDs(kt, templateSetIds)
+	templateSets, err := s.dao.TemplateSet().ListByIDs(kt, bizID, templateSetIds)
 	if err != nil {
 		return nil, nil, errf.Errorf(errf.DBOpFailed, i18n.T(kt, "get template set failed, err: %s", err))
 	}

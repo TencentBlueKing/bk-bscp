@@ -61,7 +61,7 @@ func (s *Service) getAppTmplRevisions(kt *kit.Kit, appID uint32) ([]*table.Templ
 	}
 
 	// get template revision details
-	tmplRevisions, err := s.dao.TemplateRevision().ListByIDs(kt, details[0].Spec.TemplateRevisionIDs)
+	tmplRevisions, err := s.dao.TemplateRevision().ListByIDs(kt, kt.BizID, details[0].Spec.TemplateRevisionIDs)
 	if err != nil {
 		logs.Errorf("get app template revisions failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err

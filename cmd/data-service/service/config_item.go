@@ -316,7 +316,7 @@ func (s *Service) verifyAppLimitHasBeenExceeded(kit *kit.Kit, tx *gen.QueryTx, b
 	}
 
 	// 从历史版本或者其他版本导入时关联的套餐
-	templateSet, err := s.dao.TemplateSet().ListByIDs(kit, templateSetIDs)
+	templateSet, err := s.dao.TemplateSet().ListByIDs(kit, bizID, templateSetIDs)
 	if err != nil {
 		return err
 	}
@@ -517,7 +517,7 @@ func (s *Service) mergeCurrentWithHistoryTemplateSet(kit *kit.Kit, bizID, appID 
 				currentTemplateSetID = append(currentTemplateSetID, v.TemplateSetID)
 			}
 		}
-		unBindingTemplateSets, err := s.getUnBindingTemplateSets(kit, currentTemplateSetID)
+		unBindingTemplateSets, err := s.getUnBindingTemplateSets(kit, bizID, currentTemplateSetID)
 		if err != nil {
 			return nil, err
 		}
@@ -528,7 +528,7 @@ func (s *Service) mergeCurrentWithHistoryTemplateSet(kit *kit.Kit, bizID, appID 
 	} else {
 		// 获取待提交套餐下的当前套餐数据
 		// 待提交版本以前关联的套餐数据可能被更新过
-		unBindingTemplateSets, err := s.getUnBindingTemplateSets(kit, templateSetIDs)
+		unBindingTemplateSets, err := s.getUnBindingTemplateSets(kit, bizID, templateSetIDs)
 		if err != nil {
 			return nil, err
 		}
@@ -540,9 +540,10 @@ func (s *Service) mergeCurrentWithHistoryTemplateSet(kit *kit.Kit, bizID, appID 
 }
 
 // 获取未关联的模板套餐
-func (s *Service) getUnBindingTemplateSets(kt *kit.Kit, templateSetID []uint32) (table.TemplateBindings, error) {
+func (s *Service) getUnBindingTemplateSets(kt *kit.Kit, bizID uint32,
+	templateSetID []uint32) (table.TemplateBindings, error) {
 	// 查询未关联的套餐
-	templateSet, err := s.dao.TemplateSet().ListByIDs(kt, templateSetID)
+	templateSet, err := s.dao.TemplateSet().ListByIDs(kt, bizID, templateSetID)
 	if err != nil {
 		return nil, err
 	}
@@ -1659,7 +1660,7 @@ func (s *Service) getTemplateSpaceSetfile(grpcKit *kit.Kit, bizID, projectID uin
 	}
 
 	// 获取套餐
-	templateSet, err := s.dao.TemplateSet().ListByIDs(grpcKit, templateSetIds)
+	templateSet, err := s.dao.TemplateSet().ListByIDs(grpcKit, bizID, templateSetIds)
 	if err != nil {
 		return nil, nil, nil, nil, nil, err
 	}
@@ -1678,7 +1679,7 @@ func (s *Service) getTemplateSpaceSetfile(grpcKit *kit.Kit, bizID, projectID uin
 	}
 
 	// 获取模板
-	template, err := s.dao.Template().ListByIDs(grpcKit, templateIds)
+	template, err := s.dao.Template().ListByIDs(grpcKit, bizID, templateIds)
 	if err != nil {
 		return nil, nil, nil, nil, nil, err
 	}
@@ -1705,7 +1706,7 @@ func (s *Service) getConfigTemplateSet(grpcKit *kit.Kit, bizID, projectID, appID
 		return noNamespacePackage, nil
 	}
 
-	tmplSets, err := s.dao.TemplateSet().ListByIDs(grpcKit, tmplSetInfo[0].Spec.TemplateSetIDs)
+	tmplSets, err := s.dao.TemplateSet().ListByIDs(grpcKit, bizID, tmplSetInfo[0].Spec.TemplateSetIDs)
 	if err != nil {
 		logs.Errorf("list template sets failed, err: %v, rid: %s", err, grpcKit.Rid)
 		return nil, err
@@ -1933,7 +1934,7 @@ func (s *Service) RemoveAppBoundTmplSet(ctx context.Context, req *pbds.RemoveApp
 	}
 
 	// 根据套餐id获取空间id
-	templateSets, err := s.dao.TemplateSet().ListByIDs(kit, templateSetIDs)
+	templateSets, err := s.dao.TemplateSet().ListByIDs(kit, req.BizId, templateSetIDs)
 	if err != nil {
 		return nil, errf.Errorf(errf.DBOpFailed,
 			"%s", i18n.T(kit, "list template sets by template set ids failed, err: %s", err))

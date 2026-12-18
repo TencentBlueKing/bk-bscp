@@ -144,7 +144,7 @@ func (s *Service) UpdateTemplateSet(ctx context.Context, req *pbds.UpdateTemplat
 	}
 
 	if len(req.Spec.TemplateIds) > 0 {
-		if e := s.dao.Validator().ValidateTemplatesExist(kt, req.Spec.TemplateIds); e != nil {
+		if e := s.dao.Validator().ValidateTemplatesExist(kt, req.Attachment.BizId, req.Spec.TemplateIds); e != nil {
 			return nil, e
 		}
 	}
@@ -215,10 +215,13 @@ func (s *Service) UpdateTemplateSet(ctx context.Context, req *pbds.UpdateTemplat
 	// 3. update app template bindings if necessary
 	// get old template set detail before the update operation, not use transaction so that it is the old one
 	var oldTmplSets []*table.TemplateSet
-	oldTmplSets, err = s.dao.TemplateSet().ListByIDs(kt, []uint32{req.Id})
+	oldTmplSets, err = s.dao.TemplateSet().ListByIDs(kt, req.Attachment.BizId, []uint32{req.Id})
 	if err != nil {
 		logs.Errorf("list template sets by ids failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
+	}
+	if len(oldTmplSets) != 1 {
+		return nil, errf.Errorf(errf.InvalidRequest, i18n.T(kt, "template set id %d is not exist", req.Id))
 	}
 	if !tools.IsSameSlice(oldTmplSets[0].Spec.TemplateIDs, templateSet.Spec.TemplateIDs) {
 		var atbs []*table.AppTemplateBinding
@@ -377,11 +380,11 @@ func (s *Service) ListTemplateSetsByIDs(ctx context.Context, req *pbds.ListTempl
 	*pbds.ListTemplateSetsByIDsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTmplSetsExist(kt, req.Ids); err != nil {
+	if err := s.dao.Validator().ValidateTmplSetsExist(kt, req.BizId, req.Ids); err != nil {
 		return nil, err
 	}
 
-	details, err := s.dao.TemplateSet().ListByIDs(kt, req.Ids)
+	details, err := s.dao.TemplateSet().ListByIDs(kt, req.BizId, req.Ids)
 	if err != nil {
 		logs.Errorf("list template sets failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -420,12 +423,12 @@ func (s *Service) ListTemplateSetBriefInfoByIDs(ctx context.Context, req *pbds.L
 	*pbds.ListTemplateSetBriefInfoByIDsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTmplSetsExist(kt, req.Ids); err != nil {
+	if err := s.dao.Validator().ValidateTmplSetsExist(kt, req.BizId, req.Ids); err != nil {
 		return nil, err
 	}
 
 	// template set details
-	tmplSets, err := s.dao.TemplateSet().ListByIDs(kt, req.Ids)
+	tmplSets, err := s.dao.TemplateSet().ListByIDs(kt, req.BizId, req.Ids)
 	if err != nil {
 		logs.Errorf("list template sets failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -545,7 +548,7 @@ func (s *Service) ListTemplateSetsAndRevisions(ctx context.Context, req *pbds.Li
 	templateIDs := tools.RemoveDuplicates(templateSet.Spec.TemplateIDs)
 
 	// 获取模板数据
-	templates, err := s.dao.Template().ListByIDs(kit, templateIDs)
+	templates, err := s.dao.Template().ListByIDs(kit, req.BizId, templateIDs)
 	if err != nil {
 		return nil, errf.Errorf(errf.DBOpFailed, i18n.T(kit, "list templates data failed, err: %s", err))
 	}

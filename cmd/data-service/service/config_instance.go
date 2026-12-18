@@ -590,7 +590,7 @@ func getRelatedData(
 	}
 	configVersionMap := make(map[uint32]*table.TemplateRevision)
 	if len(configVersionIDs) > 0 {
-		templateRevisions, err := dao.TemplateRevision().ListByIDs(kt, configVersionIDs)
+		templateRevisions, err := dao.TemplateRevision().ListByIDs(kt, configTemplate.Attachment.BizID, configVersionIDs)
 		if err != nil {
 			return nil, errf.Errorf(errf.DBOpFailed, "%s",
 				i18n.T(kt, "list template revisions failed, err: %v", err))
@@ -742,7 +742,7 @@ func buildFilterOptions(kt *kit.Kit, dao dao.Set, configTemplate *table.ConfigTe
 	}
 
 	// 查询版本信息
-	templateRevisions, err := dao.TemplateRevision().ListByIDs(kt, versionIDs)
+	templateRevisions, err := dao.TemplateRevision().ListByIDs(kt, configTemplate.Attachment.BizID, versionIDs)
 	if err != nil {
 		return nil, errf.Errorf(errf.DBOpFailed, "%s",
 			i18n.T(kt, "list template revisions by ids failed, err: %v", err))

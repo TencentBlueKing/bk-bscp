@@ -62,7 +62,7 @@ func (s *Service) CreateTemplate(ctx context.Context, req *pbds.CreateTemplateRe
 
 	if len(req.TemplateSetIds) > 0 {
 		// ValidateTmplSetsExist validate if template sets exists
-		if err = s.dao.Validator().ValidateTmplSetsExist(kt, req.TemplateSetIds); err != nil {
+		if err = s.dao.Validator().ValidateTmplSetsExist(kt, req.Attachment.BizId, req.TemplateSetIds); err != nil {
 			return nil, err
 		}
 	}
@@ -437,10 +437,10 @@ func (s *Service) AddTmplsToTmplSets(ctx context.Context, req *pbds.AddTmplsToTm
 		}
 	}
 
-	if err = s.dao.Validator().ValidateTemplatesExist(kt, templateIds); err != nil {
+	if err = s.dao.Validator().ValidateTemplatesExist(kt, req.BizId, templateIds); err != nil {
 		return nil, err
 	}
-	if err = s.dao.Validator().ValidateTmplSetsExist(kt, req.TemplateSetIds); err != nil {
+	if err = s.dao.Validator().ValidateTmplSetsExist(kt, req.BizId, req.TemplateSetIds); err != nil {
 		return nil, err
 	}
 
@@ -526,10 +526,10 @@ func (s *Service) DeleteTmplsFromTmplSets(ctx context.Context, req *pbds.DeleteT
 		}
 	}
 
-	if err = s.dao.Validator().ValidateTemplatesExist(kt, templateIds); err != nil {
+	if err = s.dao.Validator().ValidateTemplatesExist(kt, req.BizId, templateIds); err != nil {
 		return nil, err
 	}
-	if err = s.dao.Validator().ValidateTmplSetsExist(kt, []uint32{req.TemplateSetId}); err != nil {
+	if err = s.dao.Validator().ValidateTmplSetsExist(kt, req.BizId, []uint32{req.TemplateSetId}); err != nil {
 		return nil, err
 	}
 
@@ -608,11 +608,11 @@ func (s *Service) ListTemplatesByIDs(ctx context.Context, req *pbds.ListTemplate
 	*pbds.ListTemplatesByIDsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTemplatesExist(kt, req.Ids); err != nil {
+	if err := s.dao.Validator().ValidateTemplatesExist(kt, req.BizId, req.Ids); err != nil {
 		return nil, err
 	}
 
-	details, err := s.dao.Template().ListByIDs(kt, req.Ids)
+	details, err := s.dao.Template().ListByIDs(kt, req.BizId, req.Ids)
 	if err != nil {
 		logs.Errorf("list template failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -650,7 +650,7 @@ func (s *Service) ListTemplatesNotBound(ctx context.Context, req *pbds.ListTempl
 	}
 
 	ids := tools.SliceDiff(idsAll, idsBound)
-	templates, err := s.dao.Template().ListByIDs(kt, ids)
+	templates, err := s.dao.Template().ListByIDs(kt, req.BizId, ids)
 	if err != nil {
 		logs.Errorf("list app bound template revisions failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -738,16 +738,23 @@ func (s *Service) ListTmplsOfTmplSet(ctx context.Context, req *pbds.ListTmplsOfT
 		return nil, err
 	}
 
-	if err := s.dao.Validator().ValidateTmplSetExist(kt, req.TemplateSetId); err != nil {
+	if err := s.dao.Validator().ValidateTmplSetExist(kt, req.BizId, req.TemplateSetId); err != nil {
 		return nil, err
 	}
 
-	templateSets, err := s.dao.TemplateSet().ListByIDs(kt, []uint32{req.TemplateSetId})
+	templateSets, err := s.dao.TemplateSet().ListByIDs(kt, req.BizId, []uint32{req.TemplateSetId})
 	if err != nil {
 		logs.Errorf("list templates of template set failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
 	}
-	templates, err := s.dao.Template().ListByIDs(kt, templateSets[0].Spec.TemplateIDs)
+	if len(templateSets) != 1 {
+		return nil, errf.Errorf(errf.InvalidRequest, i18n.T(kt, "template set %d is not exist", req.TemplateSetId))
+	}
+	templateIDs := templateSets[0].Spec.TemplateIDs
+	if errV := s.dao.Validator().ValidateTemplatesExist(kt, req.BizId, templateIDs); errV != nil {
+		return nil, errV
+	}
+	templates, err := s.dao.Template().ListByIDs(kt, req.BizId, templateIDs)
 	if err != nil {
 		logs.Errorf("list templates of template set failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -887,7 +894,7 @@ func (s *Service) BatchUpsertTemplates(ctx context.Context, req *pbds.BatchUpser
 
 	kt := kit.FromGrpcContext(ctx)
 	// 1. 验证套餐是否存在
-	if err := s.dao.Validator().ValidateTmplSetsExist(kt, req.TemplateSetIds); err != nil {
+	if err := s.dao.Validator().ValidateTmplSetsExist(kt, req.BizId, req.TemplateSetIds); err != nil {
 		return nil, err
 	}
 
@@ -946,7 +953,7 @@ func (s *Service) BatchUpsertTemplates(ctx context.Context, req *pbds.BatchUpser
 
 	// 7.批量更新模板以及模板版本
 	if len(updateIds) > 0 {
-		oldTemplateData, errV := s.validateBatchUpsertTemplates(kt, updateIds, updateData)
+		oldTemplateData, errV := s.validateBatchUpsertTemplates(kt, req.GetBizId(), updateIds, updateData)
 		if errV != nil {
 			logs.Errorf("validate batch upsert templates failed, err: %v, rid: %s", errV, kt.Rid)
 			return nil, errV
@@ -1092,13 +1099,19 @@ func (s *Service) doBatchUpdateTemplates(kt *kit.Kit, tx *gen.QueryTx, updateDat
 	return nil
 }
 
-func (s *Service) validateBatchUpsertTemplates(grpcKit *kit.Kit, updateIds []uint32,
+func (s *Service) validateBatchUpsertTemplates(grpcKit *kit.Kit, bizID uint32, updateIds []uint32,
 	updateData []*pbds.BatchUpsertTemplatesReq_Item) (map[uint32]*table.Template, error) {
+	if err := s.dao.Validator().ValidateTemplatesExist(grpcKit, bizID, updateIds); err != nil {
+		return nil, err
+	}
 	// 针对更新的数据做查询 获取创建时间和创建人
-	template, err := s.dao.Template().ListByIDs(grpcKit, updateIds)
+	template, err := s.dao.Template().ListByIDs(grpcKit, bizID, updateIds)
 	if err != nil {
 		logs.Errorf("list templates by template ids failed, err: %v, rid: %s", err, grpcKit.Rid)
 		return nil, err
+	}
+	if len(template) != len(tools.RemoveDuplicates(updateIds)) {
+		return nil, errf.Errorf(errf.InvalidRequest, i18n.T(grpcKit, "template ids %v are not exist", updateIds))
 	}
 
 	oldTemplateData := make(map[uint32]*table.Template)
@@ -1257,9 +1270,12 @@ func (s *Service) verifyTemplateSetAndReturnData(kt *kit.Kit, tx *gen.QueryTx, b
 	tmplSetTmplCnt := getTmplSetTmplCnt(bizID)
 
 	// 1. 查询套餐数据
-	templateSets, err := s.dao.TemplateSet().ListByIDsWithTx(kt, tx, templateSetIds)
+	templateSets, err := s.dao.TemplateSet().ListByIDsWithTx(kt, tx, bizID, templateSetIds)
 	if err != nil {
 		return nil, errf.Errorf(errf.DBOpFailed, i18n.T(kt, "get template set failed, err: %s", err))
+	}
+	if len(templateSets) != len(tools.RemoveDuplicates(templateSetIds)) {
+		return nil, errf.Errorf(errf.InvalidRequest, i18n.T(kt, "template set ids %v are not exist", templateSetIds))
 	}
 
 	// 2. 验证是否超出套餐限制
