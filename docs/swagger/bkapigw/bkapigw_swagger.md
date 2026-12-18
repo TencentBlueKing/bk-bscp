@@ -20,8 +20,8 @@
 | Method  | URI     | Name   | Summary |
 |---------|---------|--------|---------|
 | POST | /api/v1/config/biz/{bizId}/template_spaces/{templateSpaceId}/template_set/{templateSetId}/templates/add_to_template_sets | [Config_AddTmplsToTmplSets](#config-add-tmpls-to-tmpl-sets) | 添加至模板套餐中 |
-| POST | /api/v1/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approval_callback | [Config_ApprovalCallback](#config-approval-callback) | itsm v4 回调接口 |
-| POST | /api/v1/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approve | [Config_Approve](#config-approve) | 审批同步，其中v2版本中itsm也是复用这个接口进行回调 |
+| POST | /api/v1/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approval_callback | [Config_ApprovalCallback](#config-approval-callback) | ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认 |
+| POST | /api/v1/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approve | [Config_Approve](#config-approve) | 人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调 |
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/config_items/batch_delete | [Config_BatchDeleteConfigItems](#config-batch-delete-config-items) | 批量删除文件配置项 |
 | POST | /api/v1/config/biz/{bizId}/groups/batch_delete | [Config_BatchDeleteGroups](#config-batch-delete-groups) | 批量删除分组 |
 | POST | /api/v1/config/biz/{bizId}/hooks/batch_delete | [Config_BatchDeleteHook](#config-batch-delete-hook) | 批量删除脚本 |
@@ -95,8 +95,8 @@
 | DELETE | /api/v1/config/biz/{bizId}/template_variables/{templateVariableId} | [Config_DeleteTemplateVariable](#config-delete-template-variable) | 删除模板变量 |
 | POST | /api/v1/config/biz/{bizId}/template_spaces/{templateSpaceId}/templates/delete_from_template_sets | [Config_DeleteTmplsFromTmplSets](#config-delete-tmpls-from-tmpl-sets) | 从模板套餐中移出 |
 | PUT | /api/v1/config/biz/{bizId}/apps/{appId}/releases/{releaseId}/deprecate | [Config_DeprecateRelease](#config-deprecate-release) | 废弃服务版本 |
-| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/approval_callback | [Config_Env_ApprovalCallback](#config-env-approval-callback) | itsm v4 回调接口 |
-| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/approve | [Config_Env_Approve](#config-env-approve) | 审批同步，其中v2版本中itsm也是复用这个接口进行回调 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/approval_callback | [Config_Env_ApprovalCallback](#config-env-approval-callback) | ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/approve | [Config_Env_Approve](#config-env-approve) | 人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/batch_delete | [Config_Env_BatchDeleteConfigItems](#config-env-batch-delete-config-items) | 批量删除文件配置项 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/kvs/batch_delete | [Config_Env_BatchDeleteKv](#config-env-batch-delete-kv) | 批量删除键值配置项 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/config_items/batch_undelete | [Config_Env_BatchUnDeleteConfigItem](#config-env-batch-un-delete-config-item) | 批量恢复文件配置项 |
@@ -220,7 +220,8 @@
 | POST | /api/v1/config/biz/{bizId}/apps/{appId}/kvs/{format}/import | [Config_ImportKvs](#config-import-kvs) | 批量导出文本格式键值配置项 |
 | POST | /api/v1/config/biz/{bizId}/template_variables/{format}/import | [Config_ImportOtherFormatTemplateVariables](#config-import-other-format-template-variables) |  |
 | POST | /api/v1/config/biz/{bizId}/template_variables/import | [Config_ImportTemplateVariables](#config-import-template-variables) | 批量导入简单文件模板变量 |
-| POST | /api/v1/inner/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approve | [Config_Inner_Approve](#config-inner-approve) | 审批同步，其中v2版本中itsm也是复用这个接口进行回调 |
+| POST | /api/v1/inner/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approval_callback | [Config_Inner_ApprovalCallback](#config-inner-approval-callback) | ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认 |
+| POST | /api/v1/inner/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approve | [Config_Inner_Approve](#config-inner-approve) | 人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调 |
 | PUT | /api/v1/inner/config/biz/{bizId}/apps/{appId}/config_items | [Config_Inner_BatchUpsertConfigItems](#config-inner-batch-upsert-config-items) | 批量创建或更新文件配置项 |
 | PUT | /api/v1/inner/config/biz/{bizId}/apps/{appId}/kvs | [Config_Inner_BatchUpsertKvs](#config-inner-batch-upsert-kvs) | 批量创建或更新键值配置项 |
 | POST | /api/v1/inner/config/biz_id/{bizId}/config_instances/check | [Config_Inner_CheckConfig](#config-inner-check-config) | 配置检查 |
@@ -582,7 +583,7 @@ Content-Type: application/json
 {}
 ```
 
-### <span id="config-approval-callback"></span> itsm v4 回调接口 (*Config_ApprovalCallback*)
+### <span id="config-approval-callback"></span> ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认 (*Config_ApprovalCallback*)
 
 ```
 POST /api/v1/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approval_callback
@@ -596,6 +597,8 @@ POST /api/v1/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approva
 | bizId | int64 (formatted integer) | ✓ | 业务ID |
 | releaseId | int64 (formatted integer) | ✓ | 服务版本ID |
 | callbackToken | string |  |  |
+| envId | int64 (formatted integer) |  | 环境ID |
+| projectId | int64 (formatted integer) |  | 项目ID |
 | ticket | [PbreleaseTicket](#pbrelease-ticket) |  |  |
 
 #### 输出参数
@@ -611,6 +614,8 @@ Content-Type: application/json
 
 {
   "callbackToken": "",
+  "envId": 0,
+  "projectId": 0,
   "ticket": {
     "approveResult": false,
     "callbackResult": {},
@@ -650,7 +655,7 @@ Content-Type: application/json
 {}
 ```
 
-### <span id="config-approve"></span> 审批同步，其中v2版本中itsm也是复用这个接口进行回调 (*Config_Approve*)
+### <span id="config-approve"></span> 人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调 (*Config_Approve*)
 
 ```
 POST /api/v1/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approve
@@ -3909,7 +3914,7 @@ Content-Type: application/json
 {}
 ```
 
-### <span id="config-env-approval-callback"></span> itsm v4 回调接口 (*Config_Env_ApprovalCallback*)
+### <span id="config-env-approval-callback"></span> ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认 (*Config_Env_ApprovalCallback*)
 
 ```
 POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/approval_callback
@@ -3925,6 +3930,8 @@ POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/r
 | projectId | int64 (formatted integer) | ✓ | 项目ID |
 | releaseId | int64 (formatted integer) | ✓ | 服务版本ID |
 | callbackToken | string |  |  |
+| envId | int64 (formatted integer) |  | 环境ID |
+| projectId | int64 (formatted integer) |  | 项目ID |
 | ticket | [PbreleaseTicket](#pbrelease-ticket) |  |  |
 
 #### 输出参数
@@ -3940,6 +3947,8 @@ Content-Type: application/json
 
 {
   "callbackToken": "",
+  "envId": 0,
+  "projectId": 0,
   "ticket": {
     "approveResult": false,
     "callbackResult": {},
@@ -3979,7 +3988,7 @@ Content-Type: application/json
 {}
 ```
 
-### <span id="config-env-approve"></span> 审批同步，其中v2版本中itsm也是复用这个接口进行回调 (*Config_Env_Approve*)
+### <span id="config-env-approve"></span> 人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调 (*Config_Env_Approve*)
 
 ```
 POST /api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/approve
@@ -9379,7 +9388,79 @@ Content-Type: application/json
 {}
 ```
 
-### <span id="config-inner-approve"></span> 审批同步，其中v2版本中itsm也是复用这个接口进行回调 (*Config_Inner_Approve*)
+### <span id="config-inner-approval-callback"></span> ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认 (*Config_Inner_ApprovalCallback*)
+
+```
+POST /api/v1/inner/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approval_callback
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| appId | int64 (formatted integer) | ✓ | 服务ID |
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| releaseId | int64 (formatted integer) | ✓ | 服务版本ID |
+| callbackToken | string |  |  |
+| envId | int64 (formatted integer) |  | 环境ID |
+| projectId | int64 (formatted integer) |  | 项目ID |
+| ticket | [PbreleaseTicket](#pbrelease-ticket) |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/inner/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approval_callback HTTP/1.1
+Content-Type: application/json
+
+{
+  "callbackToken": "",
+  "envId": 0,
+  "projectId": 0,
+  "ticket": {
+    "approveResult": false,
+    "callbackResult": {},
+    "createdAt": "",
+    "currentProcessors": [
+      {}
+    ],
+    "currentSteps": [
+      {
+        "activityKey": "",
+        "name": "",
+        "ticketId": ""
+      }
+    ],
+    "endAt": "",
+    "formData": {
+      "ticketTitle": ""
+    },
+    "frontendUrl": "",
+    "id": "",
+    "portalId": "",
+    "serviceId": "",
+    "sn": "",
+    "status": "",
+    "statusDisplay": "",
+    "systemId": "",
+    "title": "",
+    "updatedAt": "",
+    "workflowId": ""
+  }
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-inner-approve"></span> 人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调 (*Config_Inner_Approve*)
 
 ```
 POST /api/v1/inner/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approve
@@ -10477,8 +10558,8 @@ POST /api/v1/inner/config/biz_id/{bizId}/config_template/{configTemplateId}/revi
 | bizId | int64 (formatted integer) | ✓ | 业务ID |
 | configTemplateId | int64 (formatted integer) | ✓ | 配置模板ID |
 | all | boolean |  | 是否获取所有 |
-| latest | boolean |  | 只返回最新正式版本（排除草稿），即生成、检查、下发实际使用的版本。只有草稿、还没有正式版本时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 draft 同时为 true |
 | draft | boolean |  | 只返回当前草稿版本。草稿不参与生成、检查、下发，没有草稿时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 latest 同时为 true |
+| latest | boolean |  | 只返回最新正式版本（排除草稿），即生成、检查、下发实际使用的版本。只有草稿、还没有正式版本时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 draft 同时为 true |
 | limit | int64 (formatted integer) |  | 每页条数 |
 | search | [interface{}](#interface) |  | 搜索 |
 | start | int64 (formatted integer) |  | 当前页码 |
@@ -11942,8 +12023,8 @@ POST /api/v1/config/biz_id/{bizId}/config_template/{configTemplateId}/revisions
 | bizId | int64 (formatted integer) | ✓ | 业务ID |
 | configTemplateId | int64 (formatted integer) | ✓ | 配置模板ID |
 | all | boolean |  | 是否获取所有 |
-| latest | boolean |  | 只返回最新正式版本（排除草稿），即生成、检查、下发实际使用的版本。只有草稿、还没有正式版本时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 draft 同时为 true |
 | draft | boolean |  | 只返回当前草稿版本。草稿不参与生成、检查、下发，没有草稿时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 latest 同时为 true |
+| latest | boolean |  | 只返回最新正式版本（排除草稿），即生成、检查、下发实际使用的版本。只有草稿、还没有正式版本时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 draft 同时为 true |
 | limit | int64 (formatted integer) |  | 每页条数 |
 | search | [interface{}](#interface) |  | 搜索 |
 | start | int64 (formatted integer) |  | 当前页码 |
@@ -19893,6 +19974,8 @@ Content-Type: application/json
 | Name | Type | Go type | Required | Default | Description | Example |
 |------|------|---------|:--------:| ------- |-------------|---------|
 | callbackToken | string| `string` |  | |  |  |
+| envId | int64 (formatted integer)| `int64` |  | | 环境ID |  |
+| projectId | int64 (formatted integer)| `int64` |  | | 项目ID |  |
 | ticket | [PbreleaseTicket](#pbrelease-ticket)| `PbreleaseTicket` |  | |  |  |
 
 
@@ -21078,8 +21161,8 @@ Content-Type: application/json
 | Name | Type | Go type | Required | Default | Description | Example |
 |------|------|---------|:--------:| ------- |-------------|---------|
 | all | boolean| `bool` |  | | 是否获取所有 |  |
-| latest | boolean| `bool` |  | | 只返回最新正式版本（排除草稿），即生成、检查、下发实际使用的版本。只有草稿、还没有正式版本时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 draft 同时为 true |  |
 | draft | boolean| `bool` |  | | 只返回当前草稿版本。草稿不参与生成、检查、下发，没有草稿时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 latest 同时为 true |  |
+| latest | boolean| `bool` |  | | 只返回最新正式版本（排除草稿），即生成、检查、下发实际使用的版本。只有草稿、还没有正式版本时返回空列表。为 true 时忽略 search、start、limit、all，且不能与 draft 同时为 true |  |
 | limit | int64 (formatted integer)| `int64` |  | | 每页条数 |  |
 | search | [interface{}](#interface)| `interface{}` |  | | 搜索 |  |
 | start | int64 (formatted integer)| `int64` |  | | 当前页码 |  |

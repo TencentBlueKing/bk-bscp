@@ -575,7 +575,7 @@
 						"auth_type": "bearer_token"
 					},
 					"body": {
-						"content": "{\n    \"title\": \"{{ticket_title}}\",\n    \"currentStatus\": \"{{ticket_current_status}}\",\n    \"sn\": \"{{ticket_sn}}\",\n    \"ticketUrl\": \"{{ticket_ticket_url}}\",\n    \"applyInCluster\": true,\n    \"approveResult\": true,\n    \"publish_status\": \"pending_publish\"\n}",
+						"content": "{\"ticket\":{\"id\":\"{{ticket_sn}}\",\"sn\":\"{{ticket_sn}}\"}}",
 						"raw_type": "JSON",
 						"type": "raw"
 					},
@@ -599,8 +599,8 @@
 					"settings": {
 						"timeout": 10
 					},
-					"success_exp": "resp.data.code==0",
-					"url": "[[.BCSPGateway]]/api/v1/inner/config/biz_id/{{BIZ_ID}}/app_id/{{APP_ID}}/release_id/{{RELEASE_ID}}/approve"
+					"success_exp": "resp.data.result==1",
+					"url": "[[.BCSPGateway]]/api/v1/inner/config/biz_id/{{BIZ_ID}}/app_id/{{APP_ID}}/release_id/{{RELEASE_ID}}/approval_callback"
 				}
 			},
 			"is_draft": false,
@@ -646,7 +646,7 @@
 			"extras": {
 				"webhook_info": {
 					"method": "POST",
-					"url": "[[.BCSPGateway]]/api/v1/inner/config/biz_id/{{BIZ_ID}}/app_id/{{APP_ID}}/release_id/{{RELEASE_ID}}/approve",
+					"url": "[[.BCSPGateway]]/api/v1/inner/config/biz_id/{{BIZ_ID}}/app_id/{{APP_ID}}/release_id/{{RELEASE_ID}}/approval_callback",
 					"query_params": [],
 					"auth": {
 						"auth_type": "bearer_token",
@@ -672,12 +672,12 @@
 					"body": {
 						"type": "raw",
 						"raw_type": "JSON",
-						"content": "{\n    \"title\": \"{{ticket_title}}\",\n    \"currentStatus\": \"{{ticket_current_status}}\",\n    \"sn\": \"{{ticket_sn}}\",\n    \"ticketUrl\": \"{{ticket_ticket_url}}\",\n    \"applyInCluster\": false,\n    \"approveResult\": false,\n    \"publish_status\": \"rejected_approval\"\n}"
+						"content": "{\"ticket\":{\"id\":\"{{ticket_sn}}\",\"sn\":\"{{ticket_sn}}\"}}"
 					},
 					"settings": {
 						"timeout": 10
 					},
-					"success_exp": "resp.data.code==0"
+					"success_exp": "resp.data.result==1"
 				}
 			},
 			"is_draft": false,

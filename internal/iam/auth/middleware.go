@@ -434,6 +434,8 @@ func (a authorizer) BizVerified(next http.Handler) http.Handler {
 			return
 		}
 
+		// 仅作为审计标签记录操作来源，禁止用于判定调用是否可信：
+		// 该值来自调用方请求头且缺省为空，不能作为内部调用或跳过鉴权的依据。
 		kt.OperateWay = r.Header.Get(constant.OperateWayKey)
 
 		ctx := kit.WithKit(r.Context(), kt)

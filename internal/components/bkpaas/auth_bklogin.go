@@ -19,14 +19,22 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/components"
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
+	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/errf"
 )
 
+// bkLoginUser 登入服务返回的登录用户信息
+type bkLoginUser struct {
+	Username string `json:"username"`
+}
+
 type bkLoginResult struct {
-	Msg  string `json:"msg"`
-	Code int    `json:"ret"`
+	Msg  string      `json:"msg"`
+	Code int         `json:"ret"`
+	Data bkLoginUser `json:"data"`
 }
 
 // bkLoginAuthClient 蓝鲸内部统一登入
@@ -35,6 +43,8 @@ type bkLoginAuthClient struct {
 }
 
 // GetLoginCredentialFromCookies 从 cookie 获取 LoginCredential
+// bk_uid 由客户端自带且可被任意改写，只能作为待校验信息，身份必须以 bk_ticket 在
+// 登入服务校验后返回的用户名为准（见 GetUserInfoByToken）。
 func (b *bkLoginAuthClient) GetLoginCredentialFromCookies(r *http.Request) (*LoginCredential, error) {
 	uid, err := r.Cookie("bk_uid")
 	if err != nil {
@@ -55,9 +65,9 @@ func (b *bkLoginAuthClient) GetLoginCredentialFromCookies(r *http.Request) (*Log
 	return &LoginCredential{UID: uid.Value, Token: token.Value}, nil
 }
 
-// GetUserInfoByToken BK_LIGIN 统一登入服务 bk_ticket 统一鉴权
+// GetUserInfoByToken BK_LOGIN 统一登入服务 bk_ticket 统一鉴权
 func (b *bkLoginAuthClient) GetUserInfoByToken(ctx context.Context, host, uid, token string) (string, error) {
-	url := fmt.Sprintf("%s/user/is_login/", host)
+	url := fmt.Sprintf("%s/user/get_info/", host)
 	resp, err := components.GetClient().R().
 		SetContext(ctx).
 		SetQueryParam("bk_ticket", token).
@@ -80,7 +90,16 @@ func (b *bkLoginAuthClient) GetUserInfoByToken(ctx context.Context, host, uid, t
 		return "", fmt.Errorf("ret code %d != 0, body: %s", result.Code, resp.Body())
 	}
 
-	return uid, nil
+	username := result.Data.Username
+	if username == "" {
+		return "", fmt.Errorf("username not found in login user info resp, cannot verify ticket owner, body: %s", resp.Body())
+	}
+
+	if uid != "" && !strings.EqualFold(strings.TrimSpace(uid), username) {
+		return "", fmt.Errorf("%w: bk_uid mismatches the ticket owner", errf.ErrPermissionDenied)
+	}
+
+	return username, nil
 }
 
 // BuildLoginRedirectURL 登入跳转URL

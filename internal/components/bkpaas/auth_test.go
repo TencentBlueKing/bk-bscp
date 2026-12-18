@@ -14,6 +14,7 @@ package bkpaas
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"github.com/TencentBlueKing/bk-bscp/internal/components"
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/constant"
+	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/errf"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -32,26 +34,64 @@ func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
 }
 
-func TestGetUserInfoByToken(t *testing.T) {
+// loginUserInfoPath 登入服务查询票据归属的接口路径，需与 GetUserInfoByToken 实现保持一致
+const loginUserInfoPath = "/user/get_info/"
+
+// mockIsLogin 模拟 bk_login 统一登入服务的用户信息接口返回
+func mockIsLogin(t *testing.T, body string) {
+	t.Helper()
+
 	restyClient := components.GetClient()
 	oldTransport := restyClient.GetClient().Transport
 	restyClient.SetTransport(roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		require.Equal(t, http.MethodGet, r.Method)
-		require.Equal(t, "/user/is_login/", r.URL.Path)
+		require.Equal(t, loginUserInfoPath, r.URL.Path)
 		require.Equal(t, "test-ticket", r.URL.Query().Get("bk_ticket"))
 
 		return &http.Response{
 			StatusCode: http.StatusOK,
 			Header:     make(http.Header),
-			Body:       io.NopCloser(strings.NewReader(`{"ret":0,"msg":"ok"}`)),
+			Body:       io.NopCloser(strings.NewReader(body)),
 		}, nil
 	}))
-	defer restyClient.SetTransport(oldTransport)
+	t.Cleanup(func() { restyClient.SetTransport(oldTransport) })
+}
+
+// TestGetUserInfoByTokenUsesLoginRespUsername 身份必须以登入服务返回的用户名为准，而不是回显客户端 bk_uid
+// 响应体取自真实 /user/is_login/ 返回样例
+func TestGetUserInfoByTokenUsesLoginRespUsername(t *testing.T) {
+	mockIsLogin(t, `{"ret":0,"msg":"ok","data":{"username":"ticket_user"}}`)
 
 	client := NewAuthLoginClient(&cc.LoginAuthSettings{Provider: BKLoginProvider})
-	username, err := client.GetUserInfoByToken(context.Background(), "https://bklogin.example.com", "dummyUser", "test-ticket")
+	username, err := client.GetUserInfoByToken(context.Background(), "https://bklogin.example.com",
+		"Ticket_User", "test-ticket")
 	require.NoError(t, err)
-	require.Equal(t, "dummyUser", username)
+	// 返回值来自响应，而不是请求中携带的 uid 大小写形式
+	require.Equal(t, "ticket_user", username)
+}
+
+// TestGetUserInfoByTokenRejectsMismatchedBkUID 合法票据 + 篡改的 bk_uid 不允许冒充他人身份
+func TestGetUserInfoByTokenRejectsMismatchedBkUID(t *testing.T) {
+	mockIsLogin(t, `{"ret":0,"msg":"ok","data":{"username":"admin"}}`)
+
+	client := NewAuthLoginClient(&cc.LoginAuthSettings{Provider: BKLoginProvider})
+	username, err := client.GetUserInfoByToken(context.Background(), "https://bklogin.example.com",
+		"victim", "test-ticket")
+	require.Error(t, err)
+	require.True(t, errors.Is(err, errf.ErrPermissionDenied))
+	require.Empty(t, username)
+}
+
+// TestGetUserInfoByTokenFailsClosedWithoutUsername 拿不到票据归属时 Fail-Closed，禁止回退到客户端 uid
+func TestGetUserInfoByTokenFailsClosedWithoutUsername(t *testing.T) {
+	mockIsLogin(t, `{"ret":0,"msg":"ok"}`)
+
+	client := NewAuthLoginClient(&cc.LoginAuthSettings{Provider: BKLoginProvider})
+	username, err := client.GetUserInfoByToken(context.Background(), "https://bklogin.example.com",
+		"dummyUser", "test-ticket")
+	require.Error(t, err)
+	require.Empty(t, username)
+	require.False(t, errors.Is(err, errf.ErrPermissionDenied))
 }
 
 func TestGetTenantUserInfoByTokenUsesUserInfoEndpoint(t *testing.T) {

@@ -17441,7 +17441,7 @@
     },
     "/api/v1/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approve": {
       "post": {
-        "summary": "审批同步，其中v2版本中itsm也是复用这个接口进行回调",
+        "summary": "人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调",
         "operationId": "Config_Approve",
         "responses": {
           "200": {
@@ -17495,7 +17495,7 @@
     },
     "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/approve": {
       "post": {
-        "summary": "审批同步，其中v2版本中itsm也是复用这个接口进行回调",
+        "summary": "人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调",
         "operationId": "Config_Approve2",
         "responses": {
           "200": {
@@ -17565,7 +17565,7 @@
     },
     "/api/v1/inner/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approve": {
       "post": {
-        "summary": "审批同步，其中v2版本中itsm也是复用这个接口进行回调",
+        "summary": "人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调",
         "operationId": "Config_Approve3",
         "responses": {
           "200": {
@@ -17619,7 +17619,7 @@
     },
     "/api/v1/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approval_callback": {
       "post": {
-        "summary": "itsm v4 回调接口",
+        "summary": "ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认",
         "operationId": "Config_ApprovalCallback",
         "responses": {
           "200": {
@@ -17676,7 +17676,7 @@
     },
     "/api/v1/config/biz/{bizId}/projects/{projectId}/envs/{envId}/apps/{appId}/releases/{releaseId}/approval_callback": {
       "post": {
-        "summary": "itsm v4 回调接口",
+        "summary": "ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认",
         "operationId": "Config_ApprovalCallback2",
         "responses": {
           "200": {
@@ -17712,6 +17712,63 @@
           {
             "name": "envId",
             "description": "环境ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "appId",
+            "description": "服务ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "releaseId",
+            "description": "服务版本ID",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ConfigApprovalCallbackBody"
+            }
+          }
+        ],
+        "tags": [
+          "Config"
+        ]
+      }
+    },
+    "/api/v1/inner/config/biz_id/{bizId}/app_id/{appId}/release_id/{releaseId}/approval_callback": {
+      "post": {
+        "summary": "ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认",
+        "operationId": "Config_ApprovalCallback3",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/pbcsApprovalCallbackResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "bizId",
+            "description": "业务ID",
             "in": "path",
             "required": true,
             "type": "integer",
@@ -26369,6 +26426,16 @@
         },
         "ticket": {
           "$ref": "#/definitions/pbreleaseTicket"
+        },
+        "projectId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "项目ID"
+        },
+        "envId": {
+          "type": "integer",
+          "format": "int64",
+          "description": "环境ID"
         }
       },
       "title": "ApprovalCallbackReq itsm v4回调请求"

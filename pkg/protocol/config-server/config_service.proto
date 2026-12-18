@@ -1608,7 +1608,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
     };
   }
 
-  // 审批同步，其中v2版本中itsm也是复用这个接口进行回调
+  // 人工审批接口：通过/驳回/撤回/上线均由页面或 API 发起，ITSM 审批结论统一走 ApprovalCallback 回调
   rpc Approve(ApproveReq) returns (ApproveResp) {
     option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
@@ -1625,7 +1625,7 @@ option (google.api.method_visibility).restriction = "INTERNAL";
     };
   }
 
-  // itsm v4 回调接口
+  // ITSM 审批回调接口，v2 与 v4 共用：调用方只能给出工单号，审批结论由服务端回查 ITSM 确认
   rpc ApprovalCallback(ApprovalCallbackReq) returns (ApprovalCallbackResp) {
     option (google.api.method_visibility).restriction = "INTERNAL,BKAPIGW";
     option (google.api.http) = {
@@ -1633,6 +1633,10 @@ option (google.api.method_visibility).restriction = "INTERNAL";
       body: "*"
       additional_bindings {
         post: "/api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/approval_callback"
+        body: "*"
+      }
+      additional_bindings {
+        post: "/api/v1/inner/config/biz_id/{biz_id}/app_id/{app_id}/release_id/{release_id}/approval_callback"
         body: "*"
       }
     };

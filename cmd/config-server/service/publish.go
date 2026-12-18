@@ -223,15 +223,20 @@ func (s *Service) Approve(ctx context.Context, req *pbcs.ApproveReq) (*pbcs.Appr
 
 	grpcKit := kit.FromGrpcContext(ctx)
 
-	// 审批通过和驳回无需权限
-	// 撤销和上线使用上线版本权限
+	// 审批通过和驳回只要求调用方对目标业务有访问资格，审批人身份由 data-service 按审批人队列校验；
+	// 撤销和上线使用上线版本权限。
+	res := []*meta.ResourceAttribute{
+		{
+			Basic: meta.Basic{Type: meta.Biz, Action: meta.FindBusinessResource},
+			BizID: req.BizId,
+		},
+	}
 	if req.PublishStatus == string(table.RevokedPublish) || req.PublishStatus == string(table.AlreadyPublish) {
-		res := meta.AppAuthResources(req.BizId, grpcKit.ResolvedProjectID(req.ProjectId),
+		res = meta.AppAuthResources(req.BizId, grpcKit.ResolvedProjectID(req.ProjectId),
 			grpcKit.ResolvedEnvID(req.EnvId), req.AppId, meta.Publish)
-		err := s.authorizer.Authorize(grpcKit, res...)
-		if err != nil {
-			return nil, err
-		}
+	}
+	if err := s.authorizer.Authorize(grpcKit, res...); err != nil {
+		return nil, err
 	}
 
 	r := &pbds.ApproveReq{
