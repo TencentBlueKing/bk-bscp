@@ -1272,6 +1272,7 @@ message DeleteTmplsFromTmplSetsReq {
 
 message ListTemplatesByIDsReq {
   repeated uint32 ids = 1;
+  uint32 biz_id = 2;
 }
 
 message ListTemplatesByIDsResp {
@@ -1434,6 +1435,7 @@ message DeleteTemplateRevisionReq {
 
 message ListTemplateRevisionsByIDsReq {
   repeated uint32 ids = 1;
+  uint32 biz_id = 2;
 }
 
 message ListTemplateRevisionsByIDsResp {

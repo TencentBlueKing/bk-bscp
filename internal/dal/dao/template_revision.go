@@ -42,9 +42,9 @@ type TemplateRevision interface {
 	// GetByUniqueKey get template revision by unique key.
 	GetByUniqueKey(kit *kit.Kit, bizID, templateID uint32, revisionName string) (*table.TemplateRevision, error)
 	// ListByIDs list template revisions by template revision ids.
-	ListByIDs(kit *kit.Kit, ids []uint32) ([]*table.TemplateRevision, error)
+	ListByIDs(kit *kit.Kit, bizID uint32, ids []uint32) ([]*table.TemplateRevision, error)
 	// ListByIDsWithTx list template revisions by template revision ids with transaction.
-	ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, ids []uint32) ([]*table.TemplateRevision, error)
+	ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32, ids []uint32) ([]*table.TemplateRevision, error)
 	// ListByTemplateIDs list template revisions by template ids.
 	ListByTemplateIDs(kit *kit.Kit, bizID uint32, templateIDs []uint32) ([]*table.TemplateRevision, error)
 	// ListByTemplateIDsWithTx list template revisions by template ids with transaction.
@@ -427,18 +427,19 @@ func (dao *templateRevisionDao) GetByUniqueKey(kit *kit.Kit, bizID, templateID u
 }
 
 // ListByIDs list template revisions by template revision ids.
-func (dao *templateRevisionDao) ListByIDs(kit *kit.Kit, ids []uint32) ([]*table.TemplateRevision, error) {
+func (dao *templateRevisionDao) ListByIDs(kit *kit.Kit, bizID uint32, ids []uint32) (
+	[]*table.TemplateRevision, error) {
 	m := dao.genQ.TemplateRevision
 	q := dao.genQ.TemplateRevision.WithContext(kit.Ctx)
-	return q.Where(m.ID.In(ids...)).Find()
+	return q.Where(m.BizID.Eq(bizID), m.ID.In(ids...)).Find()
 }
 
 // ListByIDsWithTx list template revisions by template revision ids with transaction.
-func (dao *templateRevisionDao) ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, ids []uint32) (
+func (dao *templateRevisionDao) ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32, ids []uint32) (
 	[]*table.TemplateRevision, error) {
 	m := tx.TemplateRevision
 	q := tx.TemplateRevision.WithContext(kit.Ctx)
-	return q.Where(m.ID.In(ids...)).Find()
+	return q.Where(m.BizID.Eq(bizID), m.ID.In(ids...)).Find()
 }
 
 // ListByTemplateIDs list template revisions by template ids.
@@ -472,7 +473,7 @@ func (dao *templateRevisionDao) validateAttachmentExist(kit *kit.Kit, am *table.
 	m := dao.genQ.Template
 	q := dao.genQ.Template.WithContext(kit.Ctx)
 
-	if _, err := q.Where(m.ID.Eq(am.TemplateID)).Take(); err != nil {
+	if _, err := q.Where(m.BizID.Eq(am.BizID), m.ID.Eq(am.TemplateID)).Take(); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return fmt.Errorf("template revision attached template %d is not exist", am.TemplateID)
 		}

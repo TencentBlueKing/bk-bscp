@@ -175,7 +175,8 @@ func (s *Service) ListTemplateRevisionsByIDs(ctx context.Context, req *pbcs.List
 	}
 
 	r := &pbds.ListTemplateRevisionsByIDsReq{
-		Ids: req.Ids,
+		Ids:   req.Ids,
+		BizId: req.BizId,
 	}
 
 	rp, err := s.client.DS.ListTemplateRevisionsByIDs(grpcKit.RpcCtx(), r)

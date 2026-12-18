@@ -56,9 +56,9 @@ type Template interface {
 	// LockByIDWithTx lock one template row with transaction, used to serialize the saves of one template.
 	LockByIDWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID, templateID uint32) (*table.Template, error)
 	// ListByIDs list templates by template ids.
-	ListByIDs(kit *kit.Kit, ids []uint32) ([]*table.Template, error)
+	ListByIDs(kit *kit.Kit, bizID uint32, ids []uint32) ([]*table.Template, error)
 	// ListByIDsWithTx list templates by template ids with transaction.
-	ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, ids []uint32) ([]*table.Template, error)
+	ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32, ids []uint32) ([]*table.Template, error)
 	// ListAllIDs list all template ids.
 	ListAllIDs(kit *kit.Kit, bizID, templateSpaceID uint32) ([]uint32, error)
 	// BatchCreateWithTx batch create template instances with transaction.
@@ -539,10 +539,10 @@ func (dao *templateDao) GetByID(kit *kit.Kit, bizID, templateID uint32) (*table.
 }
 
 // ListByIDs list templates by template ids.
-func (dao *templateDao) ListByIDs(kit *kit.Kit, ids []uint32) ([]*table.Template, error) {
+func (dao *templateDao) ListByIDs(kit *kit.Kit, bizID uint32, ids []uint32) ([]*table.Template, error) {
 	m := dao.genQ.Template
 	q := dao.genQ.Template.WithContext(kit.Ctx)
-	result, err := q.Where(m.ID.In(ids...)).
+	result, err := q.Where(m.BizID.Eq(bizID), m.ID.In(ids...)).
 		Order(utils.NewCustomExpr("CASE WHEN RIGHT(path, 1) = '/' THEN CONCAT(path,`name`) "+
 			"ELSE CONCAT_WS('/', path, `name`) END", nil)).Find()
 	if err != nil {
@@ -553,10 +553,11 @@ func (dao *templateDao) ListByIDs(kit *kit.Kit, ids []uint32) ([]*table.Template
 }
 
 // ListByIDsWithTx list templates by template ids with transaction.
-func (dao *templateDao) ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, ids []uint32) ([]*table.Template, error) {
+func (dao *templateDao) ListByIDsWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID uint32,
+	ids []uint32) ([]*table.Template, error) {
 	m := tx.Template
 	q := tx.Template.WithContext(kit.Ctx)
-	result, err := q.Where(m.ID.In(ids...)).Find()
+	result, err := q.Where(m.BizID.Eq(bizID), m.ID.In(ids...)).Find()
 	if err != nil {
 		return nil, err
 	}
@@ -584,7 +585,7 @@ func (dao *templateDao) validateAttachmentExist(kit *kit.Kit, am *table.Template
 	m := dao.genQ.TemplateSpace
 	q := dao.genQ.TemplateSpace.WithContext(kit.Ctx)
 
-	if _, err := q.Where(m.ID.Eq(am.TemplateSpaceID)).Take(); err != nil {
+	if _, err := q.Where(m.BizID.Eq(am.BizID), m.ID.Eq(am.TemplateSpaceID)).Take(); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return fmt.Errorf("template attached template space %d is not exist", am.TemplateSpaceID)
 		}

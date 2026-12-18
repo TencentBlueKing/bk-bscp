@@ -116,7 +116,7 @@ func (s *Service) ListConfigTemplate(ctx context.Context, req *pbds.ListConfigTe
 		releasedMap[inst.Attachment.ConfigTemplateID] = true
 	}
 
-	templates, err := s.dao.Template().ListByIDs(grpcKit, templateIDs)
+	templates, err := s.dao.Template().ListByIDs(grpcKit, req.GetBizId(), templateIDs)
 	if err != nil {
 		return nil, errf.Errorf(errf.DBOpFailed, "%s",
 			i18n.T(grpcKit, "list templates by IDs failed, err: %v", err))

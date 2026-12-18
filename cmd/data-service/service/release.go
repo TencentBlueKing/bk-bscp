@@ -1121,7 +1121,7 @@ func (s *Service) checkNonTmpAndTmpConflicts(kit *kit.Kit, bizID, appID uint32,
 		// 累加数量
 		totalQuantity += len(v.TemplateRevisions)
 		// 如有绑定，根据绑定的模板ID查询模板文件
-		templates, err := s.dao.Template().ListByIDs(kit, templateIDs)
+		templates, err := s.dao.Template().ListByIDs(kit, bizID, templateIDs)
 		if err != nil {
 			logs.Errorf("get template file failed, err: %v, rid: %s", err, kit.Rid)
 			return totalQuantity, conflictNums, conflictPaths, errf.Newf(errf.DBOpFailed,

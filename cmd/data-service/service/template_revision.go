@@ -171,11 +171,11 @@ func (s *Service) ListTemplateRevisionsByIDs(ctx context.Context, req *pbds.List
 	ListTemplateRevisionsByIDsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTmplRevisionsExist(kt, req.Ids); err != nil {
+	if err := s.dao.Validator().ValidateTmplRevisionsExist(kt, req.BizId, req.Ids); err != nil {
 		return nil, err
 	}
 
-	details, err := s.dao.TemplateRevision().ListByIDs(kt, req.Ids)
+	details, err := s.dao.TemplateRevision().ListByIDs(kt, req.BizId, req.Ids)
 	if err != nil {
 		logs.Errorf("list template revisions failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -192,7 +192,7 @@ func (s *Service) ListTmplRevisionNamesByTmplIDs(ctx context.Context, req *pbds.
 	*pbds.ListTmplRevisionNamesByTmplIDsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTemplatesExist(kt, req.TemplateIds); err != nil {
+	if err := s.dao.Validator().ValidateTemplatesExist(kt, req.BizId, req.TemplateIds); err != nil {
 		return nil, err
 	}
 
@@ -226,7 +226,7 @@ func (s *Service) ListTmplRevisionNamesByTmplIDs(ctx context.Context, req *pbds.
 			})
 	}
 
-	tmpls, err := s.dao.Template().ListByIDs(kt, req.TemplateIds)
+	tmpls, err := s.dao.Template().ListByIDs(kt, req.BizId, req.TemplateIds)
 	if err != nil {
 		logs.Errorf("list template sets of biz failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err

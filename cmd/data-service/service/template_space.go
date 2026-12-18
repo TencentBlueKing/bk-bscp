@@ -109,7 +109,7 @@ func (s *Service) DeleteTemplateSpace(ctx context.Context,
 
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTmplSpaceNoSubRes(kt, req.Id); err != nil {
+	if err := s.dao.Validator().ValidateTmplSpaceNoSubRes(kt, req.Attachment.BizId, req.Id); err != nil {
 		return nil, err
 	}
 
@@ -160,7 +160,7 @@ func (s *Service) ListTmplSpacesByIDs(ctx context.Context, req *pbds.ListTmplSpa
 	ListTmplSpacesByIDsResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
-	if err := s.dao.Validator().ValidateTmplSpacesExist(kt, req.Ids); err != nil {
+	if err := s.dao.Validator().ValidateTmplSpacesExist(kt, req.BizId, req.Ids); err != nil {
 		return nil, err
 	}
 

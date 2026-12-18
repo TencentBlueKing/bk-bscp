@@ -222,7 +222,7 @@ func (s *Service) ListAppBoundTmplRevisions(ctx context.Context,
 	}
 
 	// get template set details
-	if tmplSets, err = s.dao.TemplateSet().ListByIDs(kt, atb[0].Spec.TemplateSetIDs); err != nil {
+	if tmplSets, err = s.dao.TemplateSet().ListByIDs(kt, req.BizId, atb[0].Spec.TemplateSetIDs); err != nil {
 		logs.Errorf("list app bound template revisions failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
 	}
@@ -231,7 +231,7 @@ func (s *Service) ListAppBoundTmplRevisions(ctx context.Context,
 	}
 
 	// get template details
-	if tmpls, err = s.dao.Template().ListByIDs(kt, atb[0].Spec.TemplateIDs); err != nil {
+	if tmpls, err = s.dao.Template().ListByIDs(kt, req.BizId, atb[0].Spec.TemplateIDs); err != nil {
 		logs.Errorf("list app bound template revisions failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
 	}
@@ -240,7 +240,7 @@ func (s *Service) ListAppBoundTmplRevisions(ctx context.Context,
 	}
 
 	// get template revision details
-	tmplRevisions, err = s.dao.TemplateRevision().ListByIDs(kt, atb[0].Spec.TemplateRevisionIDs)
+	tmplRevisions, err = s.dao.TemplateRevision().ListByIDs(kt, req.BizId, atb[0].Spec.TemplateRevisionIDs)
 	if err != nil {
 		logs.Errorf("list app bound template revisions failed err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -549,16 +549,17 @@ func (s *Service) CheckAppTemplateBinding(ctx context.Context, req *pbds.CheckAp
 // getConflictsOfATB get conflicts of app template binding.
 func (s *Service) getConflictsOfATB(kt *kit.Kit, projectID uint32, atb *table.AppTemplateBinding) ([]*pbatb.Conflict, error) {
 	pbs := parseBindings(atb.Spec.Bindings)
+	bizID := atb.Attachment.BizID
 
-	if err := s.fillUnspecifiedTemplates(kt, projectID, pbs); err != nil {
+	if err := s.fillUnspecifiedTemplates(kt, bizID, projectID, pbs); err != nil {
 		return nil, err
 	}
 
 	if repeated := tools.SliceRepeatedElements(pbs.TemplateIDs); len(repeated) > 0 {
-		return s.getConflictDetailsOfATB(kt, pbs, repeated)
+		return s.getConflictDetailsOfATB(kt, bizID, pbs, repeated)
 	}
 
-	tmplRevisions, err := s.dao.TemplateRevision().ListByIDs(kt, pbs.TemplateRevisionIDs)
+	tmplRevisions, err := s.dao.TemplateRevision().ListByIDs(kt, bizID, pbs.TemplateRevisionIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -569,17 +570,17 @@ func (s *Service) getConflictsOfATB(kt *kit.Kit, projectID uint32, atb *table.Ap
 		return nil, err
 	}
 
-	return s.getConflictDetailsOfATB(kt, pbs, duplicated)
+	return s.getConflictDetailsOfATB(kt, bizID, pbs, duplicated)
 }
 
-func (s *Service) getConflictDetailsOfATB(kt *kit.Kit, pbs *parsedBindings, tmplIDs []uint32) ([]*pbatb.Conflict,
-	error) {
+func (s *Service) getConflictDetailsOfATB(kt *kit.Kit, bizID uint32, pbs *parsedBindings,
+	tmplIDs []uint32) ([]*pbatb.Conflict, error) {
 	if len(tmplIDs) == 0 {
 		return []*pbatb.Conflict{}, nil
 	}
 
 	// get template set details
-	tmplSets, err := s.dao.TemplateSet().ListByIDs(kt, pbs.TemplateSetIDs)
+	tmplSets, err := s.dao.TemplateSet().ListByIDs(kt, bizID, pbs.TemplateSetIDs)
 	if err != nil {
 		logs.Errorf("list template set details by ids failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -590,7 +591,7 @@ func (s *Service) getConflictDetailsOfATB(kt *kit.Kit, pbs *parsedBindings, tmpl
 	}
 
 	// get template details
-	tmpls, err := s.dao.Template().ListByIDs(kt, tmplIDs)
+	tmpls, err := s.dao.Template().ListByIDs(kt, bizID, tmplIDs)
 	if err != nil {
 		logs.Errorf("list template details by ids failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -651,12 +652,12 @@ func (s *Service) CascadeUpdateATB(kt *kit.Kit, tx *gen.QueryTx, atb *table.AppT
 // genFinalATBForCascade generate the final app template binding for cascade update operation.
 // 因为服务是引用套餐下的所有模版，主要关注套餐变化，对于模版和模版版本相关操作，基于原有atb重新生成即可（包括更新latest版本）
 func (s *Service) genFinalATBForCascade(kt *kit.Kit, tx *gen.QueryTx, atb *table.AppTemplateBinding) error {
-	pbs, err := s.getPBSForCascade(kt, tx, atb.Spec.Bindings)
+	pbs, err := s.getPBSForCascade(kt, tx, atb.Attachment.BizID, atb.Spec.Bindings)
 	if err != nil {
 		return err
 	}
 
-	tmplRevisions, err := s.dao.TemplateRevision().ListByIDsWithTx(kt, tx, pbs.TemplateRevisionIDs)
+	tmplRevisions, err := s.dao.TemplateRevision().ListByIDsWithTx(kt, tx, atb.Attachment.BizID, pbs.TemplateRevisionIDs)
 	if err != nil {
 		return err
 	}
@@ -673,8 +674,8 @@ func (s *Service) genFinalATBForCascade(kt *kit.Kit, tx *gen.QueryTx, atb *table
 }
 
 // getPBSForCascade get parsed bindings for cascade update operation.
-func (s *Service) getPBSForCascade(kt *kit.Kit, tx *gen.QueryTx, bindings []*table.TemplateBinding) (*parsedBindings,
-	error) {
+func (s *Service) getPBSForCascade(kt *kit.Kit, tx *gen.QueryTx, bizID uint32,
+	bindings []*table.TemplateBinding) (*parsedBindings, error) {
 	pbs := new(parsedBindings)
 	if len(bindings) == 0 {
 		return pbs, nil
@@ -701,7 +702,7 @@ func (s *Service) getPBSForCascade(kt *kit.Kit, tx *gen.QueryTx, bindings []*tab
 	}
 
 	// get all the templates of the template set
-	templateSets, err := s.dao.TemplateSet().ListByIDsWithTx(kt, tx, pbs.TemplateSetIDs)
+	templateSets, err := s.dao.TemplateSet().ListByIDsWithTx(kt, tx, bizID, pbs.TemplateSetIDs)
 	if err != nil {
 		logs.Errorf("list template set by ids failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, err
@@ -728,7 +729,7 @@ func (s *Service) getPBSForCascade(kt *kit.Kit, tx *gen.QueryTx, bindings []*tab
 	}
 
 	// get all latest revisions of latest templates
-	latestTmplRevisions, err := s.dao.TemplateRevision().ListByTemplateIDsWithTx(kt, tx, kt.BizID,
+	latestTmplRevisions, err := s.dao.TemplateRevision().ListByTemplateIDsWithTx(kt, tx, bizID,
 		pbs.LatestTemplateIDs)
 	if err != nil {
 		logs.Errorf("list template revision names by template ids failed, err: %v, rid: %s", err, kt.Rid)
@@ -766,19 +767,20 @@ func (s *Service) getPBSForCascade(kt *kit.Kit, tx *gen.QueryTx, bindings []*tab
 // genFinalATB generate the final app template binding.
 func (s *Service) genFinalATB(kt *kit.Kit, projectID uint32, atb *table.AppTemplateBinding) error {
 	pbs := parseBindings(atb.Spec.Bindings)
+	bizID := atb.Attachment.BizID
 
-	if err := s.validateATBUpsert(kt, pbs); err != nil {
+	if err := s.validateATBUpsert(kt, bizID, pbs); err != nil {
 		return err
 	}
 
-	if err := s.fillUnspecifiedTemplates(kt, projectID, pbs); err != nil {
+	if err := s.fillUnspecifiedTemplates(kt, bizID, projectID, pbs); err != nil {
 		return err
 	}
 
-	if err := s.dao.Validator().ValidateTmplRevisionsExist(kt, pbs.TemplateRevisionIDs); err != nil {
+	if err := s.dao.Validator().ValidateTmplRevisionsExist(kt, bizID, pbs.TemplateRevisionIDs); err != nil {
 		return err
 	}
-	tmplRevisions, err := s.dao.TemplateRevision().ListByIDs(kt, pbs.TemplateRevisionIDs)
+	tmplRevisions, err := s.dao.TemplateRevision().ListByIDs(kt, bizID, pbs.TemplateRevisionIDs)
 	if err != nil {
 		return err
 	}
@@ -806,7 +808,7 @@ func (s *Service) ValidateAppTemplateBindingUniqueKey(kt *kit.Kit, bizID, appID 
 		return nil
 	}
 
-	templateRevisions, err := s.dao.TemplateRevision().ListByIDs(kt, details[0].Spec.TemplateRevisionIDs)
+	templateRevisions, err := s.dao.TemplateRevision().ListByIDs(kt, bizID, details[0].Spec.TemplateRevisionIDs)
 	if err != nil {
 		logs.Errorf("validate app template binding unique key failed, err: %v, rid: %s", err, kt.Rid)
 		return err
@@ -891,7 +893,7 @@ func parseBindings(bindings []*table.TemplateBinding) *parsedBindings {
 }
 
 // fillUnspecifiedTemplates update the pbs's unspecified templates and revisions
-func (s *Service) fillUnspecifiedTemplates(kt *kit.Kit, projectID uint32, pbs *parsedBindings) error {
+func (s *Service) fillUnspecifiedTemplates(kt *kit.Kit, bizID, projectID uint32, pbs *parsedBindings) error {
 	for i := range pbs.TemplateBindings {
 		b := pbs.TemplateBindings[i]
 		var templateIDs []uint32
@@ -899,15 +901,18 @@ func (s *Service) fillUnspecifiedTemplates(kt *kit.Kit, projectID uint32, pbs *p
 			templateIDs = append(templateIDs, r.TemplateID)
 		}
 
-		if err := s.dao.Validator().ValidateTmplsBelongToTmplSet(kt, templateIDs, b.TemplateSetID); err != nil {
+		if err := s.dao.Validator().ValidateTmplsBelongToTmplSet(kt, bizID, templateIDs, b.TemplateSetID); err != nil {
 			return err
 		}
 
 		// get all the templates belong to the template set, then get the unspecified templates
-		templateSets, err := s.dao.TemplateSet().ListByIDs(kt, []uint32{b.TemplateSetID})
+		templateSets, err := s.dao.TemplateSet().ListByIDs(kt, bizID, []uint32{b.TemplateSetID})
 		if err != nil {
 			logs.Errorf("fill unspecified templates failed, err: %v, rid: %s", err, kt.Rid)
 			return err
+		}
+		if len(templateSets) != 1 {
+			return errf.Errorf(errf.InvalidRequest, i18n.T(kt, "template set id %d is not exist", b.TemplateSetID))
 		}
 		unspecified := tools.SliceDiff(templateSets[0].Spec.TemplateIDs, templateIDs)
 
@@ -918,7 +923,7 @@ func (s *Service) fillUnspecifiedTemplates(kt *kit.Kit, projectID uint32, pbs *p
 			templateRevisions, err := s.ListTmplRevisionNamesByTmplIDs(
 				kt.Ctx,
 				&pbds.ListTmplRevisionNamesByTmplIDsReq{
-					BizId:       kt.BizID,
+					BizId:       bizID,
 					TemplateIds: unspecified,
 					ProjectId:   projectID,
 				})
@@ -955,12 +960,12 @@ type parsedBindings struct {
 }
 
 // validateUpsert validate for create or update operation of app template binding
-func (s *Service) validateATBUpsert(kt *kit.Kit, b *parsedBindings) error {
-	if err := s.dao.Validator().ValidateTmplSetsExist(kt, b.TemplateSetIDs); err != nil {
+func (s *Service) validateATBUpsert(kt *kit.Kit, bizID uint32, b *parsedBindings) error {
+	if err := s.dao.Validator().ValidateTmplSetsExist(kt, bizID, b.TemplateSetIDs); err != nil {
 		return err
 	}
 
-	if err := s.validateATBLatestRevisions(kt, b); err != nil {
+	if err := s.validateATBLatestRevisions(kt, bizID, b); err != nil {
 		return err
 	}
 
@@ -968,7 +973,7 @@ func (s *Service) validateATBUpsert(kt *kit.Kit, b *parsedBindings) error {
 }
 
 // validateATBLatestRevisions validate whether the latest revisions specified by user is latest
-func (s *Service) validateATBLatestRevisions(kt *kit.Kit, b *parsedBindings) error {
+func (s *Service) validateATBLatestRevisions(kt *kit.Kit, bizID uint32, b *parsedBindings) error {
 	if len(b.TemplateIDs) == 0 {
 		return nil
 	}
@@ -977,7 +982,7 @@ func (s *Service) validateATBLatestRevisions(kt *kit.Kit, b *parsedBindings) err
 	templateRevisions, err := s.ListTmplRevisionNamesByTmplIDs(
 		kt.Ctx,
 		&pbds.ListTmplRevisionNamesByTmplIDsReq{
-			BizId:       kt.BizID,
+			BizId:       bizID,
 			TemplateIds: b.TemplateIDs,
 		})
 	if err != nil {
@@ -1091,7 +1096,7 @@ func (s *Service) ImportFromTemplateSetToApp(ctx context.Context, req *pbds.Impo
 		})
 	}
 
-	templateSets, err := s.dao.TemplateSet().ListByIDs(kit, templateSetIds)
+	templateSets, err := s.dao.TemplateSet().ListByIDs(kit, req.BizId, templateSetIds)
 	if err != nil {
 		return nil, errf.Errorf(errf.DBOpFailed,
 			i18n.T(kit, "list template sets by template set ids failed, err: %v", err))
@@ -1108,7 +1113,8 @@ func (s *Service) ImportFromTemplateSetToApp(ctx context.Context, req *pbds.Impo
 	}
 
 	// 3. 验证模板文件和模板版本数据
-	if err := s.verifyTemplateSetAndRevisions(kit, validatedTemplateSetNames, req.GetBindings()); err != nil {
+	if err := s.verifyTemplateSetAndRevisions(kit, req.BizId, validatedTemplateSetNames,
+		req.GetBindings()); err != nil {
 		return nil, err
 	}
 
@@ -1205,7 +1211,8 @@ func (s *Service) verifyTemplateSets(kit *kit.Kit, templateSets []*table.Templat
 // 验证模板配置是否存在
 // 验证模板版本是否存在
 // 验证待提交latest版本是不是latest的
-func (s *Service) verifyTemplateSetAndRevisions(kit *kit.Kit, validatedTemplateSetNames map[uint32]string,
+func (s *Service) verifyTemplateSetAndRevisions(kit *kit.Kit, bizID uint32,
+	validatedTemplateSetNames map[uint32]string,
 	bindings []*pbds.ImportFromTemplateSetToAppReq_Binding) error {
 
 	// 模板套餐下的模板配置id 和 模板配置下的模板版本id
@@ -1234,7 +1241,7 @@ func (s *Service) verifyTemplateSetAndRevisions(kit *kit.Kit, validatedTemplateS
 
 	// 获取指定的模板配置
 	existsTemplateIds := map[uint32]bool{}
-	templates, err := s.dao.Template().ListByIDs(kit, templateIds)
+	templates, err := s.dao.Template().ListByIDs(kit, bizID, templateIds)
 	if err != nil {
 		return errf.Errorf(errf.DBOpFailed, i18n.T(kit, "list templates of template set failed, err: %v", err))
 	}
@@ -1254,7 +1261,7 @@ func (s *Service) verifyTemplateSetAndRevisions(kit *kit.Kit, validatedTemplateS
 
 	// 获取指定的模板版本
 	existsRevisionsIds := map[uint32]bool{}
-	revisions, err := s.dao.TemplateRevision().ListByIDs(kit, templateRevisionIds)
+	revisions, err := s.dao.TemplateRevision().ListByIDs(kit, bizID, templateRevisionIds)
 	if err != nil {
 		return errf.Errorf(errf.DBOpFailed, i18n.T(kit, "list template revisions failed, err: %v", err))
 	}
