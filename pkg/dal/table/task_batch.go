@@ -30,6 +30,18 @@ type TaskAction string
 // TaskBatchStatus task batch status
 type TaskBatchStatus string
 
+// IsProcessOperate 判断任务动作是否属于进程操作类动作。
+func (t TaskAction) IsProcessOperate() bool {
+	switch t {
+	case TaskActionStart, TaskActionStop, TaskActionQueryStatus, TaskActionRegister,
+		TaskActionUnregister, TaskActionRestart, TaskActionReload, TaskActionKill,
+		TaskActionUpdateRegister, TaskActionDelete:
+		return true
+	default:
+		return false
+	}
+}
+
 const (
 	// TaskObjectProcess 任务对象：进程
 	TaskObjectProcess TaskObject = "process"

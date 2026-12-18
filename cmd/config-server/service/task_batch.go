@@ -16,7 +16,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/TencentBlueKing/bk-bscp/internal/criteria/constant"
+	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/errf"
+	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 	"github.com/TencentBlueKing/bk-bscp/pkg/i18n"
 	"github.com/TencentBlueKing/bk-bscp/pkg/iam/meta"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
@@ -108,46 +109,41 @@ func (s *Service) GetTaskBatchDetail(ctx context.Context, req *pbcs.GetTaskBatch
 func (s *Service) RetryTasks(ctx context.Context, req *pbcs.RetryTasksReq) (*pbcs.RetryTasksResp, error) {
 	grpcKit := kit.FromGrpcContext(ctx)
 
-	res := []*meta.ResourceAttribute{
-		{Basic: meta.Basic{Type: meta.Biz, Action: meta.FindBusinessResource}, BizID: req.BizId},
+	// 鉴权动作必须来自服务端持久化的任务批次，不能使用请求声明的 task_action。
+	batchResp, err := s.client.DS.GetTaskBatchDetail(grpcKit.RpcCtx(), &pbds.GetTaskBatchDetailReq{
+		BizId:   req.GetBizId(),
+		BatchId: req.GetBatchId(),
+		Limit:   1,
+	})
+	if err != nil {
+		return nil, err
+	}
+	taskBatch := batchResp.GetTaskBatch()
+	if taskBatch == nil {
+		return nil, errf.Errorf(errf.RecordNotFound, "%s",
+			i18n.T(grpcKit, "task batch %d does not exist", req.GetBatchId()))
 	}
 
-	switch req.GetTaskAction() {
-	case constant.TaskActionConfigPublish:
-		res = append(res, &meta.ResourceAttribute{
-			Basic: meta.Basic{
-				Type:   meta.ProcConfigMgmt,
-				Action: meta.ReleaseConfig,
-			},
-			BizID: req.BizId,
-		})
-	case constant.TaskActionConfigGenerate:
-		res = append(res, &meta.ResourceAttribute{
-			Basic: meta.Basic{
-				Type:   meta.ProcConfigMgmt,
-				Action: meta.GenerateConfig,
-			},
-			BizID: req.BizId,
-		})
-	case constant.TaskActionProcessOperations:
-		res = append(res, &meta.ResourceAttribute{
-			Basic: meta.Basic{
-				Type:   meta.ProcConfigMgmt,
-				Action: meta.ProcessOperate,
-			},
-			BizID: req.BizId,
-		})
-	default:
+	authAction, ok := retryTaskAuthAction(taskBatch.GetTaskAction())
+	if !ok {
 		return nil, errors.New(i18n.T(grpcKit, "undefined task action"))
 	}
 
-	if err := s.authorizer.Authorize(grpcKit, res...); err != nil {
-		return nil, err
+	res := []*meta.ResourceAttribute{
+		{Basic: meta.Basic{Type: meta.Biz, Action: meta.FindBusinessResource}, BizID: req.BizId},
+		{
+			Basic: meta.Basic{Type: meta.ProcConfigMgmt, Action: authAction},
+			BizID: req.BizId,
+		},
+	}
+	if errA := s.authorizer.Authorize(grpcKit, res...); errA != nil {
+		return nil, errA
 	}
 
 	resp, err := s.client.DS.RetryTasks(grpcKit.RpcCtx(), &pbds.RetryTasksReq{
-		BizId:   req.GetBizId(),
-		BatchId: req.GetBatchId(),
+		BizId:      req.GetBizId(),
+		BatchId:    req.GetBatchId(),
+		TaskAction: req.GetTaskAction(),
 	})
 	if err != nil {
 		return nil, err
@@ -156,4 +152,19 @@ func (s *Service) RetryTasks(ctx context.Context, req *pbcs.RetryTasksReq) (*pbc
 	return &pbcs.RetryTasksResp{
 		RetryCount: resp.GetRetryCount(),
 	}, nil
+}
+
+// retryTaskAuthAction 根据任务批次持久化的任务动作解析鉴权动作。
+func retryTaskAuthAction(taskAction string) (meta.Action, bool) {
+	action := table.TaskAction(taskAction)
+	switch {
+	case action == table.TaskActionConfigCheck, action == table.TaskActionConfigPublish:
+		return meta.ReleaseConfig, true
+	case action == table.TaskActionConfigGenerate:
+		return meta.GenerateConfig, true
+	case action.IsProcessOperate():
+		return meta.ProcessOperate, true
+	default:
+		return "", false
+	}
 }
