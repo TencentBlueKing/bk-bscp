@@ -211,13 +211,31 @@ func (e *PushConfigExecutor) ReleaseConfig(c *istep.Context) error {
 			r.ErrorCode, r.ScriptExitCode,
 			r.ErrorMsg, r.Screen,
 		)
-		return taskerr.New(int32(r.ErrorCode), taskerr.WithMsg(r.ErrorMsg))
+		return buildScriptExecutionError(r)
 	}
 
 	logs.Infof("[ReleaseConfig STEP]: script execution success, batch_id: %d, task_id: %s", payload.BatchID,
 		resp.Result.TaskID)
 
 	return nil
+}
+
+// buildScriptExecutionError 构造脚本执行失败的错误，保留脚本退出码与 screen 输出摘要。
+// GSE 在脚本自身非零退出时通常只返回 ErrorCode=0、ErrorMsg 为空，仅上报 ErrorMsg 会让任务
+// 报出 [BSCP-ERR]{"code":0} 这类没有任何排障信息的错误。
+func buildScriptExecutionError(r gse.AgentAtomicTaskResult) error {
+	detail := fmt.Sprintf("script execution failed, script_exit_code=%d", r.ScriptExitCode)
+	if r.ErrorCode != 0 {
+		detail = fmt.Sprintf("script execution failed, error_code=%d, script_exit_code=%d",
+			r.ErrorCode, r.ScriptExitCode)
+	}
+	if msg := strings.TrimSpace(r.ErrorMsg); msg != "" {
+		detail += ", msg=" + truncateForScreen(msg, 256)
+	}
+	if screen := strings.TrimSpace(r.Screen); screen != "" {
+		detail += ", screen=" + truncateForScreen(screen, 512)
+	}
+	return taskerr.New(int32(r.ErrorCode), taskerr.WithMsg(detail))
 }
 
 // Callback implements istep.Callback.
@@ -528,10 +546,14 @@ func renderFullPath(ctx context.Context, commonPayload *common.TaskPayload) (str
 	fullPath := path.Join(filePath, fileName)
 	// 不包含变量则无需渲染
 	if !strings.Contains(fullPath, "${") {
+		renderedPath := fullPath
 		if cfg.ConfigFileMode == table.Windows {
-			return ToWindowsPath(fullPath), nil
+			renderedPath = ToWindowsPath(fullPath)
 		}
-		return fullPath, nil
+		if err := validateRenderedConfigPath(cfg.ConfigFileMode, renderedPath); err != nil {
+			return "", fmt.Errorf("invalid full path %q: %w", renderedPath, err)
+		}
+		return renderedPath, nil
 	}
 
 	// 构建渲染上下文参数
@@ -559,9 +581,22 @@ func renderFullPath(ctx context.Context, commonPayload *common.TaskPayload) (str
 	if cfg.ConfigFileMode == table.Windows {
 		renderedPath = ToWindowsPath(renderedPath)
 	}
+	// 渲染后的路径必须再次校验：Mako 变量值可能来自 CMDB/进程配置，
+	// 直接拼进批处理或 shell 脚本前要拒绝引号、换行、管道符等元字符。
+	if err := validateRenderedConfigPath(cfg.ConfigFileMode, renderedPath); err != nil {
+		return "", fmt.Errorf("invalid rendered full path %q: %w", renderedPath, err)
+	}
 
 	logs.Infof("render full path: %s -> %s", fullPath, renderedPath)
 	return renderedPath, nil
+}
+
+// validateRenderedConfigPath 按目标平台校验渲染后的完整路径。
+func validateRenderedConfigPath(fileMode table.FileMode, absPath string) error {
+	if fileMode == table.Windows {
+		return validateWindowsScriptPath(absPath)
+	}
+	return validateUnixScriptPath(absPath)
 }
 
 // utf8BOM 是 UTF-8 字节序标记(EF BB BF)。支持 BOM 识别的 Windows 应用可据此识别 UTF-8。

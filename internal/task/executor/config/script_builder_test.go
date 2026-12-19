@@ -73,6 +73,60 @@ func TestBuildWindowsPushScriptRejectsInvalidInput(t *testing.T) {
 	assert.ErrorContains(t, err, "absPath must be absolute")
 }
 
+// TestBuildWindowsPushScriptRejectsBatchInjection 渲染后的路径与属主会拼进以 SYSTEM 执行的批处理，
+// 引号、换行、!、&、| 等元字符会跳出 set / certutil 上下文；构建脚本前必须按白名单拒绝。
+func TestBuildWindowsPushScriptRejectsBatchInjection(t *testing.T) {
+	builder := &ScriptBuilder{FileMode: table.Windows}
+
+	tests := []struct {
+		name  string
+		path  string
+		owner string
+	}{
+		{"quote breakout", `D:\app\a"&calc&"`, "Administrator"},
+		{"pipe", `D:\app\a|calc.conf`, "Administrator"},
+		{"delayed expansion", `D:\app\a!calc!.conf`, "Administrator"},
+		{"newline", "D:\\app\\conf\nwhoami\n", "Administrator"},
+		{"parent traversal", `D:\app\..\evil.conf`, "Administrator"},
+		{"owner metachar", `D:\app\conf\app.conf`, "app&calc"},
+		{"owner newline", `D:\app\conf\app.conf`, "app\nwhoami"},
+		{"empty owner", `D:\app\conf\app.conf`, ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := builder.BuildConfigPushScript(
+				"Y29udGVudA==", tt.path, "", tt.owner, "Administrators")
+			require.Error(t, err)
+		})
+	}
+
+	// 常见合法路径（含空格、括号、中文）不能被误伤
+	script, err := builder.BuildConfigPushScript(
+		"Y29udGVudA==", `D:\Program Files (x86)\配置\app.conf`, "", "Administrator", "Administrators")
+	require.NoError(t, err)
+	assert.Contains(t, script, `set "TARGET_PATH=D:\Program Files (x86)\配置\app.conf"`)
+}
+
+// TestBuildWindowsCheckScriptsRejectBatchInjection MD5 / cat 脚本同样把渲染后的路径拼进批处理，
+// 不能只在校验下发脚本时拦截。
+func TestBuildWindowsCheckScriptsRejectBatchInjection(t *testing.T) {
+	builder := &ScriptBuilder{FileMode: table.Windows}
+	badPaths := []string{
+		`D:\app\a"&calc&"`,
+		`D:\app\a|calc.conf`,
+		"D:\\app\\a\nwhoami",
+	}
+
+	for _, p := range badPaths {
+		_, err := builder.BuildFileMD5Script(p)
+		require.Error(t, err, "md5 script should reject %q", p)
+
+		_, err = builder.BuildFileCatScript(p)
+		require.Error(t, err, "cat script should reject %q", p)
+	}
+}
+
 // TestBuildLinuxPushScriptAtomicOrder 校验脚本按「解析软链接 -> 备份 -> 写临时文件 -> 设权限属主 -> 原子替换」编排，
 // 权限与属主必须设置在临时文件上，否则失败时会留下属主不正确的目标文件。
 func TestBuildLinuxPushScriptAtomicOrder(t *testing.T) {

@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/task/executor/common"
 	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
@@ -92,11 +93,116 @@ var fileModeRe = regexp.MustCompile(`^[0-7]{3,4}$`)
 // 相对路径与驱动器相对路径（C:app.conf，盘符后没有分隔符）都不算绝对路径。
 var windowsAbsPathRe = regexp.MustCompile(`^[A-Za-z]:[\\/]|^\\\\`)
 
+// validateWindowsScriptPath 对拼入批处理脚本前的 Windows 绝对路径做白名单校验。
+// 路径可能来自 Mako 渲染结果，渲染后必须再次校验：批处理对引号、换行、!、&、| 等字符的解析
+// 会让路径跳出 set / certutil 的引用上下文并执行任意命令（脚本以 SYSTEM 运行）。
+func validateWindowsScriptPath(absPath string) error {
+	if !windowsAbsPathRe.MatchString(absPath) {
+		return fmt.Errorf("absPath must be absolute")
+	}
+	if len(absPath) > 1024 {
+		return fmt.Errorf("invalid absPath: length should <= 1024")
+	}
+
+	rest := absPath
+	if len(absPath) >= 2 && absPath[1] == ':' {
+		rest = absPath[2:]
+		if rest == "" || (rest[0] != '\\' && rest[0] != '/') {
+			return fmt.Errorf("absPath must be absolute")
+		}
+		rest = rest[1:]
+		if rest == "" {
+			return fmt.Errorf("invalid absPath %q: missing file path", absPath)
+		}
+	} else {
+		rest = strings.TrimPrefix(absPath, `\\`)
+	}
+
+	segments := strings.Split(strings.ReplaceAll(rest, "/", `\`), `\`)
+	if strings.HasPrefix(absPath, `\\`) && len(segments) < 3 {
+		return fmt.Errorf("invalid absPath %q: incomplete UNC path", absPath)
+	}
+	for _, seg := range segments {
+		if seg == "" {
+			return fmt.Errorf("invalid absPath %q: empty path segment", absPath)
+		}
+		if seg == "." || seg == ".." {
+			return fmt.Errorf("invalid absPath %q: invalid path segment %q", absPath, seg)
+		}
+		for _, r := range seg {
+			if !isWindowsPathSegmentRune(r) {
+				return fmt.Errorf("invalid absPath %q: contains disallowed character %q", absPath, r)
+			}
+		}
+	}
+
+	return nil
+}
+
+// isWindowsPathSegmentRune 是 Windows 路径片段允许的字符白名单。
+// 只允许常见路径字符与 Cmd 元字符之外的可见字符，% 虽允许但写入脚本前必须转义成 %%。
+func isWindowsPathSegmentRune(r rune) bool {
+	if unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) {
+		return true
+	}
+	switch r {
+	case ' ', '.', '_', '-', '+', '@', '#', '$', '~', '(', ')', '\'', '[', ']', '%':
+		return true
+	default:
+		return false
+	}
+}
+
+// validateWindowsScriptOwner 校验 Windows 属主账号，避免拼接进 set / icacls 时注入批处理命令。
+func validateWindowsScriptOwner(owner string) error {
+	if owner == "" {
+		return fmt.Errorf("invalid owner: empty")
+	}
+	if len(owner) > 256 {
+		return fmt.Errorf("invalid owner: length should <= 256")
+	}
+	for _, r := range owner {
+		if unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) {
+			continue
+		}
+		switch r {
+		case ' ', '.', '_', '-', '+', '@', '$', '\\':
+			continue
+		default:
+			return fmt.Errorf("invalid owner %q: contains disallowed character %q", owner, r)
+		}
+	}
+
+	return nil
+}
+
+// validateUnixScriptPath 校验拼入 shell 脚本的 Unix 绝对路径（含 Mako 渲染后的结果）。
+func validateUnixScriptPath(absPath string) error {
+	if !strings.HasPrefix(absPath, "/") {
+		return fmt.Errorf("absPath must be absolute")
+	}
+	if len(absPath) > 1024 {
+		return fmt.Errorf("invalid absPath: length should <= 1024")
+	}
+	for _, r := range absPath {
+		if r < 0x20 || r == 0x7f {
+			return fmt.Errorf("invalid absPath %q: contains control character", absPath)
+		}
+	}
+	for _, seg := range strings.Split(absPath, "/") {
+		if seg == "." || seg == ".." {
+			return fmt.Errorf("invalid absPath %q: invalid path segment %q", absPath, seg)
+		}
+	}
+
+	return nil
+}
+
 // buildLinuxPushScript 构建 Linux 配置下发脚本
 // nolint:funlen
 func buildLinuxPushScript(base64Content, absPath, fileMode, owner string, maxBackups int) (string, error) {
-	if !strings.HasPrefix(absPath, "/") {
-		return "", fmt.Errorf("absPath must be absolute")
+	if err := validateUnixScriptPath(absPath); err != nil {
+		return "", err
 	}
 
 	if !fileModeRe.MatchString(fileMode) {
@@ -256,8 +362,8 @@ md5sum "$TARGET_PATH" || true
 
 // buildLinuxMD5Script 构建 Linux MD5 校验脚本
 func buildLinuxMD5Script(absPath string) (string, error) {
-	if !strings.HasPrefix(absPath, "/") {
-		return "", fmt.Errorf("absPath must be absolute")
+	if err := validateUnixScriptPath(absPath); err != nil {
+		return "", err
 	}
 
 	return fmt.Sprintf(`#!/bin/bash
@@ -273,8 +379,8 @@ md5sum "$TARGET_PATH" | awk '{print $1}'
 
 // buildLinuxCatScript 构建 Linux 文件内容读取脚本
 func buildLinuxCatScript(absPath string) (string, error) {
-	if !strings.HasPrefix(absPath, "/") {
-		return "", fmt.Errorf("absPath must be absolute")
+	if err := validateUnixScriptPath(absPath); err != nil {
+		return "", err
 	}
 
 	return fmt.Sprintf(`#!/bin/bash
@@ -314,11 +420,14 @@ func windowsTranslateOwnerCmd() string {
 // windows_push_script.example.bat；设计原因见 windows_push_script.md。
 // nolint:funlen
 func (b *ScriptBuilder) buildWindowsPushScript(base64Content, absPath, owner string, maxBackups int) (string, error) {
-	if !windowsAbsPathRe.MatchString(absPath) {
-		return "", fmt.Errorf("absPath must be absolute")
+	if err := validateWindowsScriptPath(absPath); err != nil {
+		return "", err
+	}
+	if err := validateWindowsScriptOwner(owner); err != nil {
+		return "", err
 	}
 
-	winPath := ToWindowsPath(absPath)
+	winPath := escapeWindowsBatchLiteral(ToWindowsPath(absPath))
 	token := newTempToken()
 
 	return fmt.Sprintf(`@echo off
@@ -573,7 +682,7 @@ exit /b 1
 `,
 		winPath,
 		maxBackups,
-		owner,
+		escapeWindowsBatchLiteral(owner),
 		windowsTranslateOwnerCmd(),
 		windowsAdminGroup,
 		token, // 用于备份文件名后缀防重叠
@@ -627,7 +736,10 @@ func buildWindowsB64WriteLines(base64Content string) string {
 
 // buildWindowsMD5Script 构建 Windows MD5 校验脚本
 func (b *ScriptBuilder) buildWindowsMD5Script(absPath string) (string, error) {
-	winPath := ToWindowsPath(absPath)
+	if err := validateWindowsScriptPath(absPath); err != nil {
+		return "", err
+	}
+	winPath := escapeWindowsBatchLiteral(ToWindowsPath(absPath))
 
 	return fmt.Sprintf(`@echo off
 for /f "skip=1 tokens=*" %%%%a in ('certutil -hashfile "%s" MD5 ^| findstr /v "CertUtil"') do (
@@ -654,6 +766,9 @@ for /f "skip=1 tokens=*" %%%%a in ('certutil -hashfile "%s" MD5 ^| findstr /v "C
 // setlocal DisableDelayedExpansion 防止继承的延迟展开把路径中的 ! 吃掉。
 // nolint:lll
 func (b *ScriptBuilder) buildWindowsCatScript(absPath string) (string, error) {
+	if err := validateWindowsScriptPath(absPath); err != nil {
+		return "", err
+	}
 	winPath := ToWindowsPath(absPath)
 
 	return fmt.Sprintf(`@echo off
@@ -677,8 +792,8 @@ const windowsCatPSCommand = "$ErrorActionPreference='Stop'; " +
 
 // escapeWindowsBatchLiteral 转义要作为字面量写进批处理脚本的字符串。
 // cmd 解析批处理时会对 %NAME% 做环境变量展开，路径里的 % 会被替换或吞掉，
-// 成对写成 %% 才能让 cmd 还原出字面 %。双引号内的 & | ^ < > 不再有特殊含义，
-// 路径中的 ! 由 setlocal DisableDelayedExpansion 保证不再被延迟展开处理。
+// 成对写成 %% 才能让 cmd 还原出字面 %。引号、换行、!、&、|、<、>、^ 等字符
+// 会跳出引用上下文，已在 validateWindowsScriptPath / validateWindowsScriptOwner 中拒绝。
 func escapeWindowsBatchLiteral(s string) string {
 	return strings.ReplaceAll(s, "%", "%%")
 }
