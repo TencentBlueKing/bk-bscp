@@ -73,6 +73,135 @@ func TestBuildWindowsPushScriptRejectsInvalidInput(t *testing.T) {
 	assert.ErrorContains(t, err, "absPath must be absolute")
 }
 
+// TestBuildWindowsPushScriptRejectsBatchInjection 渲染后的路径与属主会拼进以 SYSTEM 执行的批处理，
+// 引号、换行、!、&、| 等元字符会跳出 set / certutil 上下文；构建脚本前必须按白名单拒绝。
+func TestBuildWindowsPushScriptRejectsBatchInjection(t *testing.T) {
+	builder := &ScriptBuilder{FileMode: table.Windows}
+
+	tests := []struct {
+		name  string
+		path  string
+		owner string
+	}{
+		{"quote breakout", `D:\app\a"&calc&"`, "Administrator"},
+		{"pipe", `D:\app\a|calc.conf`, "Administrator"},
+		{"delayed expansion", `D:\app\a!calc!.conf`, "Administrator"},
+		{"newline", "D:\\app\\conf\nwhoami\n", "Administrator"},
+		{"parent traversal", `D:\app\..\evil.conf`, "Administrator"},
+		{"owner metachar", `D:\app\conf\app.conf`, "app&calc"},
+		{"owner newline", `D:\app\conf\app.conf`, "app\nwhoami"},
+		{"owner trailing backslash", `D:\app\conf\app.conf`, `DOMAIN\user\`},
+		{"empty owner", `D:\app\conf\app.conf`, ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := builder.BuildConfigPushScript(
+				"Y29udGVudA==", tt.path, "", tt.owner, "Administrators")
+			require.Error(t, err)
+		})
+	}
+
+	// 常见合法路径（含空格、括号、中文）不能被误伤
+	script, err := builder.BuildConfigPushScript(
+		"Y29udGVudA==", `D:\Program Files (x86)\配置\app.conf`, "", "Administrator", "Administrators")
+	require.NoError(t, err)
+	assert.Contains(t, script, `set "TARGET_PATH=D:\Program Files (x86)\配置\app.conf"`)
+	// 括号保留在白名单里，但路径只能经延迟展开引用：解析 for 时值里的 ) 不参与括号配对
+	assert.Contains(t, script, `for %%i in ("!TARGET_PATH!") do (`)
+	assert.NotContains(t, script, `%TARGET_PATH%`)
+
+	// 域账号中间的 \ 合法，不能被尾反斜杠校验误伤
+	script, err = builder.BuildConfigPushScript(
+		"Y29udGVudA==", `D:\app\conf\app.conf`, "", `DOMAIN\user`, "Administrators")
+	require.NoError(t, err)
+	assert.Contains(t, script, `set "BSCP_OWNER=DOMAIN\user"`)
+}
+
+// TestBuildWindowsCheckScriptsRejectBatchInjection MD5 / cat 脚本同样把渲染后的路径拼进批处理，
+// 不能只在校验下发脚本时拦截。
+func TestBuildWindowsCheckScriptsRejectBatchInjection(t *testing.T) {
+	builder := &ScriptBuilder{FileMode: table.Windows}
+	badPaths := []string{
+		`D:\app\a"&calc&"`,
+		`D:\app\a|calc.conf`,
+		"D:\\app\\a\nwhoami",
+	}
+
+	for _, p := range badPaths {
+		_, err := builder.BuildFileMD5Script(p)
+		require.Error(t, err, "md5 script should reject %q", p)
+
+		_, err = builder.BuildFileCatScript(p)
+		require.Error(t, err, "cat script should reject %q", p)
+	}
+}
+
+// TestBuildWindowsScriptsWithBracketPathsUseDelayedExpansion 路径里的 ) 允许出现在白名单内
+// （Program Files (x86) 等正常目录），但 cmd 解析 FOR 的 in (...) 时不看引号。若路径在解析阶段
+// 以 %TARGET_PATH% 或字面量嵌入，片段里的 ) 会提前闭合括号，后面接 do <命令> 就变成 FOR 的
+// DO 子句并以 SYSTEM 执行。脚本必须先把路径 set 进变量，再通过延迟展开 !TARGET_PATH! 引用。
+func TestBuildWindowsScriptsWithBracketPathsUseDelayedExpansion(t *testing.T) {
+	builder := &ScriptBuilder{FileMode: table.Windows}
+
+	// 全部字符都在白名单内，能通过路径校验；必须靠引用方式保证不参与解析期括号配对
+	injectionPaths := []string{
+		`D:\app\a) do whoami`,
+		`D:\Program Files (x86)\a) do calc.conf`,
+	}
+	for _, p := range injectionPaths {
+		t.Run(p, func(t *testing.T) {
+			push, err := builder.BuildConfigPushScript(
+				"Y29udGVudA==", p, "", "Administrator", "Administrators")
+			require.NoError(t, err)
+			assert.Contains(t, push, `set "TARGET_PATH=`+p+`"`)
+			assert.Contains(t, push, `for %%i in ("!TARGET_PATH!") do (`)
+			assert.NotContains(t, push, `%TARGET_PATH%`)
+
+			var pushForLines []string
+			for _, line := range strings.Split(push, "\n") {
+				if strings.HasPrefix(strings.TrimSpace(line), "for ") {
+					pushForLines = append(pushForLines, line)
+					assert.NotContains(t, line, p, "FOR 行不得在解析阶段嵌入路径字面量")
+				}
+			}
+			require.NotEmpty(t, pushForLines)
+
+			md5Script, err := builder.BuildFileMD5Script(p)
+			require.NoError(t, err)
+			assert.Contains(t, md5Script, `setlocal enabledelayedexpansion`)
+			assert.Contains(t, md5Script, `set "TARGET_PATH=`+p+`"`)
+
+			var md5ForLines []string
+			for _, line := range strings.Split(md5Script, "\n") {
+				if strings.HasPrefix(strings.TrimSpace(line), "for /f") {
+					md5ForLines = append(md5ForLines, line)
+					assert.Contains(t, line, `certutil -hashfile "!TARGET_PATH!" MD5`)
+					assert.NotContains(t, line, p, "路径不得直接嵌在 for /f 的 in ('...') 中")
+				}
+			}
+			require.Len(t, md5ForLines, 1)
+		})
+	}
+
+	// 带括号、空格、中文的正常路径必须仍可生成下发 / MD5 / cat 脚本
+	validPath := `D:\Program Files (x86)\配置\app.conf`
+	push, err := builder.BuildConfigPushScript(
+		"Y29udGVudA==", validPath, "", "Administrator", "Administrators")
+	require.NoError(t, err)
+	assert.Contains(t, push, `for %%i in ("!TARGET_PATH!") do (`)
+
+	md5Script, err := builder.BuildFileMD5Script(validPath)
+	require.NoError(t, err)
+	assert.Contains(t, md5Script, `set "TARGET_PATH=`+validPath+`"`)
+	assert.Contains(t, md5Script, `certutil -hashfile "!TARGET_PATH!" MD5`)
+
+	catScript, err := builder.BuildFileCatScript(validPath)
+	require.NoError(t, err)
+	assert.Contains(t, catScript, `set "BSCP_TARGET=`+validPath+`"`)
+	assert.Contains(t, catScript, `$env:BSCP_TARGET`)
+}
+
 // TestBuildLinuxPushScriptAtomicOrder 校验脚本按「解析软链接 -> 备份 -> 写临时文件 -> 设权限属主 -> 原子替换」编排，
 // 权限与属主必须设置在临时文件上，否则失败时会留下属主不正确的目标文件。
 func TestBuildLinuxPushScriptAtomicOrder(t *testing.T) {
@@ -722,8 +851,8 @@ func TestBuildWindowsPushScriptFileAclFailureAborts(t *testing.T) {
 	assert.NotContains(t, script, `echo [WARN] icacls /setowner failed, errorlevel=`)
 	assert.NotContains(t, script, `echo [WARN] icacls grant owner full control failed`)
 	assert.NotContains(t, script, `echo [WARN] icacls grant group read failed`)
-	assert.Contains(t, script, `icacls "%TARGET_PATH%" /setowner "!BSCP_OWNER!"`)
-	assert.Contains(t, script, `icacls "%TARGET_PATH%" /grant:r "!TARGET_GROUP!:(R)"`)
+	assert.Contains(t, script, `icacls "!TARGET_PATH!" /setowner "!BSCP_OWNER!"`)
+	assert.Contains(t, script, `icacls "!TARGET_PATH!" /grant:r "!TARGET_GROUP!:(R)"`)
 	assert.Contains(t, script, "[ERROR] icacls /setowner failed, errorlevel=")
 }
 

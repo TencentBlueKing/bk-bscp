@@ -34,7 +34,6 @@ import (
 	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 	"github.com/TencentBlueKing/bk-bscp/pkg/logs"
-	"github.com/TencentBlueKing/bk-bscp/pkg/taskerr"
 )
 
 const (
@@ -196,7 +195,7 @@ func (e *CheckConfigExecutor) CheckConfigMD5(c *istep.Context) error {
 			r.ErrorCode, r.ScriptExitCode,
 			r.ErrorMsg, r.Screen,
 		)
-		return taskerr.New(int32(r.ErrorCode), taskerr.WithMsg(r.ErrorMsg))
+		return buildScriptExecutionError(r)
 	}
 
 	actualMD5 := normalizeMD5Screen(r.Screen)
@@ -372,7 +371,7 @@ func (e *CheckConfigExecutor) FetchConfigContent(c *istep.Context) error {
 			r.ErrorCode, r.ScriptExitCode,
 			r.ErrorMsg,
 		)
-		return taskerr.New(int32(r.ErrorCode), taskerr.WithMsg(r.ErrorMsg))
+		return buildScriptExecutionError(r)
 	}
 
 	content, err := catOutputToConfigContent(r.Screen, fileMode, commonPayload.ConfigPayload.Charset)

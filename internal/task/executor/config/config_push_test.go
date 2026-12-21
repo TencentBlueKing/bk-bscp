@@ -13,12 +13,75 @@
 package config
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
+	"github.com/TencentBlueKing/bk-bscp/internal/components/gse"
+	"github.com/TencentBlueKing/bk-bscp/internal/task/executor/common"
 	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
+	"github.com/TencentBlueKing/bk-bscp/pkg/taskerr"
 )
+
+func TestBuildScriptExecutionErrorIncludesExitCodeAndScreen(t *testing.T) {
+	err := buildScriptExecutionError(gse.AgentAtomicTaskResult{
+		ErrorCode:      0,
+		ScriptExitCode: 1,
+		Screen:         "OWNER_NOT_FOUND\r\n",
+	})
+	require.Error(t, err)
+
+	info, ok := taskerr.Decode(err.Error())
+	require.True(t, ok)
+	assert.Zero(t, info.Code, "脚本非零退出没有平台错误码，不能伪造错误码")
+
+	readable := taskerr.Readable(err.Error())
+	assert.Contains(t, readable, "script_exit_code=1")
+	assert.Contains(t, readable, "OWNER_NOT_FOUND")
+}
+
+func TestRenderFullPathRejectsUnsafeWindowsPath(t *testing.T) {
+	tests := []struct {
+		name     string
+		dir      string
+		fileName string
+	}{
+		{"quote breakout", `D:\app\`, `a"&calc&".conf`},
+		{"pipe", `D:\app\`, `a|calc.conf`},
+		{"newline", "D:\\app\\\n", "whoami.conf"},
+		{"delayed expansion", `D:\app\`, `a!calc!.conf`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			payload := &common.TaskPayload{
+				ProcessPayload: &common.ProcessPayload{},
+				ConfigPayload: &common.ConfigPayload{
+					ConfigFilePath: tt.dir,
+					ConfigFileName: tt.fileName,
+					ConfigFileMode: table.Windows,
+				},
+			}
+			_, err := renderFullPath(context.Background(), payload)
+			require.Error(t, err)
+		})
+	}
+}
+
+func TestRenderFullPathAllowsWindowsSafePath(t *testing.T) {
+	payload := &common.TaskPayload{
+		ProcessPayload: &common.ProcessPayload{},
+		ConfigPayload: &common.ConfigPayload{
+			ConfigFilePath: `D:\Program Files (x86)\配置\`,
+			ConfigFileName: "app.conf",
+			ConfigFileMode: table.Windows,
+		},
+	}
+	got, err := renderFullPath(context.Background(), payload)
+	require.NoError(t, err)
+	assert.Equal(t, `D:\Program Files (x86)\配置\app.conf`, got)
+}
 
 func TestDeliveredConfigContent(t *testing.T) {
 	const multilingual = "中文 한국어 日本語 العربية हिन्दी русский 😀 e\u0301\r\n"
