@@ -6,7 +6,7 @@ REM  「为什么这么写」见同目录 windows_push_script.md。
 REM
 REM  这里展示「拼完之后、落到 Windows 上真正执行」的形态：
 REM    Go 源码里的 %%%%i          ->  本文件的 %%i
-REM    Go 源码里的 %%TARGET_PATH%% ->  本文件的 %TARGET_PATH%
+REM    Go 源码里的 !TARGET_PATH!  ->  本文件的 !TARGET_PATH!（延迟展开）
 REM    Go 源码里的 %%~dp0         ->  本文件的 %~dp0
 REM    Go 源码里的 %s / %d        ->  下面这组示例值
 REM
@@ -88,7 +88,7 @@ REM    输入 TARGET_PATH = D:\bnsserver\ManagementWeb\web.config
 REM    解析后：
 REM      TARGET_DIR  = D:\bnsserver\ManagementWeb\   （%%~dpi = 盘符+路径，含尾 \）
 REM      TARGET_NAME = web.config                    （%%~nxi = 文件名+扩展名）
-for %%i in ("%TARGET_PATH%") do (
+for %%i in ("!TARGET_PATH!") do (
     set "TARGET_DIR=%%~dpi"
     set "TARGET_NAME=%%~nxi"
 )
@@ -264,7 +264,7 @@ del /f /q "!BSCP_TMP!" >nul 2>&1
 REM 5. 覆盖到目标文件
 set /a MOVE_RETRY=0
 :try_move
-move /y "!BSCP_OUT!" "%TARGET_PATH%" >nul 2>&1
+move /y "!BSCP_OUT!" "!TARGET_PATH!" >nul 2>&1
 if !ERRORLEVEL! equ 0 goto move_success
 set /a MOVE_RETRY+=1
 if !MOVE_RETRY! leq 10 (
@@ -278,19 +278,19 @@ goto :fail
 :move_success
 
 REM 6. 设置文件属主与权限
-icacls "%TARGET_PATH%" /setowner "!BSCP_OWNER!" >nul
+icacls "!TARGET_PATH!" /setowner "!BSCP_OWNER!" >nul
 if !ERRORLEVEL! neq 0 (
     echo ACL_FAILED
     echo [ERROR] icacls /setowner failed, errorlevel=!ERRORLEVEL!
     goto :fail
 )
-icacls "%TARGET_PATH%" /grant:r "!BSCP_OWNER!:(F)" >nul
+icacls "!TARGET_PATH!" /grant:r "!BSCP_OWNER!:(F)" >nul
 if !ERRORLEVEL! neq 0 (
     echo ACL_FAILED
     echo [ERROR] icacls grant owner full control failed, errorlevel=!ERRORLEVEL!
     goto :fail
 )
-icacls "%TARGET_PATH%" /grant:r "!TARGET_GROUP!:(R)" >nul
+icacls "!TARGET_PATH!" /grant:r "!TARGET_GROUP!:(R)" >nul
 if !ERRORLEVEL! neq 0 (
     echo ACL_FAILED
     echo [ERROR] icacls grant group read failed, errorlevel=!ERRORLEVEL!
@@ -298,8 +298,8 @@ if !ERRORLEVEL! neq 0 (
 )
 
 REM 7. 校验
-dir "%TARGET_PATH%"
-certutil -hashfile "%TARGET_PATH%" MD5
+dir "!TARGET_PATH!"
+certutil -hashfile "!TARGET_PATH!" MD5
 
 REM 释放锁并正常结束
 call :release_lock
