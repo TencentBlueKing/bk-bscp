@@ -10,7 +10,7 @@
           {{ t('组织架构') }}
           <span class="hint">{{ t('人员为空代表查看所有执行者任务') }}</span>
         </label>
-        <OrgSelector v-model="selectedOrgs" only-user-selectable @change="handleOrgChange" />
+        <OrgSelector v-model="selectedOrgs" @change="handleOrgChange" />
       </div>
     </div>
   </section>
