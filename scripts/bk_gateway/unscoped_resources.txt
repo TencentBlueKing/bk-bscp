@@ -224,6 +224,7 @@ complete_multipart_upload
 confirm_content_upload
 create_content_upload_url
 download_content
+enable_process_config_view
 get_content_download_url
 get_content_metadata
 get_ui_feature_flags

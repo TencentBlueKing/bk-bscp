@@ -13,11 +13,20 @@
 package itsm
 
 import (
+	"os"
 	"testing"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/criteria/constant"
+	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 )
+
+func TestMain(m *testing.M) {
+	// BuildStateIDKey 会读取 dataservice 配置。测试进程里先放入无租户配置，
+	// 保证原有 default 归一化用例仍按无前缀断言，且不会因 runtime 未初始化而 panic。
+	cc.InitRuntime(&cc.DataServiceSetting{})
+	os.Exit(m.Run())
+}
 
 func TestBuildStateIDKey(t *testing.T) {
 	tests := []struct {
@@ -104,6 +113,38 @@ func TestBuildWorkflowIDKey(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := BuildWorkflowIDKey(tt.tenantID); got != tt.want {
 				t.Errorf("BuildWorkflowIDKey(%q) = %q, want %q", tt.tenantID, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestItsmConfigPrefix(t *testing.T) {
+	noTenantV2 := itsmPrefixPolicy{}
+	noTenantV4 := itsmPrefixPolicy{enableV4: true}
+	singleV2 := itsmPrefixPolicy{enableTenantMode: true, tenantMode: cc.TenantModeSingle}
+	singleV4 := itsmPrefixPolicy{enableV4: true, enableTenantMode: true, tenantMode: cc.TenantModeSingle}
+	multiV4 := itsmPrefixPolicy{enableV4: true, enableTenantMode: true, tenantMode: cc.TenantModeMulti}
+
+	tests := []struct {
+		name     string
+		tenantID string
+		policy   itsmPrefixPolicy
+		want     string
+	}{
+		{name: "空租户不加前缀", tenantID: "", policy: singleV4, want: ""},
+		{name: "无租户V2的default不加前缀", tenantID: constant.DefaultTenantID, policy: noTenantV2, want: ""},
+		{name: "无租户V4的default不加前缀", tenantID: constant.DefaultTenantID, policy: noTenantV4, want: ""},
+		{name: "单租户V2的default不加前缀", tenantID: constant.DefaultTenantID, policy: singleV2, want: ""},
+		{name: "单租户V4的default保留前缀", tenantID: constant.DefaultTenantID, policy: singleV4, want: "default-"},
+		{name: "多租户真实租户保留前缀", tenantID: "tenant_a", policy: multiV4, want: "tenant_a-"},
+		{name: "多租户default仍按无前缀兼容", tenantID: constant.DefaultTenantID, policy: multiV4, want: ""},
+		{name: "无租户真实租户仍保留前缀", tenantID: "tenant_a", policy: noTenantV4, want: "tenant_a-"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := itsmConfigPrefix(tt.tenantID, tt.policy); got != tt.want {
+				t.Errorf("itsmConfigPrefix(%q) = %q, want %q", tt.tenantID, got, tt.want)
 			}
 		})
 	}

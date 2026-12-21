@@ -43,14 +43,38 @@ type Service interface {
 	GetApproveResult(ctx context.Context, req api.GetApproveResultReq) (*api.ApproveResultData, error)
 }
 
-// tenantConfigPrefix 返回 ITSM 配置 key 的租户前缀。
-// 网关在非多租户上云环境会默认注入 X-Bk-Tenant-Id: default，而配置写入侧按空租户落库（无前缀），
-// 这里把 default 归一化为无租户，避免拼出带 default 前缀的 key 查不到配置。
-func tenantConfigPrefix(tenantID string) string {
-	if tenantID == "" || tenantID == constant.DefaultTenantID {
+// itsmPrefixPolicy 描述当前部署下 ITSM 配置 key 的前缀规则。
+type itsmPrefixPolicy struct {
+	enableV4         bool
+	enableTenantMode bool
+	tenantMode       cc.TenantMode
+}
+
+// itsmConfigPrefix 按部署模式返回 ITSM 配置 key 的租户前缀。
+func itsmConfigPrefix(tenantID string, policy itsmPrefixPolicy) string {
+	if tenantID == "" {
 		return ""
 	}
-	return fmt.Sprintf("%s-", tenantID)
+	if tenantID == constant.DefaultTenantID {
+		// 只有 ITSM V4 的有租户单租户部署，default 才是真实租户。
+		// 注册任务按应用上的 default 写入 default- 前缀，读取必须使用同一前缀。
+		// 无租户环境（prod、bkop）网关也会注入 default，继续按无前缀读取。
+		if policy.enableV4 && policy.enableTenantMode && policy.tenantMode == cc.TenantModeSingle {
+			return constant.DefaultTenantID + "-"
+		}
+		return ""
+	}
+	return tenantID + "-"
+}
+
+// tenantConfigPrefix 返回 ITSM 配置 key 的租户前缀。
+func tenantConfigPrefix(tenantID string) string {
+	setting := cc.DataService()
+	return itsmConfigPrefix(tenantID, itsmPrefixPolicy{
+		enableV4:         setting.ITSM.EnableV4,
+		enableTenantMode: setting.FeatureFlags.EnableTenantMode,
+		tenantMode:       setting.FeatureFlags.TenantMode,
+	})
 }
 
 // BuildStateIDKey 获取stateID配置

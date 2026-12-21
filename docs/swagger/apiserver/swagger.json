@@ -1145,6 +1145,58 @@
                 }
             }
         },
+        "/api/v1/config/biz_id/{biz_id}/process_config_view/enable": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "进程配置"
+                ],
+                "summary": "业务自助开启进程与配置管理",
+                "operationId": "enable_process_config_view",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "业务名，用于通知平台管理员",
+                        "name": "data",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/service.EnableProcessConfigViewReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "成功开启进程与配置管理",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.EnableProcessConfigViewResp"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/feature_flags": {
             "get": {
                 "produces": [
@@ -1623,6 +1675,22 @@
                 }
             }
         },
+        "service.EnableProcessConfigViewReq": {
+            "type": "object",
+            "properties": {
+                "biz_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "service.EnableProcessConfigViewResp": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
         "service.ExportURLResponse": {
             "type": "object",
             "properties": {
@@ -1651,8 +1719,12 @@
                     "description": "EnableTenantMode 是否开启租户模式",
                     "type": "boolean"
                 },
+                "PROCESS_CONFIG_ENABLED": {
+                    "description": "ProcessConfigEnabled 当前部署是否开放进程与配置管理。false 时菜单完全不展示。",
+                    "type": "boolean"
+                },
                 "PROCESS_CONFIG_VIEW": {
-                    "description": "ProcessConfigView 进程与配置管理是否可见",
+                    "description": "ProcessConfigView 当前业务是否已加入进程与配置管理白名单",
                     "type": "boolean"
                 },
                 "RESOURCE_LIMIT": {

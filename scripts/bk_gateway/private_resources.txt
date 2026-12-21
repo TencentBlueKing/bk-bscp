@@ -16,6 +16,7 @@ Config_TaskFailureTasks
 Config_TaskStatistics
 confirm_content_upload
 create_content_upload_url
+enable_process_config_view
 get_ui_feature_flags
 get_user_info
 list_announcements

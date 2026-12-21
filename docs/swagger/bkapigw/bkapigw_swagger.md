@@ -497,6 +497,12 @@
 | GET | /api/v1/auth/user/info | [get_user_info](#get-user-info) | 获取当前登录用户信息 |
 | GET | /api/v1/announcements | [list_announcements](#list-announcements) | 获取通知中心的当前公告 |
 
+### 进程配置
+
+| Method  | URI     | Name   | Summary |
+|---------|---------|--------|---------|
+| POST | /api/v1/config/biz_id/{biz_id}/process_config_view/enable | [enable_process_config_view](#enable-process-config-view) | 业务自助开启进程与配置管理 |
+
 ## 接口详情
 
 ### <span id="auth-check-permission"></span> 权限中心权限检测 (*Auth_CheckPermission*)
@@ -19327,6 +19333,53 @@ Content-Type: application/json
 }
 ```
 
+### <span id="enable-process-config-view"></span> 业务自助开启进程与配置管理 (*enable_process_config_view*)
+
+```
+POST /api/v1/config/biz_id/{biz_id}/process_config_view/enable
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| biz_name | string |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+| data.enabled | boolean |  |
+
+
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz_id/{biz_id}/process_config_view/enable HTTP/1.1
+Content-Type: application/json
+
+{
+  "biz_name": ""
+}
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {
+    "enabled": false
+  }
+}
+```
+
 ### <span id="export-app-variables"></span> 导出服务未命名版本的变量 (*export_app_variables*)
 
 ```
@@ -19648,7 +19701,8 @@ GET /api/v1/inner/feature_flags
 | data | object | 返回body |
 | data.BIZ_VIEW | boolean | BizView 是否开启业务体验 |
 | data.ENABLE_TENANT_MODE | boolean | EnableTenantMode 是否开启租户模式 |
-| data.PROCESS_CONFIG_VIEW | boolean | ProcessConfigView 进程与配置管理是否可见 |
+| data.PROCESS_CONFIG_ENABLED | boolean | ProcessConfigEnabled 当前部署是否开放进程与配置管理。false 时菜单完全不展示。 |
+| data.PROCESS_CONFIG_VIEW | boolean | ProcessConfigView 当前业务是否已加入进程与配置管理白名单 |
 | data.RESOURCE_LIMIT | [ServiceFeatureFlags](#service-feature-flags) | ResourceLimit 业务资源限制 |
 | data.TENANT_MODE | string | TenantMode 租户模式 |
 | data.TRPC_GO_PLUGIN | [ServiceFeatureFlags](#service-feature-flags) | TrpcGoPlugin trpc go plugin |
@@ -19671,6 +19725,7 @@ Content-Type: application/json
   "data": {
     "BIZ_VIEW": false,
     "ENABLE_TENANT_MODE": false,
+    "PROCESS_CONFIG_ENABLED": false,
     "PROCESS_CONFIG_VIEW": false,
     "RESOURCE_LIMIT": {},
     "TENANT_MODE": "",
@@ -19753,7 +19808,8 @@ GET /api/v1/feature_flags
 | data | object | 返回body |
 | data.BIZ_VIEW | boolean | BizView 是否开启业务体验 |
 | data.ENABLE_TENANT_MODE | boolean | EnableTenantMode 是否开启租户模式 |
-| data.PROCESS_CONFIG_VIEW | boolean | ProcessConfigView 进程与配置管理是否可见 |
+| data.PROCESS_CONFIG_ENABLED | boolean | ProcessConfigEnabled 当前部署是否开放进程与配置管理。false 时菜单完全不展示。 |
+| data.PROCESS_CONFIG_VIEW | boolean | ProcessConfigView 当前业务是否已加入进程与配置管理白名单 |
 | data.RESOURCE_LIMIT | [ServiceFeatureFlags](#service-feature-flags) | ResourceLimit 业务资源限制 |
 | data.TENANT_MODE | string | TenantMode 租户模式 |
 | data.TRPC_GO_PLUGIN | [ServiceFeatureFlags](#service-feature-flags) | TrpcGoPlugin trpc go plugin |
@@ -19776,6 +19832,7 @@ Content-Type: application/json
   "data": {
     "BIZ_VIEW": false,
     "ENABLE_TENANT_MODE": false,
+    "PROCESS_CONFIG_ENABLED": false,
     "PROCESS_CONFIG_VIEW": false,
     "RESOURCE_LIMIT": {},
     "TENANT_MODE": "",
@@ -30257,6 +30314,36 @@ any
 
 
 
+### <span id="service-enable-process-config-view-req"></span> service.EnableProcessConfigViewReq
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| biz_name | string| `string` |  | |  |  |
+
+
+
+### <span id="service-enable-process-config-view-resp"></span> service.EnableProcessConfigViewResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| enabled | boolean| `bool` |  | |  |  |
+
+
+
 ### <span id="service-export-url-response"></span> service.ExportURLResponse
 
 
@@ -30287,7 +30374,8 @@ any
 |------|------|---------|:--------:| ------- |-------------|---------|
 | BIZ_VIEW | boolean| `bool` |  | | BizView 是否开启业务体验 |  |
 | ENABLE_TENANT_MODE | boolean| `bool` |  | | EnableTenantMode 是否开启租户模式 |  |
-| PROCESS_CONFIG_VIEW | boolean| `bool` |  | | ProcessConfigView 进程与配置管理是否可见 |  |
+| PROCESS_CONFIG_ENABLED | boolean| `bool` |  | | ProcessConfigEnabled 当前部署是否开放进程与配置管理。false 时菜单完全不展示。 |  |
+| PROCESS_CONFIG_VIEW | boolean| `bool` |  | | ProcessConfigView 当前业务是否已加入进程与配置管理白名单 |  |
 | RESOURCE_LIMIT | [ServiceFeatureFlags](#service-feature-flags)| `ServiceFeatureFlags` |  | | ResourceLimit 业务资源限制 |  |
 | TENANT_MODE | string| `string` |  | | TenantMode 租户模式 |  |
 | TRPC_GO_PLUGIN | [ServiceFeatureFlags](#service-feature-flags)| `ServiceFeatureFlags` |  | | TrpcGoPlugin trpc go plugin |  |
