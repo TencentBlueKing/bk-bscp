@@ -59,9 +59,30 @@ type processConfigEnableInput struct {
 	Domain    string
 }
 
+// EnableProcessConfigViewReq 业务自助开启进程与配置管理请求
+type EnableProcessConfigViewReq struct {
+	BizName string `json:"biz_name"`
+}
+
+// EnableProcessConfigViewResp 业务自助开启进程与配置管理响应
+type EnableProcessConfigViewResp struct {
+	Enabled bool `json:"enabled"`
+}
+
 // EnableProcessConfigView 业务用户自助开启进程与配置管理。
 // 已在白名单中时直接返回。首次写入成功后触发一次该业务的 CMDB/GSE 全量同步，
 // 并按配置给平台管理员发 RTX。同步或通知失败都不影响开通。
+// EnableProcessConfigView godoc
+//
+//	@Summary	业务自助开启进程与配置管理
+//	@Tags		进程配置
+//	@Accept		json
+//	@Produce	json
+//	@Param		biz_id	path		int													true	"业务ID"
+//	@Param		data	body		EnableProcessConfigViewReq							false	"业务名，用于通知平台管理员"
+//	@Success	200		{object}	rest.OKResponse{data=EnableProcessConfigViewResp}	"成功开启进程与配置管理"
+//	@Router		/api/v1/config/biz_id/{biz_id}/process_config_view/enable [post]
+//	@ID			enable_process_config_view
 func (p *proxy) EnableProcessConfigView(w http.ResponseWriter, r *http.Request) {
 	if !cc.ApiServer().FeatureFlags.ProcessConfigView.IsEnabled() {
 		_ = render.Render(w, r, rest.BadRequest(errors.New("process config management is disabled")))
@@ -77,9 +98,7 @@ func (p *proxy) EnableProcessConfigView(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	var body struct {
-		BizName string `json:"biz_name"`
-	}
+	var body EnableProcessConfigViewReq
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
 		_ = render.Render(w, r, rest.BadRequest(err))
 		return
@@ -104,7 +123,7 @@ func (p *proxy) EnableProcessConfigView(w http.ResponseWriter, r *http.Request) 
 		_ = render.Render(w, r, rest.GRPCErr(err))
 		return
 	}
-	_ = render.Render(w, r, rest.OKRender(map[string]bool{"enabled": true}))
+	_ = render.Render(w, r, rest.OKRender(EnableProcessConfigViewResp{Enabled: true}))
 }
 
 func enableProcessConfigView(ctx context.Context, api processConfigViewAPI, push pushEventSender,
