@@ -384,9 +384,11 @@
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets/bound_unnamed_app_details | [Config_Project_ListMulTmplSetBndUnnmApps](#config-project-list-mul-tmpl-set-bnd-unnm-apps) | 按多模板套餐获取绑定的未命名版本服务列表 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/bound_template_set_details | [Config_Project_ListMultiTmplBndTmplSets](#config-project-list-multi-tmpl-bnd-tmpl-sets) | 获取服务绑定的模板套餐以及模板列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/{templateId}/template_revisions/list | [Config_Project_ListTemplateRevisions](#config-project-list-template-revisions) | 获取模板版本列表 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_revisions/list_by_ids | [Config_Project_ListTemplateRevsByIDs](#config-project-list-template-revs-by-i-ds) | 按模板版本ID获取模板版本列表 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/template_sets | [Config_Project_ListTemplateSets](#config-project-list-template-sets) | 获取模板套餐列表 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_sets/{templateSetId}/template_revisions | [Config_Project_ListTemplateSetsAndRevs](#config-project-list-template-sets-and-revs) | 获取模板套餐下的所有版本列表 |
 | GET | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces | [Config_Project_ListTemplateSpaces](#config-project-list-template-spaces) | 获取模板空间列表 |
+| POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/list | [Config_Project_ListTemplateVariables](#config-project-list-template-variables) | 获取模板变量列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/list | [Config_Project_ListTemplates](#config-project-list-templates) | 获取模板列表(全部配置文件) |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/templates/list_by_ids | [Config_Project_ListTemplatesByIDs](#config-project-list-templates-by-i-ds) | 按模板ID获取模板列表 |
 | POST | /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces/{templateSpaceId}/templates/list_not_bound | [Config_Project_ListTemplatesNotBound](#config-project-list-templates-not-bound) | 获取未绑定的模板列表 |
@@ -469,9 +471,15 @@
 | Method  | URI     | Name   | Summary |
 |---------|---------|--------|---------|
 | POST | /api/v1/biz/{biz_id}/content/multipart/complete | [complete_multipart_upload](#complete-multipart-upload) | 完成文件分块上传 |
+| POST | /api/v1/biz/{biz_id}/content/upload/confirm | [confirm_content_upload](#confirm-content-upload) | 确认文件内容上传 |
+| POST | /api/v1/biz/{biz_id}/content/upload_url | [create_content_upload_url](#create-content-upload-url) | 申请文件内容上传链接 |
 | GET | /api/v1/biz/{biz_id}/content/download | [download_content](#download-content) | 下载文件内容 |
+| GET | /api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/config_item/export_url | [get_config_items_export_url](#get-config-items-export-url) | 获取配置项压缩包下载链接 |
 | GET | /api/v1/biz/{biz_id}/content/download_url | [get_content_download_url](#get-content-download-url) | 获取文件内容下载URL |
 | GET | /api/v1/biz/{biz_id}/content/metadata | [get_content_metadata](#get-content-metadata) | 获取文件内容元数据 |
+| GET | /api/v1/config/biz/{biz_id}/projects/{project_id}/template_spaces/{template_space_id}/templates/{template_id}/export_url | [get_template_export_url](#get-template-export-url) | 获取模板压缩包下载链接 |
+| POST | /api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/config_item/import_by_transfer | [import_config_items_by_transfer](#import-config-items-by-transfer) | 按中转文件导入配置项 |
+| POST | /api/v1/config/biz/{biz_id}/projects/{project_id}/template_spaces/{template_space_id}/templates/import_by_transfer | [import_templates_by_transfer](#import-templates-by-transfer) | 按中转文件导入模板 |
 | POST | /api/v1/biz/{biz_id}/content/multipart/init | [init_multipart_upload](#init-multipart-upload) | 初始化文件分块上传 |
 | POST | /api/v1/inner/biz/{biz_id}/content/multipart/complete | [inner_complete_multipart_upload](#inner-complete-multipart-upload) | 完成文件分块上传（内部调用） |
 | POST | /api/v1/inner/biz/{biz_id}/content/multipart/init | [inner_init_multipart_upload](#inner-init-multipart-upload) | 初始化文件分块上传（内部调用） |
@@ -16296,6 +16304,44 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="config-project-list-template-revs-by-i-ds"></span> 按模板版本ID获取模板版本列表 (*Config_Project_ListTemplateRevsByIDs*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_revisions/list_by_ids
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| ids | []int64 (formatted integer) |  | 模板文件版本ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_revisions/list_by_ids HTTP/1.1
+Content-Type: application/json
+
+{
+  "ids": [
+    {}
+  ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
 ### <span id="config-project-list-template-sets"></span> 获取模板套餐列表 (*Config_Project_ListTemplateSets*)
 
 ```
@@ -16399,6 +16445,54 @@ GET /api/v1/config/biz/{bizId}/projects/{projectId}/template_spaces HTTP/1.1
 Content-Type: application/json
 
 
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="config-project-list-template-variables"></span> 获取模板变量列表 (*Config_Project_ListTemplateVariables*)
+
+```
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/list
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| bizId | int64 (formatted integer) | ✓ | 业务ID |
+| projectId | int64 (formatted integer) | ✓ | 项目ID |
+| all | boolean |  | 是否获取所有 |
+| limit | int64 (formatted integer) |  | 每页条数 |
+| searchFields | string |  | 支持搜索的字段：name |
+| searchValue | string |  | 搜索的值 |
+| start | int64 (formatted integer) |  | 当前页码 |
+| topIds | []int64 (formatted integer) |  | 需置顶ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{bizId}/projects/{projectId}/template_variables/list HTTP/1.1
+Content-Type: application/json
+
+{
+  "all": false,
+  "limit": 0,
+  "searchFields": "",
+  "searchValue": "",
+  "start": 0,
+  "topIds": [
+    {}
+  ]
+}
 ```
 
 #### 输出示例
@@ -19064,6 +19158,124 @@ Content-Type: application/json
 }
 ```
 
+### <span id="confirm-content-upload"></span> 确认文件内容上传 (*confirm_content_upload*)
+
+```
+POST /api/v1/biz/{biz_id}/content/upload/confirm
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| X-Bscp-App-Id | integer |  | 如果是应用配置项，则设置该应用ID |
+| X-Bscp-Template-Space-Id | integer |  | 如果是模版配置项，则设置该模版空间ID |
+| sign | string |  | Sign 配置内容的 sha256 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+| data.byte_size | integer |  |
+| data.md5 | string |  |
+| data.sha256 | string |  |
+
+
+
+#### 输入示例
+
+```bash
+POST /api/v1/biz/{biz_id}/content/upload/confirm HTTP/1.1
+Content-Type: application/json
+
+{
+  "sign": ""
+}
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {
+    "byte_size": 0,
+    "md5": "",
+    "sha256": ""
+  }
+}
+```
+
+### <span id="create-content-upload-url"></span> 申请文件内容上传链接 (*create_content_upload_url*)
+
+```
+POST /api/v1/biz/{biz_id}/content/upload_url
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| X-Bscp-App-Id | integer |  | 如果是应用配置项，则设置该应用ID |
+| X-Bscp-Template-Space-Id | integer |  | 如果是模版配置项，则设置该模版空间ID |
+| byte_size | integer |  | ByteSize 文件大小 |
+| file_name | string |  | FileName 文件名，kind=transfer 时必填 |
+| kind | string |  | Kind 上传类型：content 配置内容，transfer 导入压缩包 |
+| sign | string |  | Sign 配置内容的 sha256，kind=content 时必填 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+| data.exists | boolean | Exists 配置内容是否已存在，已存在时不需要上传，直接调用确认接口 |
+| data.expire_seconds | integer | ExpireSeconds 链接有效期 |
+| data.headers | map of string | Headers 上传时需要附带的请求头 |
+| data.method | string | Method 上传使用的 HTTP 方法 |
+| data.transfer_id | string | TransferID 中转文件 ID，kind=transfer 时返回，导入时传入 |
+| data.upload_url | string | UploadURL 临时上传链接，只能用 1 次 |
+
+
+
+#### 输入示例
+
+```bash
+POST /api/v1/biz/{biz_id}/content/upload_url HTTP/1.1
+Content-Type: application/json
+
+{
+  "byte_size": 0,
+  "file_name": "",
+  "kind": "",
+  "sign": ""
+}
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {
+    "exists": false,
+    "expire_seconds": 0,
+    "headers": {},
+    "method": "",
+    "transfer_id": "",
+    "upload_url": ""
+  }
+}
+```
+
 ### <span id="download-content"></span> 下载文件内容 (*download_content*)
 
 ```
@@ -19259,6 +19471,58 @@ Content-Type: application/json
 {}
 ```
 
+### <span id="get-config-items-export-url"></span> 获取配置项压缩包下载链接 (*get_config_items_export_url*)
+
+```
+GET /api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/config_item/export_url
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| app_id | integer | ✓ | 服务ID |
+| biz_id | integer | ✓ | 业务ID |
+| env_id | integer | ✓ | 环境ID |
+| project_id | integer | ✓ | 项目ID |
+| release_id | integer | ✓ | 版本ID，0 表示未命名版本 |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+| data.download_url | string | DownloadURL 压缩包的临时下载链接，只能用 1 次 |
+| data.expire_seconds | integer | ExpireSeconds 链接有效期 |
+| data.file_name | string | FileName 压缩包文件名 |
+
+
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/config_item/export_url HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {
+    "download_url": "",
+    "expire_seconds": 0,
+    "file_name": ""
+  }
+}
+```
+
 ### <span id="get-content-download-url"></span> 获取文件内容下载URL (*get_content_download_url*)
 
 ```
@@ -19273,6 +19537,7 @@ GET /api/v1/biz/{biz_id}/content/download_url
 | X-Bkapi-File-Content-Id | string | ✓ | 上传文件内容的SHA256值 |
 | X-Bscp-App-Id | integer |  | 如果是应用配置项，则设置该应用ID |
 | X-Bscp-Template-Space-Id | integer |  | 如果是模版配置项，则设置该模版空间ID |
+| expire_seconds | integer |  | 链接有效期（秒），范围 60～3600，不传时为 3600。存储不支持直连时固定为 3600 |
 
 #### 输出参数
 
@@ -19414,6 +19679,57 @@ Content-Type: application/json
 }
 ```
 
+### <span id="get-template-export-url"></span> 获取模板压缩包下载链接 (*get_template_export_url*)
+
+```
+GET /api/v1/config/biz/{biz_id}/projects/{project_id}/template_spaces/{template_space_id}/templates/{template_id}/export_url
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| project_id | integer | ✓ | 项目ID |
+| template_id | integer | ✓ | 模板ID，0 表示导出整个模板空间 |
+| template_space_id | integer | ✓ | 模板空间ID |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+| data.download_url | string | DownloadURL 压缩包的临时下载链接，只能用 1 次 |
+| data.expire_seconds | integer | ExpireSeconds 链接有效期 |
+| data.file_name | string | FileName 压缩包文件名 |
+
+
+
+#### 输入示例
+
+```bash
+GET /api/v1/config/biz/{biz_id}/projects/{project_id}/template_spaces/{template_space_id}/templates/{template_id}/export_url HTTP/1.1
+Content-Type: application/json
+
+
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {
+    "download_url": "",
+    "expire_seconds": 0,
+    "file_name": ""
+  }
+}
+```
+
 ### <span id="get-ui-feature-flags"></span> 获取特性开关及资源限制配置（页面使用） (*get_ui_feature_flags*)
 
 ```
@@ -19508,6 +19824,181 @@ Content-Type: application/json
     "tenant_id": "",
     "time_zone": "",
     "username": ""
+  }
+}
+```
+
+### <span id="import-config-items-by-transfer"></span> 按中转文件导入配置项 (*import_config_items_by_transfer*)
+
+```
+POST /api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/config_item/import_by_transfer
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| app_id | integer | ✓ | 服务ID |
+| biz_id | integer | ✓ | 业务ID |
+| env_id | integer | ✓ | 环境ID |
+| project_id | integer | ✓ | 项目ID |
+| file_name | string |  | FileName 原始文件名，不解压时作为导入后的文件名 |
+| transfer_id | string |  | TransferID 申请上传链接（kind=transfer）时返回的中转文件 ID |
+| unzip | boolean |  | Unzip 是否自动解压，对应旧导入接口的请求头 X-Bscp-Unzip |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+| data.exist | \[\][TypesTemplateItem](#types-template-item) |  |
+| data.msg | string |  |
+| data.non_exist | \[\][TypesTemplateItem](#types-template-item) |  |
+
+
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/config_item/import_by_transfer HTTP/1.1
+Content-Type: application/json
+
+{
+  "file_name": "",
+  "transfer_id": "",
+  "unzip": false
+}
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {
+    "exist": [
+      {
+        "byte_size": 0,
+        "file_mode": "",
+        "file_type": "",
+        "id": 0,
+        "md5": "",
+        "memo": "",
+        "name": "",
+        "path": "",
+        "privilege": "",
+        "sign": "",
+        "user": "",
+        "user_group": ""
+      }
+    ],
+    "msg": "",
+    "non_exist": [
+      {
+        "byte_size": 0,
+        "file_mode": "",
+        "file_type": "",
+        "id": 0,
+        "md5": "",
+        "memo": "",
+        "name": "",
+        "path": "",
+        "privilege": "",
+        "sign": "",
+        "user": "",
+        "user_group": ""
+      }
+    ]
+  }
+}
+```
+
+### <span id="import-templates-by-transfer"></span> 按中转文件导入模板 (*import_templates_by_transfer*)
+
+```
+POST /api/v1/config/biz/{biz_id}/projects/{project_id}/template_spaces/{template_space_id}/templates/import_by_transfer
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| biz_id | integer | ✓ | 业务ID |
+| project_id | integer | ✓ | 项目ID |
+| template_space_id | integer | ✓ | 模板空间ID |
+| file_name | string |  | FileName 原始文件名，不解压时作为导入后的文件名 |
+| transfer_id | string |  | TransferID 申请上传链接（kind=transfer）时返回的中转文件 ID |
+| unzip | boolean |  | Unzip 是否自动解压，对应旧导入接口的请求头 X-Bscp-Unzip |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| code | integer | 返回码 |
+| message | string | 返回消息 |
+| data | object | 返回body |
+| data.exist | \[\][TypesTemplateItem](#types-template-item) |  |
+| data.msg | string |  |
+| data.non_exist | \[\][TypesTemplateItem](#types-template-item) |  |
+
+
+
+#### 输入示例
+
+```bash
+POST /api/v1/config/biz/{biz_id}/projects/{project_id}/template_spaces/{template_space_id}/templates/import_by_transfer HTTP/1.1
+Content-Type: application/json
+
+{
+  "file_name": "",
+  "transfer_id": "",
+  "unzip": false
+}
+```
+
+#### 输出示例
+
+```json
+{
+  "data": {
+    "exist": [
+      {
+        "byte_size": 0,
+        "file_mode": "",
+        "file_type": "",
+        "id": 0,
+        "md5": "",
+        "memo": "",
+        "name": "",
+        "path": "",
+        "privilege": "",
+        "sign": "",
+        "user": "",
+        "user_group": ""
+      }
+    ],
+    "msg": "",
+    "non_exist": [
+      {
+        "byte_size": 0,
+        "file_mode": "",
+        "file_type": "",
+        "id": 0,
+        "md5": "",
+        "memo": "",
+        "name": "",
+        "path": "",
+        "privilege": "",
+        "sign": "",
+        "user": "",
+        "user_group": ""
+      }
+    ]
   }
 }
 ```
@@ -29697,6 +30188,59 @@ any
 
 
 
+### <span id="service-confirm-upload-req"></span> service.ConfirmUploadReq
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| sign | string| `string` |  | | Sign 配置内容的 sha256 |  |
+
+
+
+### <span id="service-create-upload-url-req"></span> service.CreateUploadURLReq
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| byte_size | integer| `int64` |  | | ByteSize 文件大小 |  |
+| file_name | string| `string` |  | | FileName 文件名，kind=transfer 时必填 |  |
+| kind | string| `string` |  | | Kind 上传类型：content 配置内容，transfer 导入压缩包 |  |
+| sign | string| `string` |  | | Sign 配置内容的 sha256，kind=content 时必填 |  |
+
+
+
+### <span id="service-create-upload-url-resp"></span> service.CreateUploadURLResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| exists | boolean| `bool` |  | | Exists 配置内容是否已存在，已存在时不需要上传，直接调用确认接口 |  |
+| expire_seconds | integer| `int64` |  | | ExpireSeconds 链接有效期 |  |
+| headers | map of string| `map[string]string` |  | | Headers 上传时需要附带的请求头 |  |
+| method | string| `string` |  | | Method 上传使用的 HTTP 方法 |  |
+| transfer_id | string| `string` |  | | TransferID 中转文件 ID，kind=transfer 时返回，导入时传入 |  |
+| upload_url | string| `string` |  | | UploadURL 临时上传链接，只能用 1 次 |  |
+
+
+
 ### <span id="service-download-url-response"></span> service.DownloadURLResponse
 
 
@@ -29710,6 +30254,23 @@ any
 |------|------|---------|:--------:| ------- |-------------|---------|
 | download_url | string| `string` |  | |  |  |
 | expire_seconds | integer| `int64` |  | |  |  |
+
+
+
+### <span id="service-export-url-response"></span> service.ExportURLResponse
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| download_url | string| `string` |  | | DownloadURL 压缩包的临时下载链接，只能用 1 次 |  |
+| expire_seconds | integer| `int64` |  | | ExpireSeconds 链接有效期 |  |
+| file_name | string| `string` |  | | FileName 压缩包文件名 |  |
 
 
 
@@ -29733,6 +30294,23 @@ any
 
 
 
+### <span id="service-import-by-transfer-req"></span> service.ImportByTransferReq
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| file_name | string| `string` |  | | FileName 原始文件名，不解压时作为导入后的文件名 |  |
+| transfer_id | string| `string` |  | | TransferID 申请上传链接（kind=transfer）时返回的中转文件 ID |  |
+| unzip | boolean| `bool` |  | | Unzip 是否自动解压，对应旧导入接口的请求头 X-Bscp-Unzip |  |
+
+
+
 ### <span id="service-trpc-go-plugin"></span> service.TrpcGoPlugin
 
 
@@ -29747,5 +30325,48 @@ any
 | bscp_module_domain | string| `string` |  | |  |  |
 | enable | boolean| `bool` |  | |  |  |
 | module_domain | string| `string` |  | |  |  |
+
+
+
+### <span id="types-template-item"></span> types.TemplateItem
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| byte_size | integer| `int64` |  | |  |  |
+| file_mode | string| `string` |  | |  |  |
+| file_type | string| `string` |  | |  |  |
+| id | integer| `int64` |  | |  |  |
+| md5 | string| `string` |  | |  |  |
+| memo | string| `string` |  | |  |  |
+| name | string| `string` |  | |  |  |
+| path | string| `string` |  | |  |  |
+| privilege | string| `string` |  | |  |  |
+| sign | string| `string` |  | |  |  |
+| user | string| `string` |  | |  |  |
+| user_group | string| `string` |  | |  |  |
+
+
+
+### <span id="types-templates-import-resp"></span> types.TemplatesImportResp
+
+
+  
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| exist | \[\][TypesTemplateItem](#types-template-item)| `[]*TypesTemplateItem` |  | |  |  |
+| msg | string| `string` |  | |  |  |
+| non_exist | \[\][TypesTemplateItem](#types-template-item)| `[]*TypesTemplateItem` |  | |  |  |
 
 

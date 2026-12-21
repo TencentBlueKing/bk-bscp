@@ -16,6 +16,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -46,6 +47,7 @@ import (
 	"github.com/TencentBlueKing/bk-bscp/pkg/i18n"
 	"github.com/TencentBlueKing/bk-bscp/pkg/iam/meta"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
+	"github.com/TencentBlueKing/bk-bscp/pkg/logs"
 	pbcs "github.com/TencentBlueKing/bk-bscp/pkg/protocol/config-server"
 	pbci "github.com/TencentBlueKing/bk-bscp/pkg/protocol/core/config-item"
 	"github.com/TencentBlueKing/bk-bscp/pkg/rest"
@@ -69,25 +71,15 @@ type configImport struct {
 // TemplateConfigFileImport Import template config file
 // nolint:funlen
 func (c *configImport) TemplateConfigFileImport(w http.ResponseWriter, r *http.Request) {
-	start := time.Now()
 	kt := kit.MustGetKit(r.Context())
+	// Ensure r.Body is closed after reading
+	defer r.Body.Close()
 
 	unzipStr := r.Header.Get("X-Bscp-Unzip")
 	unzip, _ := strconv.ParseBool(unzipStr)
 
-	tmplSpaceIdStr := chi.URLParam(r, "template_space_id")
-	tmplSpaceID, _ := strconv.Atoi(tmplSpaceIdStr)
-	if tmplSpaceID == 0 {
-		_ = render.Render(w, r, rest.BadRequest(errors.New(i18n.T(kt, "id is required"))))
-		return
-	}
-
-	// 模板只有业务权限
-	res := []*meta.ResourceAttribute{
-		{Basic: meta.Basic{Type: meta.Biz, Action: meta.FindBusinessResource}, BizID: kt.BizID},
-	}
-	if err := c.authorizer.Authorize(kt, res...); err != nil {
-		_ = render.Render(w, r, rest.GRPCErr(err))
+	tmplSpaceID, ok := c.authorizeTemplateImport(w, r, kt)
+	if !ok {
 		return
 	}
 
@@ -106,6 +98,35 @@ func (c *configImport) TemplateConfigFileImport(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	c.importTemplates(w, r, kt, tmplSpaceID, r.Body, r.ContentLength, fileName, unzip)
+}
+
+// authorizeTemplateImport 校验模板空间 ID 和业务权限，失败时已写入响应
+func (c *configImport) authorizeTemplateImport(w http.ResponseWriter, r *http.Request, kt *kit.Kit) (uint32, bool) {
+	tmplSpaceID, _ := strconv.Atoi(chi.URLParam(r, "template_space_id"))
+	if tmplSpaceID == 0 {
+		_ = render.Render(w, r, rest.BadRequest(errors.New(i18n.T(kt, "id is required"))))
+		return 0, false
+	}
+
+	// 模板只有业务权限
+	res := []*meta.ResourceAttribute{
+		{Basic: meta.Basic{Type: meta.Biz, Action: meta.FindBusinessResource}, BizID: kt.BizID},
+	}
+	if err := c.authorizer.Authorize(kt, res...); err != nil {
+		_ = render.Render(w, r, rest.GRPCErr(err))
+		return 0, false
+	}
+	return uint32(tmplSpaceID), true
+}
+
+// importTemplates 解包并导入模板文件，body 为整文件或压缩包内容，size 为其字节数
+// nolint:funlen
+func (c *configImport) importTemplates(w http.ResponseWriter, r *http.Request, kt *kit.Kit, tmplSpaceID uint32,
+	body io.Reader, size int64, fileName string, unzip bool) {
+	start := time.Now()
+	tmplSpaceIdStr := strconv.FormatUint(uint64(tmplSpaceID), 10)
+
 	// Validation size
 	totleContentLength, singleContentLength := getUploadConfig(kt.BizID)
 
@@ -116,30 +137,23 @@ func (c *configImport) TemplateConfigFileImport(w http.ResponseWriter, r *http.R
 		maxSize = singleContentLength
 	}
 
-	if err = checkUploadSize(kt, r, maxSize); err != nil {
+	if err := checkUploadSize(kt, size, maxSize); err != nil {
 		_ = render.Render(w, r, rest.BadRequest(err))
 		return
 	}
 
-	// Ensure r.Body is closed after reading
-	defer r.Body.Close()
-	buffer := make([]byte, 512)
-	// 读取前512字节以检测文件类型
-	n, errR := r.Body.Read(buffer[:512])
-	if errR != nil && errR != io.EOF {
+	buffer, combinedReader, err := peekFileHeader(body)
+	if err != nil {
 		_ = render.Render(w, r,
-			rest.BadRequest(errors.New(i18n.T(kt, "read file failed, err: %v", errR))))
+			rest.BadRequest(errors.New(i18n.T(kt, "read file failed, err: %v", err))))
 		return
 	}
-
-	// 组合上一次读取
-	combinedReader := io.MultiReader(bytes.NewReader(buffer[:n]), r.Body)
 
 	// 默认当文件处理
 	identifyFileType := archive.Unknown
 	// 自动解压
 	if unzip {
-		identifyFileType = archive.IdentifyFileType(buffer[:n])
+		identifyFileType = archive.IdentifyFileType(buffer)
 	}
 
 	// 创建目录
@@ -190,7 +204,7 @@ func (c *configImport) TemplateConfigFileImport(w http.ResponseWriter, r *http.R
 	totalSize, _ := getDirSize(dirPath)
 	c.uploadFileMetrics(kt.BizID, tmplSpaceIdStr, totalSize)
 
-	if err = c.checkFileConfictsWithTemplates(kt, uint32(tmplSpaceID), fileItems); err != nil {
+	if err = c.checkFileConfictsWithTemplates(kt, tmplSpaceID, fileItems); err != nil {
 		_ = render.Render(w, r, rest.BadRequest(err))
 		return
 	}
@@ -226,7 +240,7 @@ func (c *configImport) TemplateConfigFileImport(w http.ResponseWriter, r *http.R
 		// 批量验证biz_id、template_space_id、name、path是否存在
 		tuple, err := c.cfgClient.ListTemplateByTuple(kt.RpcCtx(), &pbcs.ListTemplateByTupleReq{
 			BizId:           kt.BizID,
-			TemplateSpaceId: uint32(tmplSpaceID),
+			TemplateSpaceId: tmplSpaceID,
 			ProjectId:       kt.ProjectID,
 			Items:           batch,
 		})
@@ -283,9 +297,7 @@ func (c *configImport) TemplateConfigFileImport(w http.ResponseWriter, r *http.R
 }
 
 // ConfigFileImport Import config file
-// nolint:funlen,gocyclo
 func (c *configImport) ConfigFileImport(w http.ResponseWriter, r *http.Request) {
-	start := time.Now()
 	kt := kit.MustGetKit(r.Context())
 	// Ensure r.Body is closed after reading
 	defer r.Body.Close()
@@ -293,17 +305,7 @@ func (c *configImport) ConfigFileImport(w http.ResponseWriter, r *http.Request) 
 	unzipStr := r.Header.Get("X-Bscp-Unzip")
 	unzip, _ := strconv.ParseBool(unzipStr)
 
-	appIdStr := chi.URLParam(r, "app_id")
-	appId, _ := strconv.Atoi(appIdStr)
-	if appId == 0 {
-		_ = render.Render(w, r, rest.BadRequest(errors.New(i18n.T(kt, "id is required"))))
-		return
-	}
-	kt.AppID = uint32(appId)
-
-	res := meta.AppAuthResources(kt.BizID, kt.ProjectID, kt.EnvID, kt.AppID, meta.Update)
-	if err := c.authorizer.Authorize(kt, res...); err != nil {
-		_ = render.Render(w, r, rest.GRPCErr(err))
+	if !c.authorizeConfigImport(w, r, kt) {
 		return
 	}
 
@@ -322,6 +324,33 @@ func (c *configImport) ConfigFileImport(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	c.importConfigItems(w, r, kt, r.Body, r.ContentLength, fileName, unzip)
+}
+
+// authorizeConfigImport 校验服务 ID 和服务编辑权限，失败时已写入响应
+func (c *configImport) authorizeConfigImport(w http.ResponseWriter, r *http.Request, kt *kit.Kit) bool {
+	appId, _ := strconv.Atoi(chi.URLParam(r, "app_id"))
+	if appId == 0 {
+		_ = render.Render(w, r, rest.BadRequest(errors.New(i18n.T(kt, "id is required"))))
+		return false
+	}
+	kt.AppID = uint32(appId)
+
+	res := meta.AppAuthResources(kt.BizID, kt.ProjectID, kt.EnvID, kt.AppID, meta.Update)
+	if err := c.authorizer.Authorize(kt, res...); err != nil {
+		_ = render.Render(w, r, rest.GRPCErr(err))
+		return false
+	}
+	return true
+}
+
+// importConfigItems 解包并导入服务配置文件，body 为整文件或压缩包内容，size 为其字节数
+// nolint:funlen,gocyclo
+func (c *configImport) importConfigItems(w http.ResponseWriter, r *http.Request, kt *kit.Kit, body io.Reader,
+	size int64, fileName string, unzip bool) {
+	start := time.Now()
+	appIdStr := strconv.FormatUint(uint64(kt.AppID), 10)
+
 	// Validation size
 	totleContentLength, singleContentLength := getUploadConfig(kt.BizID)
 	var maxSize int64
@@ -330,27 +359,23 @@ func (c *configImport) ConfigFileImport(w http.ResponseWriter, r *http.Request) 
 	} else {
 		maxSize = singleContentLength
 	}
-	if err = checkUploadSize(kt, r, maxSize); err != nil {
+	if err := checkUploadSize(kt, size, maxSize); err != nil {
 		_ = render.Render(w, r, rest.BadRequest(err))
 		return
 	}
-	buffer := make([]byte, 512)
-	// 读取前512字节以检测文件类型
-	n, errR := r.Body.Read(buffer[:512])
-	if errR != nil && errR != io.EOF {
+
+	buffer, combinedReader, err := peekFileHeader(body)
+	if err != nil {
 		_ = render.Render(w, r,
-			rest.BadRequest(errors.New(i18n.T(kt, "read file failed, err: %v", errR))))
+			rest.BadRequest(errors.New(i18n.T(kt, "read file failed, err: %v", err))))
 		return
 	}
-
-	// 组合上一次读取
-	combinedReader := io.MultiReader(bytes.NewReader(buffer[:n]), r.Body)
 
 	// 默认当文件处理
 	identifyFileType := archive.Unknown
 	// 自动解压
 	if unzip {
-		identifyFileType = archive.IdentifyFileType(buffer[:n])
+		identifyFileType = archive.IdentifyFileType(buffer)
 	}
 
 	// 创建目录
@@ -519,10 +544,133 @@ func (c *configImport) ConfigFileImport(w http.ResponseWriter, r *http.Request) 
 	}))
 }
 
+// ImportByTransferReq 按中转文件导入的请求
+type ImportByTransferReq struct {
+	// TransferID 申请上传链接（kind=transfer）时返回的中转文件 ID
+	TransferID string `json:"transfer_id"`
+	// FileName 原始文件名，不解压时作为导入后的文件名
+	FileName string `json:"file_name"`
+	// Unzip 是否自动解压，对应旧导入接口的请求头 X-Bscp-Unzip
+	Unzip bool `json:"unzip"`
+}
+
+// ConfigFileImportByTransfer 按中转文件导入服务配置
+// ConfigFileImportByTransfer godoc
+//
+//	@Summary	按中转文件导入配置项
+//	@Tags		文件相关
+//	@Accept		json
+//	@Produce	json
+//	@Param		biz_id		path		int												true	"业务ID"
+//	@Param		project_id	path		int												true	"项目ID"
+//	@Param		env_id		path		int												true	"环境ID"
+//	@Param		app_id		path		int												true	"服务ID"
+//	@Param		data		body		ImportByTransferReq								true	"中转文件信息"
+//	@Success	200			{object}	rest.OKResponse{data=types.TemplatesImportResp}	"desc"
+//	@Router		/api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/config_item/import_by_transfer [post]
+//	@ID			import_config_items_by_transfer
+func (c *configImport) ConfigFileImportByTransfer(w http.ResponseWriter, r *http.Request) {
+	kt := kit.MustGetKit(r.Context())
+	if !c.authorizeConfigImport(w, r, kt) {
+		return
+	}
+
+	c.importByTransfer(w, r, kt, func(body io.Reader, size int64, req *ImportByTransferReq) {
+		c.importConfigItems(w, r, kt, body, size, req.FileName, req.Unzip)
+	})
+}
+
+// TemplateConfigFileImportByTransfer 按中转文件导入模板
+// TemplateConfigFileImportByTransfer godoc
+//
+//	@Summary	按中转文件导入模板
+//	@Tags		文件相关
+//	@Accept		json
+//	@Produce	json
+//	@Param		biz_id				path		int												true	"业务ID"
+//	@Param		project_id			path		int												true	"项目ID"
+//	@Param		template_space_id	path		int												true	"模板空间ID"
+//	@Param		data				body		ImportByTransferReq								true	"中转文件信息"
+//	@Success	200					{object}	rest.OKResponse{data=types.TemplatesImportResp}	"desc"
+//	@Router		/api/v1/config/biz/{biz_id}/projects/{project_id}/template_spaces/{template_space_id}/templates/import_by_transfer [post]
+//	@ID			import_templates_by_transfer
+func (c *configImport) TemplateConfigFileImportByTransfer(w http.ResponseWriter, r *http.Request) {
+	kt := kit.MustGetKit(r.Context())
+	tmplSpaceID, ok := c.authorizeTemplateImport(w, r, kt)
+	if !ok {
+		return
+	}
+
+	c.importByTransfer(w, r, kt, func(body io.Reader, size int64, req *ImportByTransferReq) {
+		c.importTemplates(w, r, kt, tmplSpaceID, body, size, req.FileName, req.Unzip)
+	})
+}
+
+// importByTransfer 读取本业务的中转文件交给导入逻辑，结束后不论成功失败都删除中转文件
+func (c *configImport) importByTransfer(w http.ResponseWriter, r *http.Request, kt *kit.Kit,
+	doImport func(body io.Reader, size int64, req *ImportByTransferReq)) {
+	direct, ok := repository.AsDirectAccessor(c.provider)
+	if !ok {
+		_ = render.Render(w, r, rest.BadRequest(repository.ErrDirectAccessUnsupported))
+		return
+	}
+
+	req := new(ImportByTransferReq)
+	if err := json.NewDecoder(r.Body).Decode(req); err != nil {
+		_ = render.Render(w, r, rest.BadRequest(err))
+		return
+	}
+	if err := tools.ValidateFileName(kt, req.FileName); err != nil {
+		_ = render.Render(w, r, rest.BadRequest(err))
+		return
+	}
+	obj, err := repository.TransferObject(kt.BizID, req.TransferID)
+	if err != nil {
+		_ = render.Render(w, r, rest.BadRequest(err))
+		return
+	}
+
+	defer func() {
+		if delErr := direct.Delete(kt, obj); delErr != nil {
+			logs.Errorf("delete transfer file %s failed, err: %v, rid: %s", obj.Path, delErr, kt.Rid)
+		}
+	}()
+
+	metadata, err := direct.Stat(kt, obj)
+	if err != nil {
+		if errors.Is(err, errf.ErrFileContentNotFound) {
+			_ = render.Render(w, r, rest.BadRequest(errors.New("transfer file not found, please upload again")))
+			return
+		}
+		renderRepoErr(w, r, kt, err)
+		return
+	}
+
+	body, _, err := direct.Open(kt, obj)
+	if err != nil {
+		renderRepoErr(w, r, kt, err)
+		return
+	}
+	defer body.Close()
+
+	doImport(body, metadata.ByteSize, req)
+}
+
+// peekFileHeader 读取前 512 字节用于识别文件类型，返回的 reader 仍包含完整内容
+func peekFileHeader(body io.Reader) ([]byte, io.Reader, error) {
+	buffer := make([]byte, 512)
+	// 网络流单次 Read 可能不足 512 字节，tar 的类型标识在第 257 字节之后
+	n, err := io.ReadFull(body, buffer)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, nil, err
+	}
+	return buffer[:n], io.MultiReader(bytes.NewReader(buffer[:n]), body), nil
+}
+
 // 检测上传文件的大小
-func checkUploadSize(kt *kit.Kit, r *http.Request, maxSizeMB int64) error {
+func checkUploadSize(kt *kit.Kit, contentLength int64, maxSizeMB int64) error {
 	maxSize := maxSizeMB * constant.MB
-	if r.ContentLength > maxSize {
+	if contentLength > maxSize {
 		return errors.New(i18n.T(kt, "upload failed, please make sure the file size does not exceed %s",
 			tools.BytesToHumanReadable(uint64(maxSize))))
 	}

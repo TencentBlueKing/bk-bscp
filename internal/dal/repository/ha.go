@@ -18,6 +18,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/bedis"
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
@@ -134,6 +135,69 @@ func (c *haClient) DownloadLink(kt *kit.Kit, sign string, fetchLimit uint32) ([]
 	}
 
 	return urls, nil
+}
+
+// masterDirect 直连只用主存储：备存储可能是浏览器访问不到的内网 COS，中转文件也不同步到备存储
+func (c *haClient) masterDirect() (DirectAccessor, error) {
+	d, ok := AsDirectAccessor(c.master)
+	if !ok {
+		return nil, ErrDirectAccessUnsupported
+	}
+	return d, nil
+}
+
+// TempUploadURL 主存储的临时上传链接
+func (c *haClient) TempUploadURL(kt *kit.Kit, obj DirectObject, expire time.Duration) (string, error) {
+	d, err := c.masterDirect()
+	if err != nil {
+		return "", err
+	}
+	return d.TempUploadURL(kt, obj, expire)
+}
+
+// TempDownloadURL 主存储的临时下载链接
+func (c *haClient) TempDownloadURL(kt *kit.Kit, obj DirectObject, expire time.Duration) (string, error) {
+	d, err := c.masterDirect()
+	if err != nil {
+		return "", err
+	}
+	return d.TempDownloadURL(kt, obj, expire)
+}
+
+// Stat 主存储的对象元数据
+func (c *haClient) Stat(kt *kit.Kit, obj DirectObject) (*ObjectMetadata, error) {
+	d, err := c.masterDirect()
+	if err != nil {
+		return nil, err
+	}
+	return d.Stat(kt, obj)
+}
+
+// Open 读取主存储的对象
+func (c *haClient) Open(kt *kit.Kit, obj DirectObject) (io.ReadCloser, int64, error) {
+	d, err := c.masterDirect()
+	if err != nil {
+		return nil, 0, err
+	}
+	return d.Open(kt, obj)
+}
+
+// Put 写入主存储
+func (c *haClient) Put(kt *kit.Kit, obj DirectObject, body io.Reader, size int64) (*ObjectMetadata, error) {
+	d, err := c.masterDirect()
+	if err != nil {
+		return nil, err
+	}
+	return d.Put(kt, obj, body, size)
+}
+
+// Delete 删除主存储的对象
+func (c *haClient) Delete(kt *kit.Kit, obj DirectObject) error {
+	d, err := c.masterDirect()
+	if err != nil {
+		return err
+	}
+	return d.Delete(kt, obj)
 }
 
 // AsyncDownload ha repo

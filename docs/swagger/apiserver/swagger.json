@@ -160,6 +160,12 @@
                         "name": "X-Bkapi-File-Content-Id",
                         "in": "header",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "链接有效期（秒），范围 60～3600，不传时为 3600。存储不支持直连时固定为 3600",
+                        "name": "expire_seconds",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -503,6 +509,136 @@
                 }
             }
         },
+        "/api/v1/biz/{biz_id}/content/upload/confirm": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "确认文件内容上传",
+                "operationId": "confirm_content_upload",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是应用配置项，则设置该应用ID",
+                        "name": "X-Bscp-App-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是模版配置项，则设置该模版空间ID",
+                        "name": "X-Bscp-Template-Space-Id",
+                        "in": "header"
+                    },
+                    {
+                        "description": "上传的内容",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/service.ConfirmUploadReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/repository.ObjectMetadata"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/biz/{biz_id}/content/upload_url": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "申请文件内容上传链接",
+                "operationId": "create_content_upload_url",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是应用配置项，则设置该应用ID",
+                        "name": "X-Bscp-App-Id",
+                        "in": "header"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "如果是模版配置项，则设置该模版空间ID",
+                        "name": "X-Bscp-Template-Space-Id",
+                        "in": "header"
+                    },
+                    {
+                        "description": "上传信息",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/service.CreateUploadURLReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.CreateUploadURLResp"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/kvs/export": {
             "get": {
                 "produces": [
@@ -562,6 +698,152 @@
                         "description": "导出的文件内容",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/config_item/import_by_transfer": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "按中转文件导入配置项",
+                "operationId": "import_config_items_by_transfer",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "环境ID",
+                        "name": "env_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "服务ID",
+                        "name": "app_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "中转文件信息",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/service.ImportByTransferReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/types.TemplatesImportResp"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/config/biz/{biz_id}/projects/{project_id}/envs/{env_id}/apps/{app_id}/releases/{release_id}/config_item/export_url": {
+            "get": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "获取配置项压缩包下载链接",
+                "operationId": "get_config_items_export_url",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "环境ID",
+                        "name": "env_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "服务ID",
+                        "name": "app_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "版本ID，0 表示未命名版本",
+                        "name": "release_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.ExportURLResponse"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -683,6 +965,138 @@
                         "description": "导出的文件内容",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/config/biz/{biz_id}/projects/{project_id}/template_spaces/{template_space_id}/templates/import_by_transfer": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "按中转文件导入模板",
+                "operationId": "import_templates_by_transfer",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "模板空间ID",
+                        "name": "template_space_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "中转文件信息",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/service.ImportByTransferReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/types.TemplatesImportResp"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/config/biz/{biz_id}/projects/{project_id}/template_spaces/{template_space_id}/templates/{template_id}/export_url": {
+            "get": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件相关"
+                ],
+                "summary": "获取模板压缩包下载链接",
+                "operationId": "get_template_export_url",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "业务ID",
+                        "name": "biz_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "project_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "模板空间ID",
+                        "name": "template_space_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "模板ID，0 表示导出整个模板空间",
+                        "name": "template_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "desc",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/rest.OKResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.ExportURLResponse"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -1136,6 +1550,68 @@
                 "data": {}
             }
         },
+        "service.ConfirmUploadReq": {
+            "type": "object",
+            "properties": {
+                "sign": {
+                    "description": "Sign 配置内容的 sha256",
+                    "type": "string"
+                }
+            }
+        },
+        "service.CreateUploadURLReq": {
+            "type": "object",
+            "properties": {
+                "byte_size": {
+                    "description": "ByteSize 文件大小",
+                    "type": "integer"
+                },
+                "file_name": {
+                    "description": "FileName 文件名，kind=transfer 时必填",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind 上传类型：content 配置内容，transfer 导入压缩包",
+                    "type": "string"
+                },
+                "sign": {
+                    "description": "Sign 配置内容的 sha256，kind=content 时必填",
+                    "type": "string"
+                }
+            }
+        },
+        "service.CreateUploadURLResp": {
+            "type": "object",
+            "properties": {
+                "exists": {
+                    "description": "Exists 配置内容是否已存在，已存在时不需要上传，直接调用确认接口",
+                    "type": "boolean"
+                },
+                "expire_seconds": {
+                    "description": "ExpireSeconds 链接有效期",
+                    "type": "integer"
+                },
+                "headers": {
+                    "description": "Headers 上传时需要附带的请求头",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "method": {
+                    "description": "Method 上传使用的 HTTP 方法",
+                    "type": "string"
+                },
+                "transfer_id": {
+                    "description": "TransferID 中转文件 ID，kind=transfer 时返回，导入时传入",
+                    "type": "string"
+                },
+                "upload_url": {
+                    "description": "UploadURL 临时上传链接，只能用 1 次",
+                    "type": "string"
+                }
+            }
+        },
         "service.DownloadURLResponse": {
             "type": "object",
             "properties": {
@@ -1144,6 +1620,23 @@
                 },
                 "expire_seconds": {
                     "type": "integer"
+                }
+            }
+        },
+        "service.ExportURLResponse": {
+            "type": "object",
+            "properties": {
+                "download_url": {
+                    "description": "DownloadURL 压缩包的临时下载链接，只能用 1 次",
+                    "type": "string"
+                },
+                "expire_seconds": {
+                    "description": "ExpireSeconds 链接有效期",
+                    "type": "integer"
+                },
+                "file_name": {
+                    "description": "FileName 压缩包文件名",
+                    "type": "string"
                 }
             }
         },
@@ -1184,6 +1677,23 @@
                 }
             }
         },
+        "service.ImportByTransferReq": {
+            "type": "object",
+            "properties": {
+                "file_name": {
+                    "description": "FileName 原始文件名，不解压时作为导入后的文件名",
+                    "type": "string"
+                },
+                "transfer_id": {
+                    "description": "TransferID 申请上传链接（kind=transfer）时返回的中转文件 ID",
+                    "type": "string"
+                },
+                "unzip": {
+                    "description": "Unzip 是否自动解压，对应旧导入接口的请求头 X-Bscp-Unzip",
+                    "type": "boolean"
+                }
+            }
+        },
         "service.TrpcGoPlugin": {
             "type": "object",
             "properties": {
@@ -1195,6 +1705,67 @@
                 },
                 "module_domain": {
                     "type": "string"
+                }
+            }
+        },
+        "types.TemplateItem": {
+            "type": "object",
+            "properties": {
+                "byte_size": {
+                    "type": "integer"
+                },
+                "file_mode": {
+                    "type": "string"
+                },
+                "file_type": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "md5": {
+                    "type": "string"
+                },
+                "memo": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "privilege": {
+                    "type": "string"
+                },
+                "sign": {
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                },
+                "user_group": {
+                    "type": "string"
+                }
+            }
+        },
+        "types.TemplatesImportResp": {
+            "type": "object",
+            "properties": {
+                "exist": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/types.TemplateItem"
+                    }
+                },
+                "msg": {
+                    "type": "string"
+                },
+                "non_exist": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/types.TemplateItem"
+                    }
                 }
             }
         }

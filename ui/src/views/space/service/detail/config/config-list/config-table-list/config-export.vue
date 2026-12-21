@@ -29,7 +29,8 @@
 
 <script lang="ts" setup>
   import { computed, ref } from 'vue';
-  import { getExportKvFile } from '../../../../../../../api/config';
+  import { getExportKvFile, exportConfigFilesByURL } from '../../../../../../../api/config';
+  import { isContentDirectAccess, saveBlob } from '../../../../../../../api/direct-content';
   import { storeToRefs } from 'pinia';
   import useServiceStore from '../../../../../../../store/service';
   import useConfigStore from '../../../../../../../store/config';
@@ -93,8 +94,13 @@
 
   // 导出文件型服务配置
   const handleExportFile = async () => {
-    const link = document.createElement('a');
     const { bkBizId, envId, appId } = props;
+    if (isContentDirectAccess()) {
+      const { blob, fileName } = await exportConfigFilesByURL(bkBizId, projectId.value, envId, appId, props.versionId);
+      saveBlob(blob, fileName);
+      return;
+    }
+    const link = document.createElement('a');
     link.href = `${(window as any).BK_BCS_BSCP_API}/api/v1/config/biz/${bkBizId}/projects/${projectId.value}/envs/${envId}/apps/${appId}/releases/${
       props.versionId
     }/config_item/export`;

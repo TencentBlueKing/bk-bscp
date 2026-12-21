@@ -8,9 +8,13 @@ all:
 	@cd vault-server && make
 	@cd feed-proxy && make
 	@cd ui && make
+	@cd saas-ui && make
 
 ui:
 	@cd ui && make
+
+saas-ui:
+	@cd saas-ui && make
 
 feed:
 	@cd feed-server && make

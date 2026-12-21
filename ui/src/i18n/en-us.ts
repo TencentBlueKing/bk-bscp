@@ -1657,4 +1657,6 @@ export default {
   草稿保存成功: 'Draft saved successfully',
   可用: 'Available',
   失败信息: 'Failure Message',
+  存储访问失败: 'Storage access failed',
+  网络异常: 'Network error',
 };

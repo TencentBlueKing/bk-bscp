@@ -1,0 +1,20 @@
+# check_ui_coverage.py --strict 的忽略名单：前端调用、但网关上不注册的接口。
+# 格式：METHOD /api/v1/path  # 原因；路径参数写成 {}。
+
+# SaaS 下由 ui-server（cmd/saas-ui）本地返回
+GET /api/v1/logout  # saas-ui 本地返回登录地址
+
+# 旧的压缩包导入导出：文件字节经过 api-server。存储直连开关关闭时（私有化部署）仍会调用，SaaS 下 saas-ui 直接返回 400
+POST /api/v1/config/biz/{}/projects/{}/envs/{}/apps/{}/config_item/import/{}  # 开关关闭时的旧导入
+POST /api/v1/config/biz/{}/projects/{}/template_spaces/{}/templates/import/{}  # 开关关闭时的旧导入
+GET /api/v1/config/biz/{}/projects/{}/envs/{}/apps/{}/releases/{}/config_item/export  # 开关关闭时的旧导出
+GET /api/v1/config/biz/{}/projects/{}/template_spaces/{}/templates/{}/export  # 开关关闭时的旧导出
+
+# 死代码：api/ 下没有被引用的导出函数。脚本已按死代码处理，不影响 --strict；清理代码后删掉对应行
+GET /api/v1/config/biz/{}/apps/{}/xxx/xxx  # 死代码 api/client.ts getClusterList
+DELETE /api/v1/config/biz/{}/apps/{}/template_bindings/{}/template_set  # 死代码 api/config.ts deleteBoundPkg
+POST /api/v1/biz/{}/apps/{}/kvs/import  # 死代码 api/config.ts batchImportKvFile
+GET /api/v1/config/apps/{}/group_categories  # 死代码 api/group.ts getGroupCategories
+POST /api/v1/config/apps/{}/group_categories  # 死代码 api/group.ts createCategory
+DELETE /api/v1/config/apps/{}/groups/{}  # 死代码 api/group.ts delCategory
+DELETE /api/v1/config/biz/{}/template_spaces/{}/templates/{}/template_revisions/{}  # 死代码 api/template.ts deleteTemplateVersion

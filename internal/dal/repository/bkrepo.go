@@ -124,27 +124,32 @@ func (c *bkrepoClient) ensureProject(ctx context.Context) error {
 }
 
 func (c *bkrepoClient) ensureRepo(kt *kit.Kit) error {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
-	defer cancel()
-
-	ctx = kit.WithKit(ctx, kt)
-
 	repoName, err := repo.GenRepoName(kt.BizID)
 	if err != nil {
 		return err
 	}
 
-	if c.repoCreated.Exist(repoName) {
+	return c.ensureRepoByName(kt, repoName, fmt.Sprintf("bscp %d business repository", kt.BizID))
+}
+
+func (c *bkrepoClient) ensureRepoByName(kt *kit.Kit, repoName, description string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
+	defer cancel()
+
+	ctx = kit.WithKit(ctx, kt)
+
+	project, err := c.buildProject(kt)
+	if err != nil {
+		return err
+	}
+
+	cacheKey := project + "/" + repoName
+	if c.repoCreated.Exist(cacheKey) {
 		return nil
 	}
 
 	if err = c.ensureProject(ctx); err != nil {
 		return fmt.Errorf("ensure project: %w", err)
-	}
-
-	project, err := c.buildProject(kt)
-	if err != nil {
-		return err
 	}
 
 	repoReq := &repo.CreateRepoReq{
@@ -153,13 +158,13 @@ func (c *bkrepoClient) ensureRepo(kt *kit.Kit) error {
 		Type:          repo.RepositoryType,
 		Category:      repo.CategoryType,
 		Configuration: repo.Configuration{Type: repo.RepositoryCfgType},
-		Description:   fmt.Sprintf("bscp %d business repository", kt.BizID),
+		Description:   description,
 	}
 	if err := c.cli.CreateRepo(ctx, repoReq); err != nil {
 		return err
 	}
 
-	c.repoCreated.Set(repoName)
+	c.repoCreated.Set(cacheKey)
 	return nil
 }
 

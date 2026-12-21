@@ -38,3 +38,5 @@ frontend_conf:
     user_center_url: ""
   helper: ""
   enable_bk_notice: false
+  # 文件内容是否由浏览器直连存储上传下载，需要存储为 bkrepo 且 api-server 已提供直传接口
+  content_direct_access: false

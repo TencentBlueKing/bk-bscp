@@ -613,6 +613,11 @@ func (ds *dataService) startCronTasks() {
 		registerItsmV4Templates.Run()
 	}
 
+	// 清理过期的导入导出中转文件，只有支持直连的存储才会产生中转文件
+	if direct, ok := repository.AsDirectAccessor(ds.repo); ok {
+		crontab.NewCleanupTransfer(ds.daoSet, ds.sd, direct).Run()
+	}
+
 }
 
 // initBizHostCursors 初始化业务主机相关的游标
