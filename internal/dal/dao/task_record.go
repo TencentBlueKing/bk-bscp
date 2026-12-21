@@ -187,7 +187,7 @@ func (dao *taskRecordDao) ListForStatistics(kit *kit.Kit, filter *TaskRecordFilt
 //	  AND b.creator IN ('admin')
 //	  AND EXISTS (
 //	        SELECT 1 FROM task_records AS r
-//	        WHERE r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci
+//	        WHERE r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci
 //	          AND r.task_index_type = 'task_batch'
 //	          AND r.deleted_at IS NULL
 //	          AND <有效起止时间落在窗口内>
@@ -295,7 +295,7 @@ func (dao *taskRecordDao) taskRecordExistsQuery(kit *kit.Kit, filter *TaskRecord
 	sub := dao.genQ.TaskBatch.WithContext(skipTenantCtx).UnderlyingDB().Unscoped().
 		Table("task_records AS r").
 		Select("1").
-		Where("r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci").
+		Where("r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci").
 		Where("r.deleted_at IS NULL")
 	if filter.TaskIndexType != "" {
 		sub = sub.Where("r.task_index_type = ?", filter.TaskIndexType)
@@ -311,8 +311,11 @@ func (dao *taskRecordDao) taskRecordExistsQuery(kit *kit.Kit, filter *TaskRecord
 // join 用 CAST(b.id AS CHAR)：批次表先按租户、任务对象与批次终态收窄，再由批次主键
 // 驱动 task_records，task_index 侧因此能走 idx_task_index，一条 SQL 完成 join。
 // CAST 出来的字符串沿用连接默认排序规则，与 task_index 列比较时两端排序规则必须一致，否则报
-// Error 1267 Illegal mix of collations。已确认列与连接都是 utf8mb4_unicode_ci，这里显式
-// COLLATE 对齐，不再做运行时探测；换库后若复现 1267，应同步调整此处与库的排序规则。
+// Error 1267 Illegal mix of collations。正式库与任务框架建表的 task_index 都是
+// utf8mb4_general_ci；若写成 utf8mb4_unicode_ci，MySQL 会对索引列做排序规则转换，
+// 无法对 idx_task_index 做 ref 查找，统计 EXISTS 会退化成按 deleted_at 扫描并触发
+// 连接 readTimeout。这里显式 COLLATE 与列对齐，不再做运行时探测；换库后若复现 1267
+// 或 Warning 1739，应同步调整此处与库的排序规则。
 //
 // 时间窗按 applyTaskTimeRange 约束任务记录的有效起止时间。
 // 只需要批次引用时不要走这条 join（见 ListBatchRefs 的 EXISTS 半连接）。
@@ -321,7 +324,7 @@ func (dao *taskRecordDao) taskRecordExistsQuery(kit *kit.Kit, filter *TaskRecord
 //	SELECT r.task_id, r.task_index, ... , b.biz_id
 //	FROM task_batches AS b
 //	JOIN task_records AS r
-//	  ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci
+//	  ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci
 //	 AND r.task_index_type = 'task_batch'
 //	WHERE r.deleted_at IS NULL
 //	  AND b.tenant_id = 'default'
@@ -329,7 +332,7 @@ func (dao *taskRecordDao) taskRecordExistsQuery(kit *kit.Kit, filter *TaskRecord
 //	  AND b.status IN ('succeed','failed','partly_failed')
 //	ORDER BY r.created_at DESC, r.id DESC
 func (dao *taskRecordDao) batchTaskQuery(kit *kit.Kit, filter *TaskRecordBaseFilter) *gorm.DB {
-	joinCond := "JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci"
+	joinCond := "JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci"
 	joinArgs := make([]interface{}, 0, 1)
 	if filter.TaskIndexType != "" {
 		joinCond += " AND r.task_index_type = ?"

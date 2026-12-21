@@ -56,7 +56,7 @@ func TestFailureDetailQueryJoinByBatch(t *testing.T) {
 
 	got := db.Statement.SQL.String()
 	for _, want := range []string{
-		"JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_unicode_ci" +
+		"JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci" +
 			" AND r.task_index_type = ?",
 		"r.deleted_at IS NULL",
 		"b.tenant_id IN",
@@ -72,7 +72,7 @@ func TestFailureDetailQueryJoinByBatch(t *testing.T) {
 	}
 
 	requireTaskTimeRangeSQL(t, got, "r")
-	for _, unwanted := range []string{"task_index IN", "b.created_at"} {
+	for _, unwanted := range []string{"task_index IN", "b.created_at", "utf8mb4_unicode_ci"} {
 		if strings.Contains(got, unwanted) {
 			t.Fatalf("sql should not contain %q, got: %s", unwanted, got)
 		}
@@ -252,6 +252,7 @@ func TestListBatchRefsUsesExistsSemiJoin(t *testing.T) {
 		"SELECT b.id, b.biz_id",
 		"FROM task_batches AS b",
 		"EXISTS (SELECT 1 FROM task_records AS r",
+		"CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci",
 		"ORDER BY b.id DESC",
 		"LIMIT",
 		// 批次侧条件留在外层，避免把批次表扫全后再由 EXISTS 过滤
@@ -259,7 +260,8 @@ func TestListBatchRefsUsesExistsSemiJoin(t *testing.T) {
 		"b.status IN",
 	)
 	// 不再 join + DISTINCT：同一批次命中一条任务记录即可短路
-	requireSQLNotContains(t, got, "DISTINCT", "JOIN task_records", "task_index IN", "b.created_at")
+	requireSQLNotContains(t, got, "DISTINCT", "JOIN task_records", "task_index IN", "b.created_at",
+		"utf8mb4_unicode_ci")
 }
 
 // TestListBatchRefsExistsSubquerySkipsTenantFilter task_records 没有 tenant_id 列，
