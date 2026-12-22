@@ -48,14 +48,7 @@ func HTTPMiddleware(root http.Handler, handlers ...Handler) http.Handler {
 
 	mux.HandleFunc("/", root.ServeHTTP)
 
-	// add metrics handler
-	mux.HandleFunc("/metrics", metrics.Handler().ServeHTTP)
-
-	// add pprof handler
-	mux.HandleFunc("/debug/", http.DefaultServeMux.ServeHTTP)
-
-	// add tools handler
-	mux.HandleFunc("/ctl", ctl.Handler().ServeHTTP)
+	registerCommonHandlers(mux)
 
 	for _, handler := range handlers {
 		mux.HandleFunc(handler.Pattern, handler.Handler.ServeHTTP)
@@ -64,35 +57,33 @@ func HTTPMiddleware(root http.Handler, handlers ...Handler) http.Handler {
 	return mux
 }
 
-// RegisterCommonHandler 统一的 metrics  函数
-func RegisterCommonHandler() http.Handler {
+// RegisterCommonToolHandler 统一的 metrics / pprof / ctl 函数
+// metrics 始终注册供监控抓取；pprof 与 ctl 属于调试运维端点，仅开发模式注册，
+// 生产默认不暴露。
+func RegisterCommonToolHandler() http.Handler {
 	mux := http.NewServeMux()
 
-	// add metrics handler
-	mux.HandleFunc("/metrics", metrics.Handler().ServeHTTP)
-
-	// add pprof handler
-	mux.HandleFunc("/debug/", http.DefaultServeMux.ServeHTTP)
+	registerCommonHandlers(mux)
 
 	return mux
 }
 
-// RegisterCommonToolHandler 统一的 metrics / ctl 函数
-func RegisterCommonToolHandler() http.Handler {
-	mux := http.NewServeMux()
-
+// registerCommonHandlers 注册公共端点：metrics 始终注册，pprof 与 ctl 仅开发模式且 handler 就绪时注册。
+func registerCommonHandlers(mux *http.ServeMux) {
 	// add metrics handler
 	mux.HandleFunc("/metrics", metrics.Handler().ServeHTTP)
 
-	if cc.G().IsDevMode() {
-		// add pprof handler
-		mux.HandleFunc("/debug/", http.DefaultServeMux.ServeHTTP)
-
-		// add tools handler
-		mux.HandleFunc("/ctl", ctl.Handler().ServeHTTP)
+	if !cc.G().IsDevMode() {
+		return
 	}
 
-	return mux
+	// add pprof handler
+	mux.HandleFunc("/debug/", http.DefaultServeMux.ServeHTTP)
+
+	// add tools handler
+	if h := ctl.Handler(); h != nil {
+		mux.HandleFunc("/ctl", h.ServeHTTP)
+	}
 }
 
 // ReverseProxyHandler 代理请求

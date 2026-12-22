@@ -47,7 +47,7 @@ func (p *proxy) routers() http.Handler {
 	r.Get("/-/healthy", p.HealthyHandler)
 	r.Get("/-/ready", p.ReadyHandler)
 	r.Get("/healthz", p.Healthz)
-	r.Mount("/", handler.RegisterCommonHandler())
+	r.Mount("/", handler.RegisterCommonToolHandler())
 
 	// iam 回调接口
 	r.Route("/api/v1/auth/iam/find/resource", func(r chi.Router) {
