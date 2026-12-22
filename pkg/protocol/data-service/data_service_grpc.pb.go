@@ -232,6 +232,7 @@ const (
 	Data_SyncCmdbGseStatus_FullMethodName                 = "/pbds.Data/SyncCmdbGseStatus"
 	Data_ListTaskBatch_FullMethodName                     = "/pbds.Data/ListTaskBatch"
 	Data_GetTaskBatchDetail_FullMethodName                = "/pbds.Data/GetTaskBatchDetail"
+	Data_GetTaskBatch_FullMethodName                      = "/pbds.Data/GetTaskBatch"
 	Data_TaskStatistics_FullMethodName                    = "/pbds.Data/TaskStatistics"
 	Data_TaskFailureTasks_FullMethodName                  = "/pbds.Data/TaskFailureTasks"
 	Data_RetryTasks_FullMethodName                        = "/pbds.Data/RetryTasks"
@@ -528,6 +529,8 @@ type DataClient interface {
 	ListTaskBatch(ctx context.Context, in *ListTaskBatchReq, opts ...grpc.CallOption) (*ListTaskBatchResp, error)
 	// 任务批次详情
 	GetTaskBatchDetail(ctx context.Context, in *GetTaskBatchDetailReq, opts ...grpc.CallOption) (*GetTaskBatchDetailResp, error)
+	// 任务批次概要（仅读取 task_batches 单行）
+	GetTaskBatch(ctx context.Context, in *GetTaskBatchReq, opts ...grpc.CallOption) (*GetTaskBatchResp, error)
 	// 进程操作任务统计（概览 + 三个图表）
 	TaskStatistics(ctx context.Context, in *TaskStatisticsReq, opts ...grpc.CallOption) (*TaskStatisticsResp, error)
 	// 进程操作任务失败明细（与统计共用筛选条件）
@@ -2416,6 +2419,15 @@ func (c *dataClient) GetTaskBatchDetail(ctx context.Context, in *GetTaskBatchDet
 	return out, nil
 }
 
+func (c *dataClient) GetTaskBatch(ctx context.Context, in *GetTaskBatchReq, opts ...grpc.CallOption) (*GetTaskBatchResp, error) {
+	out := new(GetTaskBatchResp)
+	err := c.cc.Invoke(ctx, Data_GetTaskBatch_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *dataClient) TaskStatistics(ctx context.Context, in *TaskStatisticsReq, opts ...grpc.CallOption) (*TaskStatisticsResp, error) {
 	out := new(TaskStatisticsResp)
 	err := c.cc.Invoke(ctx, Data_TaskStatistics_FullMethodName, in, out, opts...)
@@ -3078,6 +3090,8 @@ type DataServer interface {
 	ListTaskBatch(context.Context, *ListTaskBatchReq) (*ListTaskBatchResp, error)
 	// 任务批次详情
 	GetTaskBatchDetail(context.Context, *GetTaskBatchDetailReq) (*GetTaskBatchDetailResp, error)
+	// 任务批次概要（仅读取 task_batches 单行）
+	GetTaskBatch(context.Context, *GetTaskBatchReq) (*GetTaskBatchResp, error)
 	// 进程操作任务统计（概览 + 三个图表）
 	TaskStatistics(context.Context, *TaskStatisticsReq) (*TaskStatisticsResp, error)
 	// 进程操作任务失败明细（与统计共用筛选条件）
@@ -3761,6 +3775,9 @@ func (UnimplementedDataServer) ListTaskBatch(context.Context, *ListTaskBatchReq)
 }
 func (UnimplementedDataServer) GetTaskBatchDetail(context.Context, *GetTaskBatchDetailReq) (*GetTaskBatchDetailResp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetTaskBatchDetail not implemented")
+}
+func (UnimplementedDataServer) GetTaskBatch(context.Context, *GetTaskBatchReq) (*GetTaskBatchResp, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetTaskBatch not implemented")
 }
 func (UnimplementedDataServer) TaskStatistics(context.Context, *TaskStatisticsReq) (*TaskStatisticsResp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method TaskStatistics not implemented")
@@ -7512,6 +7529,24 @@ func _Data_GetTaskBatchDetail_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Data_GetTaskBatch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTaskBatchReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DataServer).GetTaskBatch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Data_GetTaskBatch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DataServer).GetTaskBatch(ctx, req.(*GetTaskBatchReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Data_TaskStatistics_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(TaskStatisticsReq)
 	if err := dec(in); err != nil {
@@ -9146,6 +9181,10 @@ var Data_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetTaskBatchDetail",
 			Handler:    _Data_GetTaskBatchDetail_Handler,
+		},
+		{
+			MethodName: "GetTaskBatch",
+			Handler:    _Data_GetTaskBatch_Handler,
 		},
 		{
 			MethodName: "TaskStatistics",

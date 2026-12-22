@@ -165,7 +165,7 @@
       if (action && !checkPerm(action)) {
         return;
       }
-      const retryAction = ['config_generate', 'config_publish'].includes(row.task_action) ? row.task_action : 'process_operations';
+      const retryAction = ['config_generate', 'config_publish', 'config_check'].includes(row.task_action) ? row.task_action : 'process_operations';
       await retryTask(spaceId.value, row.id, retryAction);
       loadTaskList();
     } catch (error) {

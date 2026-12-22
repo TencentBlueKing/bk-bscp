@@ -334,6 +334,8 @@ service Data {
   rpc ListTaskBatch(ListTaskBatchReq) returns (ListTaskBatchResp) {}
   // 任务批次详情
   rpc GetTaskBatchDetail(GetTaskBatchDetailReq) returns (GetTaskBatchDetailResp) {}
+  // 任务批次概要（仅读取 task_batches 单行）
+  rpc GetTaskBatch(GetTaskBatchReq) returns (GetTaskBatchResp) {}
   // 进程操作任务统计（概览 + 三个图表）
   rpc TaskStatistics(TaskStatisticsReq) returns (TaskStatisticsResp) {}
   // 进程操作任务失败明细（与统计共用筛选条件）
@@ -2760,6 +2762,15 @@ message GetTaskBatchDetailResp {
   repeated pbtb.TaskStatusStatItem statistics = 3;  // 状态统计列表
   pbtb.TaskDetailFilterOptions filter_options = 4;  // 任务详情过滤选项
   pbtb.TaskBatch task_batch = 5;                    // 任务批次信息
+}
+
+message GetTaskBatchReq {
+  uint32 biz_id = 1;    // 业务ID
+  uint32 batch_id = 2;  // 任务批次ID
+}
+
+message GetTaskBatchResp {
+  string task_action = 1;  // 任务动作
 }
 
 // TaskStatisticsReq 进程操作任务统计请求（概览与明细共用同一组筛选条件）
