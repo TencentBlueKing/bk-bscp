@@ -502,17 +502,6 @@ func TestPageFailureRows(t *testing.T) {
 	assert.Empty(t, pageFailureRows(nil, 0, 10))
 }
 
-// TestCreatorsUnselected 人员是两个统计接口的必选筛选：未选择人员时不返回数据，
-// 空数组、空串与纯空白都算未选择。
-func TestCreatorsUnselected(t *testing.T) {
-	assert.True(t, creatorsUnselected(nil))
-	assert.True(t, creatorsUnselected([]string{}))
-	assert.True(t, creatorsUnselected([]string{""}))
-	assert.True(t, creatorsUnselected([]string{"", "   "}))
-	assert.False(t, creatorsUnselected([]string{"admin"}))
-	assert.False(t, creatorsUnselected([]string{"", "admin"}))
-}
-
 // TestBuildStatisticsTimeRangeDefault 未传时间范围时默认最近 7 天；
 // 只传一端时补齐另一端；跨度超过 31 天直接拒绝。
 func TestBuildStatisticsTimeRangeDefault(t *testing.T) {
@@ -608,7 +597,11 @@ type fakeTaskRecord struct {
 	listStatLimits     []int
 	batchRefsCalls     int
 	batchRefsLimits    []int
+	batchRefsFilters   []*dao.TaskRecordBaseFilter
+	taskCreatorFilters []*dao.TaskRecordBaseFilter
+	taskCreatorsFn     func() ([]string, error)
 	failureRowLimits   []int
+	failureRowFilters  []*dao.TaskRecordBaseFilter
 
 	batchRefsFn   func(limit int) ([]*table.TaskBatch, error)
 	failureRowsFn func(limit int) ([]*dao.TaskFailureRow, error)
@@ -635,20 +628,31 @@ func (f *fakeTaskRecord) ListForStatistics(_ *kit.Kit, filter *dao.TaskRecordFil
 }
 
 // ListBatchRefs 默认返回一个批次引用，使统计主流程可以继续往下走。
-func (f *fakeTaskRecord) ListBatchRefs(_ *kit.Kit, _ *dao.TaskRecordBaseFilter, limit int) (
+func (f *fakeTaskRecord) ListBatchRefs(_ *kit.Kit, filter *dao.TaskRecordBaseFilter, limit int) (
 	[]*table.TaskBatch, error) {
 	f.batchRefsCalls++
 	f.batchRefsLimits = append(f.batchRefsLimits, limit)
+	f.batchRefsFilters = append(f.batchRefsFilters, filter)
 	if f.batchRefsFn != nil {
 		return f.batchRefsFn(limit)
 	}
 	return []*table.TaskBatch{{ID: 1, Attachment: &table.TaskBatchAttachment{BizID: 2}}}, nil
 }
 
-// ListFailureRows 记录明细基础扫描的 limit，默认返回空结果集。
-func (f *fakeTaskRecord) ListFailureRows(_ *kit.Kit, _ *dao.TaskRecordBaseFilter, limit int) (
+// ListTaskCreators 记录统计范围内全部任务创建人的过滤条件。
+func (f *fakeTaskRecord) ListTaskCreators(_ *kit.Kit, filter *dao.TaskRecordBaseFilter) ([]string, error) {
+	f.taskCreatorFilters = append(f.taskCreatorFilters, filter)
+	if f.taskCreatorsFn != nil {
+		return f.taskCreatorsFn()
+	}
+	return nil, nil
+}
+
+// ListFailureRows 记录明细基础扫描的 limit 与过滤条件，默认返回空结果集。
+func (f *fakeTaskRecord) ListFailureRows(_ *kit.Kit, filter *dao.TaskRecordBaseFilter, limit int) (
 	[]*dao.TaskFailureRow, error) {
 	f.failureRowLimits = append(f.failureRowLimits, limit)
+	f.failureRowFilters = append(f.failureRowFilters, filter)
 	if f.failureRowsFn != nil {
 		return f.failureRowsFn(limit)
 	}
@@ -681,17 +685,90 @@ func newStatisticsTestService(record *fakeTaskRecord) *Service {
 	return &Service{dao: &fakeDaoSet{record: record}}
 }
 
-// TestTaskStatisticsEmptyCreatorsSkipsQuery 人员未选择时直接返回空结果，不下发任何查询，
-// 避免默认把整个租户的任务拉出来。
-func TestTaskStatisticsEmptyCreatorsSkipsQuery(t *testing.T) {
+// TestTaskStatisticsAppliesBizAndCreators 业务与授权人员过滤需同时下推到批次引用、
+// 状态计数与图表聚合，避免只过滤批次而漏掉任务记录维度的越权数据。
+func TestTaskStatisticsAppliesBizAndCreators(t *testing.T) {
 	record := &fakeTaskRecord{}
-	resp, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(), &pbds.TaskStatisticsReq{})
+	_, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(), &pbds.TaskStatisticsReq{
+		Creators: []string{"alice"},
+		BizIds:   []uint32{1, 2},
+	})
+	assert.NoError(t, err)
+
+	if !assert.Len(t, record.batchRefsFilters, 1) || !assert.Len(t, record.statusCountFilters, 1) ||
+		!assert.Len(t, record.listStatFilters, 1) {
+		return
+	}
+	assert.Equal(t, []uint32{1, 2}, record.batchRefsFilters[0].BizIDs)
+	assert.Equal(t, []string{"alice"}, record.batchRefsFilters[0].Creators)
+	assert.Equal(t, []string{"alice"}, record.batchRefsFilters[0].RecordCreators)
+	assert.Equal(t, []string{"alice"}, record.statusCountFilters[0].Creators)
+	assert.Equal(t, []string{"alice"}, record.listStatFilters[0].Creators)
+	if assert.Len(t, record.taskCreatorFilters, 1) {
+		assert.Equal(t, []uint32{1, 2}, record.taskCreatorFilters[0].BizIDs)
+		assert.Empty(t, record.taskCreatorFilters[0].Creators)
+		assert.Empty(t, record.taskCreatorFilters[0].RecordCreators)
+	}
+}
+
+// TestTaskStatisticsBizEmptyCreatorsQueriesAll 按业务统计时人员为空表示不过滤人员，
+// 仍需查询全部任务并返回任务创建人列表。
+func TestTaskStatisticsBizEmptyCreatorsQueriesAll(t *testing.T) {
+	record := &fakeTaskRecord{
+		taskCreatorsFn: func() ([]string, error) {
+			return []string{"bob", "alice", "bob", " "}, nil
+		},
+	}
+	resp, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(), &pbds.TaskStatisticsReq{
+		BizIds: []uint32{1, 2},
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, 1, record.batchRefsCalls)
+	assert.NotEmpty(t, record.statusCountFilters)
+	assert.NotEmpty(t, record.listStatFilters)
+	assert.Equal(t, []string{"alice", "bob"}, resp.GetTaskCreators())
+}
+
+// TestTaskFailureTasksBizEmptyCreatorsQueriesAll 失败明细按业务筛选时人员为空同样不过滤人员。
+func TestTaskFailureTasksBizEmptyCreatorsQueriesAll(t *testing.T) {
+	record := &fakeTaskRecord{}
+	_, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(),
+		&pbds.TaskFailureTasksReq{BizIds: []uint32{2}})
+	assert.NoError(t, err)
+	assert.Len(t, record.failureRowFilters, 1)
+}
+
+// TestTaskFailureTasksAppliesBizAndCreators 失败明细的基础范围同步下推业务与人员过滤。
+func TestTaskFailureTasksAppliesBizAndCreators(t *testing.T) {
+	record := &fakeTaskRecord{}
+	_, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(),
+		&pbds.TaskFailureTasksReq{
+			Creators: []string{"alice"},
+			BizIds:   []uint32{2},
+		})
+	assert.NoError(t, err)
+
+	if !assert.Len(t, record.failureRowFilters, 1) {
+		return
+	}
+	assert.Equal(t, []uint32{2}, record.failureRowFilters[0].BizIDs)
+	assert.Equal(t, []string{"alice"}, record.failureRowFilters[0].Creators)
+	assert.Equal(t, []string{"alice"}, record.failureRowFilters[0].RecordCreators)
+}
+
+// TestTaskStatisticsBizRequiredSkipsQuery 未选择业务时直接返回空结果，不下发任何查询，
+// 即使传了人员也不会返回人员列表。
+func TestTaskStatisticsBizRequiredSkipsQuery(t *testing.T) {
+	record := &fakeTaskRecord{}
+	resp, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(),
+		&pbds.TaskStatisticsReq{Creators: []string{"admin"}})
 	assert.NoError(t, err)
 
 	assert.Equal(t, 0, record.batchRefsCalls)
 	assert.Equal(t, 0, record.statusCountCalls)
 	assert.Empty(t, record.listStatLimits)
 	assert.Empty(t, record.failureRowLimits)
+	assert.Empty(t, record.taskCreatorFilters)
 
 	if assert.NotNil(t, resp.GetOverview()) {
 		assert.EqualValues(t, 0, resp.GetOverview().GetTotal())
@@ -700,6 +777,7 @@ func TestTaskStatisticsEmptyCreatorsSkipsQuery(t *testing.T) {
 	assert.NotNil(t, resp.GetErrorCodes())
 	assert.NotNil(t, resp.GetCreators())
 	assert.NotNil(t, resp.GetBusinesses())
+	assert.Empty(t, resp.GetTaskCreators())
 }
 
 // TestTaskStatisticsBatchLimitExceeded 批次超过上限时返回 InvalidParameter，要求调用方收窄时间范围。
@@ -711,7 +789,7 @@ func TestTaskStatisticsBatchLimitExceeded(t *testing.T) {
 	}
 
 	_, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(),
-		&pbds.TaskStatisticsReq{Creators: []string{"admin"}})
+		&pbds.TaskStatisticsReq{Creators: []string{"admin"}, BizIds: []uint32{1}})
 
 	var bscpErr *errf.ErrorF
 	if assert.ErrorAs(t, err, &bscpErr) {
@@ -728,6 +806,7 @@ func TestTaskStatisticsTimeRangeConsistent(t *testing.T) {
 		TimeRangeStart: "2026-11-18T00:00:00+08:00",
 		TimeRangeEnd:   "2026-11-25T00:00:00+08:00",
 		Creators:       []string{"admin"},
+		BizIds:         []uint32{1},
 	})
 	assert.NoError(t, err)
 
@@ -747,10 +826,11 @@ func TestTaskStatisticsTimeRangeConsistent(t *testing.T) {
 	assert.Equal(t, statisticsFailureRowLimit, record.listStatLimits[0])
 }
 
-// TestTaskFailureTasksEmptyCreatorsSkipsQuery 人员未选择时明细接口同样不下发查询。
-func TestTaskFailureTasksEmptyCreatorsSkipsQuery(t *testing.T) {
+// TestTaskFailureTasksBizRequiredSkipsQuery 未选择业务时明细接口同样不下发查询。
+func TestTaskFailureTasksBizRequiredSkipsQuery(t *testing.T) {
 	record := &fakeTaskRecord{}
-	resp, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(), &pbds.TaskFailureTasksReq{})
+	resp, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(),
+		&pbds.TaskFailureTasksReq{Creators: []string{"admin"}})
 	assert.NoError(t, err)
 
 	assert.Empty(t, record.failureRowLimits)
@@ -768,7 +848,7 @@ func TestTaskFailureTasksRowLimitExceeded(t *testing.T) {
 	}
 
 	_, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(),
-		&pbds.TaskFailureTasksReq{Creators: []string{"admin"}})
+		&pbds.TaskFailureTasksReq{Creators: []string{"admin"}, BizIds: []uint32{1}})
 
 	var bscpErr *errf.ErrorF
 	if assert.ErrorAs(t, err, &bscpErr) {
@@ -792,7 +872,7 @@ func TestTaskFailureTasksReturnsPage(t *testing.T) {
 	}
 
 	resp, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(),
-		&pbds.TaskFailureTasksReq{Creators: []string{"admin"}, Limit: 2})
+		&pbds.TaskFailureTasksReq{Creators: []string{"admin"}, BizIds: []uint32{2}, Limit: 2})
 	assert.NoError(t, err)
 
 	assert.EqualValues(t, len(rows), resp.GetCount())

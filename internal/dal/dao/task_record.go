@@ -62,6 +62,10 @@ type TaskRecordBaseFilter struct {
 	EndTime   *time.Time
 	// Creators 批次创建人，为空表示不限
 	Creators []string
+	// RecordCreators 任务记录创建人，为空表示不限
+	RecordCreators []string
+	// BizIDs 业务 ID 列表，为空表示不限
+	BizIDs []uint32
 	// ExcludeStatuses 排除的任务状态：用于「除成功与幂等忽略外都算失败」的判定
 	ExcludeStatuses []string
 }
@@ -101,6 +105,8 @@ type TaskRecord interface {
 	ListForStatistics(kit *kit.Kit, filter *TaskRecordFilter, limit int) ([]*task.Record, error)
 	// ListBatchRefs 查询基础筛选范围内存在任务记录的批次引用（批次 ID / 业务 ID）
 	ListBatchRefs(kit *kit.Kit, filter *TaskRecordBaseFilter, limit int) ([]*table.TaskBatch, error)
+	// ListTaskCreators 查询基础筛选范围内全部任务记录的创建人（去重、不区分任务状态）
+	ListTaskCreators(kit *kit.Kit, filter *TaskRecordBaseFilter) ([]string, error)
 	// ListFailureRows 以批次表为驱动表查询基础筛选范围内的失败任务轻量行
 	ListFailureRows(kit *kit.Kit, filter *TaskRecordBaseFilter, limit int) ([]*TaskFailureRow, error)
 	// ListFailurePayloads 按任务 ID 查询 common_payload，用于明细分页行回填
@@ -211,6 +217,32 @@ func (dao *taskRecordDao) ListBatchRefs(kit *kit.Kit, filter *TaskRecordBaseFilt
 	return refs, nil
 }
 
+// ListTaskCreators implements TaskRecord.
+// 返回基础筛选范围内全部任务记录的创建人（去重、不区分任务状态），用于统计接口返回可选人员。
+// 展开后的 SQL 形态：
+//
+//	SELECT DISTINCT r.creator AS creator
+//	FROM task_batches AS b
+//	JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR) ...
+//	WHERE r.deleted_at IS NULL AND r.creator <> '' AND ...
+func (dao *taskRecordDao) ListTaskCreators(kit *kit.Kit, filter *TaskRecordBaseFilter) ([]string, error) {
+	db := dao.batchTaskQuery(kit, filter).
+		Where("r.creator <> ''").
+		Select("DISTINCT r.creator AS creator")
+
+	var rows []struct {
+		Creator string `gorm:"column:creator"`
+	}
+	if err := db.Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	result := make([]string, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, row.Creator)
+	}
+	return result, nil
+}
+
 // ListFailureRows implements TaskRecord.
 // 只按基础筛选条件（租户、任务对象、批次终态、任务执行时间、批次创建人）取数，
 // 扩展筛选（任务 ID、状态、业务、错误码、失败信息等）由服务层在同一批行上完成，
@@ -281,6 +313,9 @@ func (dao *taskRecordDao) batchSideQuery(kit *kit.Kit, filter *TaskRecordBaseFil
 	if len(filter.Creators) > 0 {
 		db = db.Where("b.creator IN ?", filter.Creators)
 	}
+	if len(filter.BizIDs) > 0 {
+		db = db.Where("b.biz_id IN ?", filter.BizIDs)
+	}
 	return db
 }
 
@@ -301,6 +336,9 @@ func (dao *taskRecordDao) taskRecordExistsQuery(kit *kit.Kit, filter *TaskRecord
 		sub = sub.Where("r.task_index_type = ?", filter.TaskIndexType)
 	}
 	sub = applyTaskTimeRange(sub, "r", filter.StartTime, filter.EndTime)
+	if len(filter.RecordCreators) > 0 {
+		sub = sub.Where("r.creator IN ?", filter.RecordCreators)
+	}
 	if len(filter.ExcludeStatuses) > 0 {
 		sub = sub.Where("r.status NOT IN ?", filter.ExcludeStatuses)
 	}
@@ -343,6 +381,9 @@ func (dao *taskRecordDao) batchTaskQuery(kit *kit.Kit, filter *TaskRecordBaseFil
 		Joins(joinCond, joinArgs...).
 		Where("r.deleted_at IS NULL")
 	db = applyTaskTimeRange(db, "r", filter.StartTime, filter.EndTime)
+	if len(filter.RecordCreators) > 0 {
+		db = db.Where("r.creator IN ?", filter.RecordCreators)
+	}
 	if len(filter.ExcludeStatuses) > 0 {
 		db = db.Where("r.status NOT IN ?", filter.ExcludeStatuses)
 	}

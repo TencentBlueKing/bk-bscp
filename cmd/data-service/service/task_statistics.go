@@ -127,7 +127,8 @@ var (
 // 概览与三个图表一次扫描完成：它们都依赖失败任务的 message 解析结果，
 // 拆成多次查询会让同一批数据被重复扫描，并因两次查询之间落库的新任务导致数字对不上。
 //
-// 筛选口径：人员必选（未选择时直接返回空结果），时间可选（未传时默认最近 7 天）。
+// 筛选口径：业务必选，时间范围决定统计范围，人员可选（为空时不限人员）；
+// 业务为空时返回空结果，避免默认把整个租户的任务拉出来。
 func (s *Service) TaskStatistics(ctx context.Context, req *pbds.TaskStatisticsReq) (*pbds.TaskStatisticsResp,
 	error) {
 	kt := kit.FromGrpcContext(ctx)
@@ -137,18 +138,17 @@ func (s *Service) TaskStatistics(ctx context.Context, req *pbds.TaskStatisticsRe
 		return nil, err
 	}
 
-	// 人员是必选筛选条件：未选择人员时不下发任何查询，直接返回空概览，
-	// 避免默认把整个租户的任务拉出来。
-	if creatorsUnselected(req.GetCreators()) {
+	// 业务必选：未选择业务时不下发任何查询，直接返回空概览。
+	if len(req.GetBizIds()) == 0 {
 		return emptyStatisticsResp(), nil
 	}
 
-	if len(req.Creators) > maxStatisticsCreators {
+	if len(req.GetCreators()) > maxStatisticsCreators {
 		return nil, errf.Errorf(errf.InvalidParameter, "%s",
 			i18n.T(kt, "creators cannot exceed %d", maxStatisticsCreators))
 	}
 
-	batchRefs, err := s.listStatisticsBatchRefs(kt, req.Creators, start, end)
+	batchRefs, err := s.listStatisticsBatchRefs(kt, req.GetCreators(), req.GetBizIds(), start, end)
 	if err != nil {
 		return nil, err
 	}
@@ -159,15 +159,22 @@ func (s *Service) TaskStatistics(ctx context.Context, req *pbds.TaskStatisticsRe
 		return emptyStatisticsResp(), nil
 	}
 
-	// 状态计数与失败聚合是两次独立查询，不是同一快照：并发写入时概览失败数与图表数值
-	// 可能存在少量偏差，此处按最终一致处理。
-	statusCounts, err := s.countStatisticsStatuses(kt, indexes, start, end)
+	taskCreators, err := s.listStatisticsTaskCreators(kt, req.GetBizIds(), start, end)
+	if err != nil {
+		logs.Errorf("list task creators failed, err: %v, rid: %s", err, kt.Rid)
+		return nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "list task creators failed, err: %v", err))
+	}
+
+	// 状态计数与失败聚合是两次独立查询，不是同一快照：两次查询之间若有新任务写入
+	// 或状态变更，概览失败数与图表数值可能存在少量偏差，此处按最终一致处理。
+	statusCounts, err := s.countStatisticsStatuses(kt, indexes, req.GetCreators(), start, end)
 	if err != nil {
 		logs.Errorf("count task status failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "count task status failed, err: %v", err))
 	}
 
-	errorCodes, creators, businessCounts, err := s.aggregateStatisticsFailures(kt, indexes, start, end)
+	errorCodes, creators, businessCounts, err := s.aggregateStatisticsFailures(
+		kt, indexes, req.GetCreators(), start, end)
 	if err != nil {
 		logs.Errorf("list failed task for statistics failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "list failed task for statistics failed, err: %v", err))
@@ -184,10 +191,11 @@ func (s *Service) TaskStatistics(ctx context.Context, req *pbds.TaskStatisticsRe
 	bizNameMap := s.listBizNames(kt, businesses)
 
 	return &pbds.TaskStatisticsResp{
-		Overview:   buildStatisticsOverview(statusCounts),
-		ErrorCodes: buildChartItems(errorCodes, errorCodeTopN),
-		Creators:   buildChartItems(creators, creatorTopN),
-		Businesses: buildChartItemsUint32(businesses, bizTopN, bizNameMap),
+		Overview:     buildStatisticsOverview(statusCounts),
+		ErrorCodes:   buildChartItems(errorCodes, errorCodeTopN),
+		Creators:     buildChartItems(creators, creatorTopN),
+		Businesses:   buildChartItemsUint32(businesses, bizTopN, bizNameMap),
+		TaskCreators: taskCreators,
 	}, nil
 }
 
@@ -204,7 +212,8 @@ func (s *Service) TaskStatistics(ctx context.Context, req *pbds.TaskStatisticsRe
 //     排序沿用 SQL 的 created_at DESC、id DESC（按记录创建时间而非 start 排序，
 //     避免 start 为零值哨兵的未执行任务沉底），分页在内存中完成。
 //
-// 筛选口径与 TaskStatistics 一致：人员必选（未选择时返回空结果），时间未传时默认最近 7 天。
+// 筛选口径与 TaskStatistics 一致：业务必选，时间范围决定范围，人员可选；
+// 业务为空时返回空结果。
 func (s *Service) TaskFailureTasks(ctx context.Context, req *pbds.TaskFailureTasksReq) (*pbds.TaskFailureTasksResp, error) {
 	kt := kit.FromGrpcContext(ctx)
 
@@ -213,8 +222,8 @@ func (s *Service) TaskFailureTasks(ctx context.Context, req *pbds.TaskFailureTas
 		return nil, err
 	}
 
-	// 人员是必选筛选条件：未选择人员时返回空结果（含空的 filter_options），不下发查询
-	if creatorsUnselected(req.GetCreators()) {
+	// 业务必选：未选择业务时返回空结果（含空的 filter_options），不下发查询
+	if len(req.GetBizIds()) == 0 {
 		return &pbds.TaskFailureTasksResp{}, nil
 	}
 
@@ -246,6 +255,8 @@ func (s *Service) TaskFailureTasks(ctx context.Context, req *pbds.TaskFailureTas
 		StartTime:       start,
 		EndTime:         end,
 		Creators:        req.GetCreators(),
+		RecordCreators:  req.GetCreators(),
+		BizIDs:          req.GetBizIds(),
 		ExcludeStatuses: nonFailedStatuses,
 	}, maxFailureTaskRows+1)
 	if err != nil {
@@ -377,7 +388,7 @@ func buildFailureSearch(kt *kit.Kit, search *pbds.TaskFailureSearch, start, end 
 }
 
 // validateFailureCreators 校验扩展人员必须包含在基础筛选人员内。
-// 基础人员为空时接口已直接返回空结果（见 creatorsUnselected），这里保持宽松不做校验；
+// 基础人员为空时表示不限人员，这里保持宽松不做校验；
 // 空创建人与 "-" 视为同一取值（与明细展示口径一致）。
 func validateFailureCreators(kt *kit.Kit, searchCreators map[string]struct{}, baseCreators []string) error {
 	if len(searchCreators) == 0 || len(baseCreators) == 0 {
@@ -776,33 +787,23 @@ func stringSet(values []string) map[string]struct{} {
 	return result
 }
 
-// creatorsUnselected 判断人员筛选是否「未选择」。
-// 人员是这两个接口的必选筛选条件：未选择时直接返回空结果，不下发任何统计查询，
-// 避免默认把整个租户的任务拉出来。空数组、空串与纯空白都视为未选择。
-func creatorsUnselected(creators []string) bool {
-	for _, creator := range creators {
-		if strings.TrimSpace(creator) != "" {
-			return false
-		}
-	}
-	return true
-}
-
 // listStatisticsBatchRefs 查询参与统计的批次引用。
-// 统计范围是当前租户的全部业务：只按任务执行时间、人员、任务对象与批次终态过滤，
-// 不按业务维度收窄，也因此无法复用需要 biz_id 的 TaskBatch().List 或 GetByID。
+// 统计范围按调用方传入的业务列表（bizIDs）收窄，同时按任务执行时间、人员、任务对象与批次终态过滤；
+// bizIDs 为空时不按业务过滤，保留 data-service 旧调用方的平台级口径。
 // 时间窗落在 task_records.start / end 上，因此先从「批次 × 任务记录」的 join 里取批次引用，
 // 再按 statisticsBatchChunk 分批查询任务记录并在内存聚合。
-func (s *Service) listStatisticsBatchRefs(kt *kit.Kit, creators []string, start, end *time.Time) (
+func (s *Service) listStatisticsBatchRefs(kt *kit.Kit, creators []string, bizIDs []uint32, start, end *time.Time) (
 	[]*table.TaskBatch, error) {
 	filter := &dao.TaskRecordBaseFilter{
-		TenantID:      kt.TenantID,
-		TaskIndexType: taskIndexTypeBatch,
-		TaskObjects:   statisticsTaskObjects,
-		BatchStatuses: finishedBatchStatuses,
-		StartTime:     start,
-		EndTime:       end,
-		Creators:      creators,
+		TenantID:       kt.TenantID,
+		TaskIndexType:  taskIndexTypeBatch,
+		TaskObjects:    statisticsTaskObjects,
+		BatchStatuses:  finishedBatchStatuses,
+		StartTime:      start,
+		EndTime:        end,
+		Creators:       creators,
+		RecordCreators: creators,
+		BizIDs:         bizIDs,
 	}
 
 	// 多取一条用于判断是否超限，避免把截断后的批次当成全量
@@ -819,15 +820,51 @@ func (s *Service) listStatisticsBatchRefs(kt *kit.Kit, creators []string, start,
 	return refs, nil
 }
 
+// listStatisticsTaskCreators 查询统计范围内全部任务记录的创建人（去重），用于响应返回人员列表。
+// 人员范围由所选业务与时间范围确定，不受请求 creators 筛选影响。
+func (s *Service) listStatisticsTaskCreators(kt *kit.Kit, bizIDs []uint32, start, end *time.Time) (
+	[]string, error) {
+	filter := &dao.TaskRecordBaseFilter{
+		TenantID:      kt.TenantID,
+		TaskIndexType: taskIndexTypeBatch,
+		TaskObjects:   statisticsTaskObjects,
+		BatchStatuses: finishedBatchStatuses,
+		StartTime:     start,
+		EndTime:       end,
+		BizIDs:        bizIDs,
+	}
+	names, err := s.dao.TaskRecord().ListTaskCreators(kt, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]string, 0, len(names))
+	seen := make(map[string]struct{}, len(names))
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		result = append(result, name)
+	}
+	sort.Strings(result)
+	return result, nil
+}
+
 // countStatisticsStatuses 分片统计任务状态计数，避免单条 SQL 的 IN 列表过长。
 // 时间条件与批次引用查询保持一致，保证概览与明细的时间口径相同。
-func (s *Service) countStatisticsStatuses(kt *kit.Kit, indexes []string, start, end *time.Time) (
-	map[string]int64, error) {
+func (s *Service) countStatisticsStatuses(kt *kit.Kit, indexes []string, creators []string,
+	start, end *time.Time) (map[string]int64, error) {
 	result := make(map[string]int64)
 	for _, chunk := range chunkStrings(indexes, statisticsBatchChunk) {
 		counts, err := s.dao.TaskRecord().StatusCount(kt, &dao.TaskRecordFilter{
 			TaskIndexes:   chunk,
 			TaskIndexType: taskIndexTypeBatch,
+			Creators:      creators,
 			StartTime:     start,
 			EndTime:       end,
 		})
@@ -844,16 +881,17 @@ func (s *Service) countStatisticsStatuses(kt *kit.Kit, indexes []string, start, 
 // aggregateStatisticsFailures 分片扫描失败任务并聚合图表数据。
 // 返回错误码分布、人员分布与按批次维度累加的失败数；每批记录聚合后即丢弃，只保留计数。
 // 时间条件与批次引用查询保持一致，保证概览与图表的时间口径相同。
-func (s *Service) aggregateStatisticsFailures(kt *kit.Kit, indexes []string, start, end *time.Time) (
-	map[string]uint32, map[string]uint32, map[string]uint32, error) {
+func (s *Service) aggregateStatisticsFailures(kt *kit.Kit, indexes []string, creators []string,
+	start, end *time.Time) (map[string]uint32, map[string]uint32, map[string]uint32, error) {
 	errorCodes := make(map[string]uint32)
-	creators := make(map[string]uint32)
+	creatorCounts := make(map[string]uint32)
 	businessCounts := make(map[string]uint32)
 
 	for _, chunk := range chunkStrings(indexes, statisticsBatchChunk) {
 		records, err := s.dao.TaskRecord().ListForStatistics(kt, &dao.TaskRecordFilter{
 			TaskIndexes:     chunk,
 			TaskIndexType:   taskIndexTypeBatch,
+			Creators:        creators,
 			StartTime:       start,
 			EndTime:         end,
 			ExcludeStatuses: nonFailedStatuses,
@@ -877,11 +915,11 @@ func (s *Service) aggregateStatisticsFailures(kt *kit.Kit, indexes []string, sta
 			if creator == "" {
 				creator = "-"
 			}
-			creators[creator]++
+			creatorCounts[creator]++
 			businessCounts[record.TaskIndex]++
 		}
 	}
-	return errorCodes, creators, businessCounts, nil
+	return errorCodes, creatorCounts, businessCounts, nil
 }
 
 // chunkStrings 按固定大小切分切片，避免单条 SQL 的 IN 列表过长。
@@ -991,10 +1029,11 @@ func buildStatisticsTimeRange(kt *kit.Kit, startStr, endStr string) (*time.Time,
 // 与「有数据但没有任何失败」时的返回结构保持一致，调用方不必区分两种空。
 func emptyStatisticsResp() *pbds.TaskStatisticsResp {
 	return &pbds.TaskStatisticsResp{
-		Overview:   buildStatisticsOverview(nil),
-		ErrorCodes: []*pbtb.ChartItem{},
-		Creators:   []*pbtb.ChartItem{},
-		Businesses: []*pbtb.ChartItem{},
+		Overview:     buildStatisticsOverview(nil),
+		ErrorCodes:   []*pbtb.ChartItem{},
+		Creators:     []*pbtb.ChartItem{},
+		Businesses:   []*pbtb.ChartItem{},
+		TaskCreators: []string{},
 	}
 }
 

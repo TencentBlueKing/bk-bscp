@@ -650,9 +650,9 @@ type ConfigClient interface {
 	// 任务批次详情
 	GetTaskBatchDetail(ctx context.Context, in *GetTaskBatchDetailReq, opts ...grpc.CallOption) (*GetTaskBatchDetailResp, error)
 	// 进程操作任务统计（概览 + 三个图表）。
-	// 跨业务统计，仅按时间范围与人员过滤，不判断用户业务权限。
+	// 跨业务统计：按所选业务进行 IAM 业务维度授权，聚合所选业务范围内的任务并返回全部任务人员。
 	TaskStatistics(ctx context.Context, in *TaskStatisticsReq, opts ...grpc.CallOption) (*TaskStatisticsResp, error)
-	// 进程操作任务失败明细（与统计共用筛选条件）
+	// 进程操作任务失败明细（与统计共用所选业务范围与筛选条件）
 	TaskFailureTasks(ctx context.Context, in *TaskFailureTasksReq, opts ...grpc.CallOption) (*TaskFailureTasksResp, error)
 	// 同步cc和gse状态
 	SyncCmdbGseStatus(ctx context.Context, in *SyncCmdbGseStatusReq, opts ...grpc.CallOption) (*SyncCmdbGseStatusResp, error)
@@ -3277,9 +3277,9 @@ type ConfigServer interface {
 	// 任务批次详情
 	GetTaskBatchDetail(context.Context, *GetTaskBatchDetailReq) (*GetTaskBatchDetailResp, error)
 	// 进程操作任务统计（概览 + 三个图表）。
-	// 跨业务统计，仅按时间范围与人员过滤，不判断用户业务权限。
+	// 跨业务统计：按所选业务进行 IAM 业务维度授权，聚合所选业务范围内的任务并返回全部任务人员。
 	TaskStatistics(context.Context, *TaskStatisticsReq) (*TaskStatisticsResp, error)
-	// 进程操作任务失败明细（与统计共用筛选条件）
+	// 进程操作任务失败明细（与统计共用所选业务范围与筛选条件）
 	TaskFailureTasks(context.Context, *TaskFailureTasksReq) (*TaskFailureTasksResp, error)
 	// 同步cc和gse状态
 	SyncCmdbGseStatus(context.Context, *SyncCmdbGseStatusReq) (*SyncCmdbGseStatusResp, error)
