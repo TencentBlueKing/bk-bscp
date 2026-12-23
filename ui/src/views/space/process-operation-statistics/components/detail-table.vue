@@ -69,7 +69,11 @@
     TaskStatus,
   } from '../../../../types/process-operation-statistics';
 
-  const props = defineProps<{ timeRange: string[]; creators?: string[] }>();
+  const props = defineProps<{
+    timeRange: string[];
+    creators?: string[];
+    bizIds?: string[];
+  }>();
   const { t } = useI18n();
 
   const currentPage = ref(1);
@@ -159,6 +163,7 @@
         time_range_start: props.timeRange[0],
         time_range_end: props.timeRange[1],
         creators: props.creators ?? [],
+        biz_ids: props.bizIds ?? [],
         start: (currentPage.value - 1) * pageSize.value,
         limit: pageSize.value,
       };
@@ -187,7 +192,7 @@
   // 初始请求由 GlobalFilter 挂载后抛出的 change 触发（此时时间已是 RFC3339），避免用相对表达式发无效请求
   // 全局时间范围或执行者变化时回到第一页重新拉取，保证与概览同口径
   watch(
-    () => [props.timeRange, props.creators],
+    () => [props.timeRange, props.creators, props.bizIds],
     () => {
       currentPage.value = 1;
       fetchRows();
