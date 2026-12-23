@@ -367,3 +367,45 @@ func TestBatchTaskQueryWithoutTimeRange(t *testing.T) {
 	got := db.Statement.SQL.String()
 	requireSQLNotContains(t, got, "CASE WHEN")
 }
+
+// TestStatisticsFiltersByBizAndRecordCreator 统计链路按业务与人员收窄：
+// 批次侧同时限制创建人与业务 ID，任务记录侧限制创建人，保证服务层传入的筛选条件生效。
+func TestStatisticsFiltersByBizAndRecordCreator(t *testing.T) {
+	tx, queries := newDryRunQueryTxWithSQLCapture(t)
+	d := &taskRecordDao{genQ: tx.Query}
+
+	if _, err := d.ListBatchRefs(kit.New(), &TaskRecordBaseFilter{
+		TenantID:       "default",
+		TaskIndexType:  "task_batch",
+		Creators:       []string{"alice"},
+		RecordCreators: []string{"alice"},
+		BizIDs:         []uint32{1, 2},
+	}, 10); err != nil {
+		t.Fatalf("build batch refs sql failed: %v", err)
+	}
+	got := latestSQL(t, *queries)
+	requireSQLContains(t, got, "b.creator IN", "b.biz_id IN", "r.creator IN")
+
+	if _, err := d.ListFailureRows(kit.New(), &TaskRecordBaseFilter{
+		TenantID:       "default",
+		TaskIndexType:  "task_batch",
+		Creators:       []string{"alice"},
+		RecordCreators: []string{"alice"},
+		BizIDs:         []uint32{2},
+	}, 10); err != nil {
+		t.Fatalf("build failure rows sql failed: %v", err)
+	}
+	got = latestSQL(t, *queries)
+	requireSQLContains(t, got, "b.creator IN", "b.biz_id IN", "r.creator IN")
+
+	if _, err := d.ListTaskCreators(kit.New(), &TaskRecordBaseFilter{
+		TenantID:      "default",
+		TaskIndexType: "task_batch",
+		BizIDs:        []uint32{1, 2},
+	}); err != nil {
+		t.Fatalf("build task creators sql failed: %v", err)
+	}
+	got = latestSQL(t, *queries)
+	requireSQLContains(t, got, "DISTINCT r.creator", "b.biz_id IN", "r.creator <> ''")
+	requireSQLNotContains(t, got, "r.status NOT IN")
+}

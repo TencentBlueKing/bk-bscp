@@ -15,8 +15,10 @@ package service
 import (
 	"context"
 
+	"github.com/TencentBlueKing/bk-bscp/pkg/iam/meta"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 	pbcs "github.com/TencentBlueKing/bk-bscp/pkg/protocol/config-server"
+	pbtb "github.com/TencentBlueKing/bk-bscp/pkg/protocol/core/task_batch"
 	pbds "github.com/TencentBlueKing/bk-bscp/pkg/protocol/data-service"
 )
 
@@ -24,35 +26,54 @@ import (
 const defaultFailureTasksLimit = 20
 
 // TaskStatistics implements pbcs.ConfigServer.
-// 跨业务统计：范围为当前租户全部业务，仅按时间范围与人员过滤。
-// 按需求不判断用户业务权限，因此不调用 authorizer 的业务资源校验；
-// 租户隔离由 grpcKit 携带并在 data-service 侧生效。
+// 跨业务统计：按所选业务进行 IAM 业务维度授权，聚合所选业务范围内的任务，
+// 并返回所选业务及时间范围内全部任务创建人（去重）。
 func (s *Service) TaskStatistics(ctx context.Context, req *pbcs.TaskStatisticsReq) (*pbcs.TaskStatisticsResp,
 	error) {
 	grpcKit := kit.FromGrpcContext(ctx)
+
+	bizIDs := req.GetBizIds()
+	if len(bizIDs) == 0 {
+		return emptyStatisticsResp(), nil
+	}
+
+	if err := s.authorizeStatisticsBizs(grpcKit, bizIDs); err != nil {
+		return nil, err
+	}
 
 	resp, err := s.client.DS.TaskStatistics(grpcKit.RpcCtx(), &pbds.TaskStatisticsReq{
 		TimeRangeStart: req.GetTimeRangeStart(),
 		TimeRangeEnd:   req.GetTimeRangeEnd(),
 		Creators:       req.GetCreators(),
+		BizIds:         bizIDs,
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	return &pbcs.TaskStatisticsResp{
-		Overview:   resp.GetOverview(),
-		ErrorCodes: resp.GetErrorCodes(),
-		Creators:   resp.GetCreators(),
-		Businesses: resp.GetBusinesses(),
+		Overview:     resp.GetOverview(),
+		ErrorCodes:   resp.GetErrorCodes(),
+		Creators:     resp.GetCreators(),
+		Businesses:   resp.GetBusinesses(),
+		TaskCreators: resp.GetTaskCreators(),
 	}, nil
 }
 
 // TaskFailureTasks implements pbcs.ConfigServer.
-// 跨业务失败明细：基础范围沿用统计接口的时间范围与人员，另支持扩展筛选与动态筛选选项。
+// 跨业务失败明细：基础范围沿用统计接口的所选业务、时间范围与人员，另支持扩展筛选与动态筛选选项。
 func (s *Service) TaskFailureTasks(ctx context.Context, req *pbcs.TaskFailureTasksReq) (*pbcs.TaskFailureTasksResp,
 	error) {
 	grpcKit := kit.FromGrpcContext(ctx)
+
+	bizIDs := req.GetBizIds()
+	if len(bizIDs) == 0 {
+		return &pbcs.TaskFailureTasksResp{}, nil
+	}
+
+	if err := s.authorizeStatisticsBizs(grpcKit, bizIDs); err != nil {
+		return nil, err
+	}
 
 	limit := req.GetLimit()
 	if limit == 0 {
@@ -63,6 +84,7 @@ func (s *Service) TaskFailureTasks(ctx context.Context, req *pbcs.TaskFailureTas
 		TimeRangeStart: req.GetTimeRangeStart(),
 		TimeRangeEnd:   req.GetTimeRangeEnd(),
 		Creators:       req.GetCreators(),
+		BizIds:         bizIDs,
 		Start:          req.GetStart(),
 		Limit:          limit,
 		Search:         convertFailureSearch(req.GetSearch()),
@@ -76,6 +98,28 @@ func (s *Service) TaskFailureTasks(ctx context.Context, req *pbcs.TaskFailureTas
 		List:          resp.GetList(),
 		FilterOptions: resp.GetFilterOptions(),
 	}, nil
+}
+
+// authorizeStatisticsBizs 校验调用方对所选全部业务具备业务访问权限。
+func (s *Service) authorizeStatisticsBizs(grpcKit *kit.Kit, bizIDs []uint32) error {
+	resources := make([]*meta.ResourceAttribute, 0, len(bizIDs))
+	for _, bizID := range bizIDs {
+		resources = append(resources, &meta.ResourceAttribute{
+			Basic: meta.Basic{Type: meta.Biz, Action: meta.FindBusinessResource},
+			BizID: bizID,
+		})
+	}
+	return s.authorizer.Authorize(grpcKit, resources...)
+}
+
+func emptyStatisticsResp() *pbcs.TaskStatisticsResp {
+	return &pbcs.TaskStatisticsResp{
+		Overview:     &pbtb.TaskStatisticsOverview{},
+		ErrorCodes:   []*pbtb.ChartItem{},
+		Creators:     []*pbtb.ChartItem{},
+		Businesses:   []*pbtb.ChartItem{},
+		TaskCreators: []string{},
+	}
 }
 
 // convertFailureSearch 转换扩展筛选条件，未传时返回 nil 表示不过滤。

@@ -23436,7 +23436,7 @@
     },
     "/api/v1/config/task_batch/statistics": {
       "post": {
-        "summary": "进程操作任务统计（概览 + 三个图表）。\r\n跨业务统计，仅按时间范围与人员过滤，不判断用户业务权限。",
+        "summary": "进程操作任务统计（概览 + 三个图表）。\r\n跨业务统计：按所选业务进行 IAM 业务维度授权，聚合所选业务范围内的任务并返回全部任务人员。",
         "operationId": "Config_TaskStatistics",
         "responses": {
           "200": {
@@ -23469,7 +23469,7 @@
     },
     "/api/v1/config/task_batch/statistics/failure_tasks": {
       "post": {
-        "summary": "进程操作任务失败明细（与统计共用筛选条件）",
+        "summary": "进程操作任务失败明细（与统计共用所选业务范围与筛选条件）",
         "operationId": "Config_TaskFailureTasks",
         "responses": {
           "200": {
@@ -34918,7 +34918,7 @@
           "items": {
             "type": "string"
           },
-          "description": "人员多选，必填；为空时返回空结果"
+          "description": "人员多选；为空时不限人员（查看所选业务下全部任务）"
         },
         "start": {
           "type": "integer",
@@ -34933,7 +34933,15 @@
         "search": {
           "$ref": "#/definitions/pbcsTaskFailureSearch",
           "description": "扩展筛选条件",
-          "title": "扩展筛选条件：仅在 time_range_start、time_range_end 与 creators 过滤后的数据范围内生效"
+          "title": "扩展筛选条件：仅在 time_range_start、time_range_end、biz_ids 与 creators 过滤后的数据范围内生效"
+        },
+        "bizIds": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": "业务ID多选；为空时返回空结果"
         }
       }
     },
@@ -34975,7 +34983,15 @@
           "items": {
             "type": "string"
           },
-          "description": "人员多选，必填；为空时返回空结果"
+          "description": "人员多选；为空时不限人员（查看所选业务下全部任务）"
+        },
+        "bizIds": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": "业务ID多选；为空时返回空结果"
         }
       }
     },
@@ -35009,6 +35025,13 @@
             "$ref": "#/definitions/pbtbChartItem"
           },
           "description": "业务失败分布"
+        },
+        "taskCreators": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "所选业务及时间范围内全部任务创建人（去重）"
         }
       }
     },
