@@ -71,17 +71,17 @@ func newProxy(dis serviced.Discover) (*proxy, error) {
 		return nil, fmt.Errorf("new authorizer failed, err: %v", err)
 	}
 
-	repo, err := newRepoService(cc.ApiServer().Repo, authorizer)
+	cfgClient, err := newCfgClient(dis)
+	if err != nil {
+		return nil, err
+	}
+
+	repo, err := newRepoService(cc.ApiServer().Repo, authorizer, cfgClient)
 	if err != nil {
 		return nil, err
 	}
 
 	bkNotice, err := newBKNoticeService()
-	if err != nil {
-		return nil, err
-	}
-
-	cfgClient, err := newCfgClient(dis)
 	if err != nil {
 		return nil, err
 	}

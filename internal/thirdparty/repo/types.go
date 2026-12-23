@@ -251,10 +251,30 @@ func GenRepoName(bizID uint32) (string, error) {
 	return fmt.Sprintf("bscp-%s-biz-%d", version, bizID), nil
 }
 
+// validateSign validate sign is a standard sha256 hex string.
+func validateSign(sign string) error {
+	if len(sign) == 0 {
+		return errors.New("sign is required")
+	}
+
+	if len(sign) != 64 {
+		return errors.New("file sha256 is not standard format")
+	}
+
+	for _, c := range sign {
+		if (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') {
+			continue
+		}
+		return errors.New("file sha256 is not standard format")
+	}
+
+	return nil
+}
+
 // GenNodeFullPath generate node full path, like "/file/c7d78b78205a2619eb2b80558f85ee188836ef5f4f317f8587ee38bc3712a8a"
 func GenNodeFullPath(sign string) (string, error) {
-	if len(sign) == 0 {
-		return "", errors.New("sign is required")
+	if err := validateSign(sign); err != nil {
+		return "", err
 	}
 
 	return fmt.Sprintf("%s%s", nodeFrontPath, sign), nil
@@ -286,8 +306,8 @@ func GenNodePath(opt *NodeOption) (string, error) {
 		return "", errors.New("biz_id should > 0")
 	}
 
-	if len(opt.Sign) != 64 {
-		return "", errors.New("file sha256 is not standard format")
+	if err := validateSign(opt.Sign); err != nil {
+		return "", err
 	}
 
 	repoName, err := GenRepoName(opt.BizID)
@@ -319,8 +339,8 @@ func GenBlockNodePath(opt *NodeOption) (string, error) {
 		return "", errors.New("biz_id should > 0")
 	}
 
-	if len(opt.Sign) != 64 {
-		return "", errors.New("file sha256 is not standard format")
+	if err := validateSign(opt.Sign); err != nil {
+		return "", err
 	}
 
 	repoName, err := GenRepoName(opt.BizID)
@@ -366,11 +386,8 @@ func (c NodeMeta) String() (string, error) {
 
 // GenS3NodeFullPath ..
 func GenS3NodeFullPath(bizID uint32, sign string) (string, error) {
-	if len(sign) == 0 {
-		return "", errors.New("sign is required")
-	}
-	if len(sign) != 64 {
-		return "", errors.New("file sha256 is not standard format")
+	if err := validateSign(sign); err != nil {
+		return "", err
 	}
 
 	repoName := fmt.Sprintf("bscp-%s-biz-%d", version, bizID)

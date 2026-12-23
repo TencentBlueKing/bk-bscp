@@ -73,6 +73,7 @@ service Data {
   // content related interface.
   rpc CreateContent(CreateContentReq) returns (CreateResp) {}
   rpc GetContent(GetContentReq) returns (pbcontent.Content) {}
+  rpc CheckContentSign(CheckContentSignReq) returns (CheckContentSignResp) {}
 
   // commit related interface.
   rpc CreateCommit(CreateCommitReq) returns (CreateResp) {}
@@ -126,6 +127,8 @@ service Data {
   rpc GetAllBizsOfTmplSpaces(pbbase.EmptyReq) returns (GetAllBizsOfTmplSpacesResp) {}
   rpc CreateDefaultTmplSpace(CreateDefaultTmplSpaceReq) returns (CreateResp) {}
   rpc ListTmplSpacesByIDs(ListTmplSpacesByIDsReq) returns (ListTmplSpacesByIDsResp) {}
+  // 仅供文件归属校验，按业务和空间 ID 查询实际所属项目。
+  rpc GetFileTemplateSpace(GetTemplateSpaceByIDReq) returns (GetTemplateSpaceByIDResp) {}
   rpc GetTemplateSpaceByID(GetTemplateSpaceByIDReq) returns (GetTemplateSpaceByIDResp) {}
 
   // template related interface.
@@ -778,6 +781,17 @@ message GetContentReq {
   uint32 id = 1;
   uint32 biz_id = 2;
   uint32 app_id = 3;
+}
+
+message CheckContentSignReq {
+  uint32 biz_id = 1;
+  uint32 app_id = 2;
+  string sign = 3;
+  uint32 template_space_id = 4;
+}
+
+message CheckContentSignResp {
+  bool exists = 1;
 }
 
 message CreateCommitReq {

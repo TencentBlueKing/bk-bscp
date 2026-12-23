@@ -64,6 +64,75 @@ func TestAppKeyAuthentication_Match(t *testing.T) {
 	}
 }
 
+// TestAppKeyAuthentication_UserFromBkUsername 凭证体携带 bk_username 时使用其作为操作人
+func TestAppKeyAuthentication_UserFromBkUsername(t *testing.T) {
+	setBaseAppCred(t, "demo_app", "demo_secret")
+
+	var gotUser string
+	next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		gotUser = kit.MustGetKit(r.Context()).User
+	})
+
+	a := authorizer{}
+	h := a.AppKeyAuthentication(next)
+
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/biz/2/content/upload", nil)
+	req.Header.Set("X-Bkapi-Authorization",
+		`{"bk_app_code":"demo_app","bk_app_secret":"demo_secret","bk_username":"alice"}`)
+	req.Header.Set("X-Bkapi-User-Name", "bob")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+
+	if gotUser != "alice" {
+		t.Fatalf("expected kit.User=alice, got %q", gotUser)
+	}
+}
+
+// TestAppKeyAuthentication_UserFromHeader 凭证体未带 bk_username 时回退平台用户头 X-Bkapi-User-Name
+func TestAppKeyAuthentication_UserFromHeader(t *testing.T) {
+	setBaseAppCred(t, "demo_app", "demo_secret")
+
+	var gotUser string
+	next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		gotUser = kit.MustGetKit(r.Context()).User
+	})
+
+	a := authorizer{}
+	h := a.AppKeyAuthentication(next)
+
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/biz/2/content/upload", nil)
+	req.Header.Set("X-Bkapi-Authorization", `{"bk_app_code":"demo_app","bk_app_secret":"demo_secret"}`)
+	req.Header.Set("X-Bkapi-User-Name", "bob")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+
+	if gotUser != "bob" {
+		t.Fatalf("expected kit.User=bob, got %q", gotUser)
+	}
+}
+
+// TestAppKeyAuthentication_UserFallbackAppCode 两者都未携带时以 bk_app:<app_code> 兜底
+func TestAppKeyAuthentication_UserFallbackAppCode(t *testing.T) {
+	setBaseAppCred(t, "demo_app", "demo_secret")
+
+	var gotUser string
+	next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		gotUser = kit.MustGetKit(r.Context()).User
+	})
+
+	a := authorizer{}
+	h := a.AppKeyAuthentication(next)
+
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/biz/2/content/upload", nil)
+	req.Header.Set("X-Bkapi-Authorization", `{"bk_app_code":"demo_app","bk_app_secret":"demo_secret"}`)
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+
+	if gotUser != "bk_app:demo_app" {
+		t.Fatalf("expected kit.User=bk_app:demo_app, got %q", gotUser)
+	}
+}
+
 // TestAppKeyAuthentication_Mismatch 错误 app 凭证应拒绝且不进入下游
 func TestAppKeyAuthentication_Mismatch(t *testing.T) {
 	setBaseAppCred(t, "demo_app", "demo_secret")

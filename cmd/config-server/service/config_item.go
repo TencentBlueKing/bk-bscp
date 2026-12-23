@@ -416,6 +416,32 @@ func (s *Service) getEditingConfigItem(grpcKit *kit.Kit, configItemID, bizID, ap
 	return resp, nil
 }
 
+// CheckContentSign 仅供内部调用。下载入口已校验服务查看权限，这里校验业务访问权限和摘要归属。
+func (s *Service) CheckContentSign(ctx context.Context, req *pbcs.CheckContentSignReq) (
+	*pbcs.CheckContentSignResp, error) {
+	grpcKit := kit.FromGrpcContext(ctx)
+
+	res := []*meta.ResourceAttribute{
+		{Basic: meta.Basic{Type: meta.Biz, Action: meta.FindBusinessResource}, BizID: req.BizId},
+	}
+	if err := s.authorizer.Authorize(grpcKit, res...); err != nil {
+		return nil, err
+	}
+
+	resp, err := s.client.DS.CheckContentSign(grpcKit.RpcCtx(), &pbds.CheckContentSignReq{
+		BizId:           req.BizId,
+		AppId:           req.AppId,
+		TemplateSpaceId: req.GetTemplateSpaceId(),
+		Sign:            req.Sign,
+	})
+	if err != nil {
+		logs.Errorf("check content sign failed, err: %v, rid: %s", err, grpcKit.Rid)
+		return nil, err
+	}
+
+	return &pbcs.CheckContentSignResp{Exists: resp.GetExists()}, nil
+}
+
 // GetReleasedConfigItem get released config item
 func (s *Service) GetReleasedConfigItem(ctx context.Context, req *pbcs.GetReleasedConfigItemReq) (
 	*pbcs.GetReleasedConfigItemResp, error) {

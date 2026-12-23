@@ -144,32 +144,31 @@ func GetMultipartUploadID(r *http.Request) (string, error) {
 
 // GetContentLevelID get content level id, including app id and template space id
 func GetContentLevelID(r *http.Request) (uint32, uint32, error) {
-	appIDStr := r.Header.Get(constant.AppIDHeaderKey)
-	tmplSpaceIDStr := r.Header.Get(constant.TmplSpaceIDHeaderKey)
-
-	if appIDStr == "" && tmplSpaceIDStr == "" {
-		return 0, 0, errors.Errorf("one of %s, %s must be set in header",
-			constant.AppIDHeaderKey, constant.TmplSpaceIDHeaderKey)
+	app, err := FileHeaderID(r.Header, constant.AppIDHeaderKey)
+	if err != nil {
+		return 0, 0, err
 	}
-
-	if appIDStr != "" && tmplSpaceIDStr != "" {
-		return 0, 0, errors.Errorf("only one of %s, %s can be set in header",
-			constant.AppIDHeaderKey, constant.TmplSpaceIDHeaderKey)
+	space, err := FileHeaderID(r.Header, constant.TmplSpaceIDHeaderKey)
+	if err != nil {
+		return 0, 0, err
 	}
-
-	if appIDStr != "" {
-		appID, err := strconv.Atoi(appIDStr)
-		if err != nil || appID == 0 {
-			return 0, 0, errors.Errorf("not valid %s in header", constant.AppIDHeaderKey)
-		}
-		return uint32(appID), 0, nil
+	if (app == 0) == (space == 0) {
+		return 0, 0, errors.New("exactly one app or template space is required")
 	}
+	return app, space, nil
+}
 
-	tmplSpaceID, err := strconv.Atoi(tmplSpaceIDStr)
-	if err != nil || tmplSpaceID == 0 {
-		return 0, 0, errors.Errorf("not valid %s in header", constant.TmplSpaceIDHeaderKey)
+// FileHeaderID 仅在请求头缺失时返回零值，显式传入非法值不能回退到默认资源。
+func FileHeaderID(header http.Header, key string) (uint32, error) {
+	values := header.Values(key)
+	if len(values) == 0 {
+		return 0, nil
 	}
-	return 0, uint32(tmplSpaceID), nil
+	id, err := strconv.ParseUint(values[0], 10, 32)
+	if len(values) != 1 || err != nil || id == 0 {
+		return 0, errors.Errorf("invalid %s", key)
+	}
+	return uint32(id), nil
 }
 
 type uriDecoratorInter struct {

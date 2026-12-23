@@ -430,6 +430,14 @@ func (c *bkrepoClient) MultipartUpload(kt *kit.Kit, sign string, uploadID string
 
 // CompleteMultipartUpload complete multipart upload and return metadata
 func (c *bkrepoClient) CompleteMultipartUpload(kt *kit.Kit, sign string, uploadID string) (*ObjectMetadata, error) {
+	// 已存在且摘要一致的对象直接幂等返回，不允许用分片内容覆盖已有对象，避免先覆盖再校验。
+	existing, err := c.Metadata(kt, sign)
+	if err == nil {
+		return existing, nil
+	}
+	if !errors.Is(err, errf.ErrFileContentNotFound) {
+		return nil, err
+	}
 
 	project, err := c.buildProject(kt)
 	if err != nil {
@@ -449,7 +457,6 @@ func (c *bkrepoClient) CompleteMultipartUpload(kt *kit.Kit, sign string, uploadI
 
 	req.Header.Set(constant.RidKey, kt.Rid)
 	req.Header.Set(repo.HeaderKeyUploadID, uploadID)
-	req.Header.Set(repo.HeaderKeyOverwrite, "true")
 	if cc.G().FeatureFlags.EnableMultiTenantMode {
 		req.Header.Set(constant.BkTenantID, kt.TenantID)
 	}
@@ -465,7 +472,7 @@ func (c *bkrepoClient) CompleteMultipartUpload(kt *kit.Kit, sign string, uploadI
 	}
 
 	uploadResp := new(repo.UploadResp)
-	if err := json.NewDecoder(resp.Body).Decode(uploadResp); err != nil {
+	if err = json.NewDecoder(resp.Body).Decode(uploadResp); err != nil {
 		return nil, errors.Wrap(err, "complete multipart upload response")
 	}
 
@@ -473,7 +480,15 @@ func (c *bkrepoClient) CompleteMultipartUpload(kt *kit.Kit, sign string, uploadI
 		return nil, errors.Errorf("complete multipart upload code %d != 0", uploadResp.Code)
 	}
 
-	return c.Metadata(kt, sign)
+	metadata, err := c.Metadata(kt, sign)
+	if err != nil {
+		// 合并后的内容摘要与 sign 不一致时删除刚落盘的对象，避免非法内容占用 sign 路径。
+		if obj, objErr := ContentObject(kt.BizID, sign); objErr == nil {
+			_ = c.Delete(kt, obj)
+		}
+		return nil, err
+	}
+	return metadata, nil
 }
 
 // URIDecorator ..

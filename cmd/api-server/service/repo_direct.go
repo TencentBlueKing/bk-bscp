@@ -91,21 +91,15 @@ type ConfirmUploadReq struct {
 	Sign string `json:"sign"`
 }
 
-// contentViewResources 与下载接口相同：业务访问 + 服务查看，模板空间场景下 AppID 为 0
-func contentViewResources(kt *kit.Kit) []*meta.ResourceAttribute {
-	return []*meta.ResourceAttribute{
-		{Basic: meta.Basic{Type: meta.Biz, Action: meta.FindBusinessResource}, BizID: kt.BizID},
-		{Basic: meta.Basic{Type: meta.App, Action: meta.View, ResourceID: kt.AppID}, BizID: kt.BizID},
-	}
-}
-
 // directAccessor 鉴权并返回存储的直连能力，失败时已写入响应
 func (s *repoService) directAccessor(w http.ResponseWriter, r *http.Request, kt *kit.Kit) (
 	repository.DirectAccessor, bool) {
-	if err := s.authorizer.Authorize(kt, contentViewResources(kt)...); err != nil {
+
+	if err := s.authorizeFile(kt, meta.Update); err != nil {
 		_ = render.Render(w, r, rest.GRPCErr(err))
 		return nil, false
 	}
+
 	direct, ok := repository.AsDirectAccessor(s.provider)
 	if !ok {
 		_ = render.Render(w, r, rest.BadRequest(repository.ErrDirectAccessUnsupported))

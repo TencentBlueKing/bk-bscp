@@ -16,6 +16,7 @@ import (
 	"fmt"
 
 	rawgen "gorm.io/gen"
+	"gorm.io/gen/field"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/gen"
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/utils"
@@ -42,6 +43,10 @@ type ReleasedAppTemplate interface {
 	BatchDeleteByReleaseIDWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID, appID, releaseID uint32) error
 	// ListAllCISigns lists all released template ci signatures of one biz, and only belongs to existing apps
 	ListAllCISigns(kit *kit.Kit, bizID uint32) ([]string, error)
+	// CheckSignExists 检查摘要是否命中该服务已发布模板的渲染摘要或原文摘要。
+	CheckSignExists(kit *kit.Kit, bizID, appID uint32, sign string) (bool, error)
+	// CheckOriginSignExistsByTemplateSpace 检查摘要是否命中该模板空间历史已发布模板的原文摘要。
+	CheckOriginSignExistsByTemplateSpace(kit *kit.Kit, bizID, templateSpaceID uint32, sign string) (bool, error)
 }
 
 var _ ReleasedAppTemplate = new(releasedAppTemplateDao)
@@ -221,4 +226,39 @@ func (dao *releasedAppTemplateDao) ListAllCISigns(kit *kit.Kit, bizID uint32) ([
 	}
 
 	return signs, nil
+}
+
+// CheckSignExists 检查摘要是否命中该服务已发布模板的渲染摘要或原文摘要。
+func (dao *releasedAppTemplateDao) CheckSignExists(kit *kit.Kit, bizID, appID uint32, sign string) (bool, error) {
+	if bizID == 0 || appID == 0 || sign == "" {
+		return false, nil
+	}
+
+	m := dao.genQ.ReleasedAppTemplate
+	matches, err := m.WithContext(kit.Ctx).Select(m.ID).
+		Where(m.BizID.Eq(bizID), m.AppID.Eq(appID),
+			field.Or(m.Signature.Eq(sign), m.OriginSignature.Eq(sign))).
+		Limit(1).Find()
+	if err != nil {
+		return false, err
+	}
+	return len(matches) > 0, nil
+}
+
+// CheckOriginSignExistsByTemplateSpace 检查摘要是否命中该模板空间历史已发布模板的原文摘要。
+// 仅匹配 origin_signature，渲染摘要仍按服务归属校验，不能仅凭模板空间放行。
+func (dao *releasedAppTemplateDao) CheckOriginSignExistsByTemplateSpace(
+	kit *kit.Kit, bizID, templateSpaceID uint32, sign string) (bool, error) {
+	if bizID == 0 || templateSpaceID == 0 || sign == "" {
+		return false, nil
+	}
+
+	m := dao.genQ.ReleasedAppTemplate
+	matches, err := m.WithContext(kit.Ctx).Select(m.ID).
+		Where(m.BizID.Eq(bizID), m.TemplateSpaceID.Eq(templateSpaceID), m.OriginSignature.Eq(sign)).
+		Limit(1).Find()
+	if err != nil {
+		return false, err
+	}
+	return len(matches) > 0, nil
 }

@@ -52,7 +52,6 @@
       fileName = res.config_item.spec.name;
       content = await downloadConfigContent(bkBizId, appId, signature, true);
     } else {
-      let templateSpaceId;
       if (versionData.value.id) {
         const res = await getTemplateVersionDetail(
           bkBizId,
@@ -63,14 +62,14 @@
           id);
         signature = res.detail.signature;
         fileName = res.detail.name;
-        templateSpaceId = res.detail.template_space_id;
+        content = await downloadConfigContent(bkBizId, appId, signature, true);
       } else {
         const res = await getTemplateVersionsDetailByIds(bkBizId, projectId.value, [id]);
         signature = res.details[0].spec.content_spec.signature;
         fileName = res.details[0].spec.name;
-        templateSpaceId = res.details[0].attachment.template_space_id;
+        const templateSpaceId = res.details[0].attachment.template_space_id;
+        content = await downloadTemplateContent(bkBizId, templateSpaceId, signature, true);
       }
-      content = await downloadTemplateContent(bkBizId, templateSpaceId, signature, true);
     }
     fileDownload(content, fileName);
 

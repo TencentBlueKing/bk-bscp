@@ -28,8 +28,8 @@ import (
 
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 	pbas "github.com/TencentBlueKing/bk-bscp/pkg/protocol/auth-server"
-	pbapp "github.com/TencentBlueKing/bk-bscp/pkg/protocol/core/app"
 	pbcs "github.com/TencentBlueKing/bk-bscp/pkg/protocol/config-server"
+	pbapp "github.com/TencentBlueKing/bk-bscp/pkg/protocol/core/app"
 )
 
 // stubCfgClient 嵌入 ConfigClient，只覆写 EnsureDefaultProjectEnv。
@@ -50,7 +50,7 @@ func (s *stubCfgClient) GetApp(ctx context.Context, in *pbcs.GetAppReq, opts ...
 	if s.getAppErr != nil {
 		return nil, s.getAppErr
 	}
-	return &pbapp.App{Id: in.GetAppId()}, nil
+	return &pbapp.App{Id: in.GetAppId(), BizId: in.BizId, ProjectId: in.ProjectId, EnvId: in.EnvId}, nil
 }
 
 func permissionDeniedWithApplyURL(applyURL string) error {

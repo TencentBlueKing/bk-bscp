@@ -42,6 +42,9 @@ service Auth {
   // 通过 AppID 查询 Space 信息
   rpc QuerySpaceByAppID(QuerySpaceByAppIDReq) returns (Space) {}
 
+  // 通过模板空间 ID 查询 Space 信息（同时校验模板空间属于指定业务）
+  rpc QuerySpaceByTemplateSpaceID(QuerySpaceByTemplateSpaceIDReq) returns (Space) {}
+
   // iam pull resource callback.
   rpc PullResource(PullResourceReq) returns (google.protobuf.Struct) {
     option (google.api.method_visibility).restriction = "INTERNAL";
@@ -322,6 +325,14 @@ message QuerySpaceByAppIDReq {
     json_schema: { title: "QuerySpaceByAppID" description: "通过 app_id 查询 Space" }
   };
   uint32 app_id = 1;
+}
+
+message QuerySpaceByTemplateSpaceIDReq {
+  option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_schema) = {
+    json_schema: { title: "QuerySpaceByTemplateSpaceID" description: "通过模板空间 ID 查询 Space" }
+  };
+  uint32 biz_id = 1;
+  uint32 template_space_id = 2;
 }
 
 message GrantResourceCreatorActionReq {

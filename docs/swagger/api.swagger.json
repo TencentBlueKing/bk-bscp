@@ -26305,6 +26305,16 @@
         }
       }
     },
+    "CheckFileScopeRespResourceType": {
+      "type": "string",
+      "enum": [
+        "UNKNOWN",
+        "APP",
+        "TEMPLATE",
+        "PROCESS_TEMPLATE"
+      ],
+      "default": "UNKNOWN"
+    },
     "CompareConfigItemConflictsRespNonTemplateConfig": {
       "type": "object",
       "properties": {
@@ -32177,12 +32187,40 @@
         }
       }
     },
+    "pbcsCheckContentSignResp": {
+      "type": "object",
+      "properties": {
+        "exists": {
+          "type": "boolean",
+          "description": "内容是否归属于该服务或模板空间"
+        }
+      }
+    },
     "pbcsCheckCredentialNameResp": {
       "type": "object",
       "properties": {
         "exist": {
           "type": "boolean",
           "description": "是否存在：是=true,否=false"
+        }
+      }
+    },
+    "pbcsCheckFileScopeResp": {
+      "type": "object",
+      "properties": {
+        "matches": {
+          "type": "boolean"
+        },
+        "resourceType": {
+          "$ref": "#/definitions/CheckFileScopeRespResourceType"
+        },
+        "projectId": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "envId": {
+          "type": "integer",
+          "format": "int64"
         }
       }
     },

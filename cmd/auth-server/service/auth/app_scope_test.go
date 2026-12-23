@@ -176,8 +176,6 @@ func TestFillAppScope(t *testing.T) {
 	a := newAppScopeAuth(ds)
 
 	res := appResource(meta.View, 30001)
-	// 调用方传入错误的业务 ID 时，以服务自身归属为准，避免用其他业务的授权访问该服务。
-	res.BizID = 200002
 	require.NoError(t, a.fillAppScope(testKit(), []*meta.ResourceAttribute{res}))
 	require.Equal(t, uint32(100001), res.BizID)
 	require.Equal(t, uint32(40001), res.ProjectID)
@@ -205,7 +203,79 @@ func TestFillAppScopeSkipsBizScopedActions(t *testing.T) {
 	require.Zero(t, ds.calls)
 }
 
-// 调用方传入的归属不能作数：即使 project/env 都有值，也必须按服务 ID 回查并用真实值覆盖。
+// 调用方声明的业务与服务归属不一致时直接拒绝：不得用服务归属覆盖后继续判定，
+// 否则传入错误业务也能凭服务的真实业务授权放行。清空归属退化为无权限。
+// 开启与关闭项目/环境维度校验时都必须拒绝，关闭时业务是唯一的鉴权维度。
+func TestFillAppScopeDeniesMismatchedBiz(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		ds := &fakeAppDS{apps: map[uint32]*pbapp.App{
+			30001: {Id: 30001, BizId: 100001, ProjectId: 40001, EnvId: 50001},
+		}}
+		a := newAppScopeAuth(ds)
+		a.projectEnvAuth = enabled
+
+		res := appResource(meta.View, 30001)
+		res.BizID = 200002
+		res.ProjectID = 40001
+		res.EnvironmentID = 50001
+		require.NoError(t, a.fillAppScope(testKit(), []*meta.ResourceAttribute{res}))
+
+		require.Zero(t, res.BizID, "projectEnvAuth=%v", enabled)
+		require.Zero(t, res.ProjectID, "projectEnvAuth=%v", enabled)
+		require.Zero(t, res.EnvironmentID, "projectEnvAuth=%v", enabled)
+	}
+}
+
+// 不一致的服务被清空归属后不能被 alignServiceScopedViews 当作有效服务归属，
+// 同批正常服务的项目/环境查看资源仍需保留自身的业务归属。
+func TestFillAppScopeMismatchedBizDoesNotPolluteBatch(t *testing.T) {
+	ds := &fakeAppDS{
+		apps: map[uint32]*pbapp.App{
+			30001: {Id: 30001, BizId: 100002, ProjectId: 40002, EnvId: 50002},
+			30002: {Id: 30002, BizId: 100001, ProjectId: 40001, EnvId: 50001},
+		},
+		projectInfos: map[uint32]*pbds.InstanceInfo{
+			40001: {Id: "40001", Path: []string{"/biz,100001/"}},
+		},
+		environmentInfos: map[uint32]*pbds.InstanceInfo{
+			50001: {Id: "50001", Path: []string{"/biz,100001/project,40001/"}},
+		},
+	}
+	a := newAppScopeAuth(ds)
+
+	mismatch := &meta.ResourceAttribute{
+		Basic:         meta.Basic{Type: meta.App, Action: meta.Update, ResourceID: 30001},
+		BizID:         100001,
+		ProjectID:     40001,
+		EnvironmentID: 50001,
+	}
+	normalApp := &meta.ResourceAttribute{
+		Basic: meta.Basic{Type: meta.App, Action: meta.Update, ResourceID: 30002},
+		BizID: 100001,
+	}
+	projectRes := &meta.ResourceAttribute{
+		Basic:     meta.Basic{Type: meta.Project, Action: meta.View, ResourceID: 40001},
+		BizID:     100001,
+		ProjectID: 40001,
+	}
+	envRes := &meta.ResourceAttribute{
+		Basic:     meta.Basic{Type: meta.Environment, Action: meta.View, ResourceID: 50001},
+		BizID:     100001,
+		ProjectID: 40001,
+	}
+	require.NoError(t, a.fillResourceScope(testKit(),
+		[]*meta.ResourceAttribute{mismatch, normalApp, projectRes, envRes}))
+
+	require.Zero(t, mismatch.BizID)
+	require.Zero(t, mismatch.ProjectID)
+	require.Zero(t, mismatch.EnvironmentID)
+	require.Equal(t, uint32(100001), projectRes.BizID)
+	require.Equal(t, uint32(40001), projectRes.ResourceID)
+	require.Equal(t, uint32(100001), envRes.BizID)
+	require.Equal(t, uint32(50001), envRes.ResourceID)
+}
+
+// 调用方传入的 project/env 不能作数：即使都有值，也必须按服务 ID 回查并用真实值覆盖。
 // 否则 CheckPermission 这类由前端提交 resources 的接口可以伪造归属，让服务 X 命中环境 E 的授权。
 func TestFillAppScopeOverridesRequestedScope(t *testing.T) {
 	ds := &fakeAppDS{apps: map[uint32]*pbapp.App{

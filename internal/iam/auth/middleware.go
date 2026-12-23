@@ -204,11 +204,24 @@ func (a authorizer) verifyAppKey(r *http.Request) (*kit.Kit, appKeyOutcome) {
 		Ctx:      r.Context(),
 		Rid:      components.RequestIDValue(r.Context()),
 		AppCode:  auth.AppCode,
-		User:     "bk_app:" + auth.AppCode, // 无用户态, 给审计保留可识别来源
+		User:     resolveAppKeyUser(r, auth),
 		TenantID: r.Header.Get(constant.BkTenantID),
 	}
 	k.Lang = tools.GetLangFromReq(r)
 	return k, appKeyMatched
+}
+
+// resolveAppKeyUser 解析 app 凭证调用方的操作人, 优先级:
+// 网关凭证体 bk_username > 平台用户头 X-Bkapi-User-Name > bk_app:<app_code> 兜底。
+// 用户名仅用于审计与下游鉴权的资源归属, 无登录态。
+func resolveAppKeyUser(r *http.Request, auth *components.BKAPIGWAuth) string {
+	if user := strings.TrimSpace(auth.BkUsername); user != "" {
+		return user
+	}
+	if user := strings.TrimSpace(r.Header.Get(constant.UserKey)); user != "" {
+		return user
+	}
+	return "bk_app:" + auth.AppCode
 }
 
 // serveWithAppKit 将校验通过的 kit 注入请求上下文与转发头后进入下游。
@@ -323,11 +336,13 @@ func (a authorizer) ContentVerified(next http.Handler) http.Handler {
 		}
 
 		if appID > 0 {
-			// NOTE: authenticate app on iam
-
 			space, err := a.authClient.QuerySpaceByAppID(kt.RpcCtx(), &pbas.QuerySpaceByAppIDReq{AppId: appID})
 			if err != nil {
 				render.Render(w, r, rest.BadRequest(err))
+				return
+			}
+			if err = verifySpaceBiz(kt, space); err != nil {
+				render.Render(w, r, rest.GRPCErr(err))
 				return
 			}
 			kt.AppID = appID
@@ -336,7 +351,18 @@ func (a authorizer) ContentVerified(next http.Handler) http.Handler {
 		}
 
 		if tmplSpaceID > 0 {
-			// NOTE: authenticate template space on iam
+			space, err := a.authClient.QuerySpaceByTemplateSpaceID(kt.RpcCtx(), &pbas.QuerySpaceByTemplateSpaceIDReq{
+				BizId:           kt.BizID,
+				TemplateSpaceId: tmplSpaceID,
+			})
+			if err != nil {
+				render.Render(w, r, rest.BadRequest(err))
+				return
+			}
+			if err = verifySpaceBiz(kt, space); err != nil {
+				render.Render(w, r, rest.GRPCErr(err))
+				return
+			}
 
 			kt.TmplSpaceID = tmplSpaceID
 		}
@@ -369,6 +395,10 @@ func (a authorizer) AppVerified(next http.Handler) http.Handler {
 			render.Render(w, r, rest.GRPCErr(err))
 			return
 		}
+		if err = verifySpaceBiz(kt, space); err != nil {
+			render.Render(w, r, rest.GRPCErr(err))
+			return
+		}
 
 		kt.AppID = appID
 		kt.SpaceID = space.SpaceId
@@ -377,6 +407,14 @@ func (a authorizer) AppVerified(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r.WithContext(ctx))
 	}
 	return http.HandlerFunc(fn)
+}
+
+// verifySpaceBiz 校验回查到的空间业务归属与 URL 声明的业务一致，不一致直接拒绝。
+func verifySpaceBiz(kt *kit.Kit, space *pbas.Space) error {
+	if kt.BizID == 0 || space.GetSpaceId() != strconv.FormatUint(uint64(kt.BizID), 10) {
+		return status.Error(codes.PermissionDenied, "space does not belong to the requested business")
+	}
+	return nil
 }
 
 func getBizID(r *http.Request) string {
