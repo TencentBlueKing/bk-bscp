@@ -1,12 +1,18 @@
 <template>
   <section class="process-operation-statistics-page">
-    <GlobalFilter @change="handleFilterChange" @org-change="handleOrgChange" />
+    <GlobalFilter
+      :biz-ids="bizIds"
+      :creators="creators"
+      :creator-options="creatorOptions"
+      @change="handleFilterChange"
+      @biz-change="handleBizChange"
+      @creator-change="handleCreatorChange" />
     <AnalysisCharts
       :error-code-data="errorCodeData"
       :creator-data="creatorData"
       :business-data="businessData" />
     <OverviewCards :cards="overviewCards" />
-    <DetailTable :time-range="timeRange" :creators="creators" />
+    <DetailTable :time-range="timeRange" :creators="creators" :biz-ids="bizIds" />
   </section>
 </template>
 
@@ -16,6 +22,7 @@
   import { getTaskBatchStatistics } from '../../../api/task';
   import type {
     IDistributionItem,
+    IFilterOption,
     IOverviewCard,
     IPieDatum,
     ITaskBatchStatistics,
@@ -29,6 +36,7 @@
 
   const timeRange = ref<string[]>(['now-7d/d', 'now']);
   const creators = ref<string[]>([]);
+  const bizIds = ref<string[]>([]);
   const statistics = ref<ITaskBatchStatistics | null>(null);
   let requestId = 0;
 
@@ -60,6 +68,10 @@
   const errorCodeData = computed(() => toPieData(statistics.value?.error_codes));
   const creatorData = computed(() => toPieData(statistics.value?.creators));
   const businessData = computed(() => toPieData(statistics.value?.businesses));
+  // 人员过滤项下拉选项来自统计接口返回的 task_creators（账号数组）
+  const creatorOptions = computed<IFilterOption[]>(() =>
+    (statistics.value?.task_creators ?? []).map((name) => ({ id: name, name })),
+  );
 
   const fetchStatistics = async () => {
     requestId += 1;
@@ -69,6 +81,7 @@
         time_range_start: timeRange.value[0],
         time_range_end: timeRange.value[1],
         creators: creators.value,
+        biz_ids: bizIds.value,
       });
       if (currentId === requestId) {
         statistics.value = res ?? null;
@@ -83,9 +96,15 @@
     fetchStatistics();
   };
 
-  // 组织架构（人员）变化后按执行者重新统计，明细表由 creators 变化联动刷新
-  const handleOrgChange = (value: string[]) => {
+  // 人员变化后按执行者重新统计，明细表由 creators 变化联动刷新
+  const handleCreatorChange = (value: string[]) => {
     creators.value = value;
+    fetchStatistics();
+  };
+
+  // 业务变化后按业务重新统计，明细表由 bizIds 变化联动刷新
+  const handleBizChange = (value: string[]) => {
+    bizIds.value = value;
     fetchStatistics();
   };
 </script>

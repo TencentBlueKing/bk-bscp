@@ -24,12 +24,6 @@ export interface IDetailRow {
   failedReason: string;
 }
 
-export interface IGlobalFilter {
-  timeRange: [string, string];
-  orgIds: string[];
-  creators: string[];
-}
-
 /** 统计数据中的分布项（饼图） */
 export interface IDistributionItem {
   key: string;
@@ -42,6 +36,7 @@ export interface ITaskBatchStatisticsQuery {
   time_range_start?: string;
   time_range_end?: string;
   creators?: string[];
+  biz_ids?: string[];
 }
 
 /** 概览统计 */
@@ -66,6 +61,8 @@ export interface ITaskBatchStatistics {
   error_codes: IDistributionItem[];
   creators?: IDistributionItem[];
   businesses?: IDistributionItem[];
+  /** 人员过滤项下拉选项（账号数组） */
+  task_creators?: string[];
 }
 
 /** 失败明细扩展筛选条件（与 TaskFailureSearch 对齐，时间字段为单选单值） */
@@ -86,6 +83,7 @@ export interface IFailureTasksQuery {
   time_range_start?: string;
   time_range_end?: string;
   creators?: string[];
+  biz_ids?: string[];
   start: number;
   limit: number;
   search?: IFailureTaskSearch;

@@ -6,46 +6,91 @@
         <DateRangePicker @change="handleTimeChange" />
       </div>
       <div class="field">
-        <label>
-          {{ t('组织架构') }}
-          <span class="hint">{{ t('人员为空代表查看所有执行者任务') }}</span>
-        </label>
-        <OrgSelector v-model="selectedOrgs" @change="handleOrgChange" />
+        <label>{{ t('业务') }}</label>
+        <bk-select
+          :model-value="bizIds"
+          multiple
+          filterable
+          :clearable="true"
+          :placeholder="t('请选择业务')"
+          @change="handleBizChange">
+          <bk-option
+            v-for="biz in sortedSpaceList"
+            :key="biz.space_id"
+            :id="biz.space_id"
+            :name="biz.space_name" />
+        </bk-select>
+      </div>
+      <div class="field">
+        <label>{{ t('人员') }}</label>
+        <bk-select
+          :model-value="creators"
+          multiple
+          filterable
+          :clearable="true"
+          :placeholder="t('请选择人员')"
+          @change="handleCreatorChange">
+          <bk-option
+            v-for="item in creatorOptions"
+            :key="item.id"
+            :id="item.id"
+            :name="item.name" />
+        </bk-select>
       </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-  import type { TreeItem } from '@blueking/bk-org-selector';
-  import { ref } from 'vue';
+  import { storeToRefs } from 'pinia';
+  import { computed } from 'vue';
   import { useI18n } from 'vue-i18n';
-  import OrgSelector from '../../../../components/org-selector.vue';
+  import useGlobalStore from '../../../../store/global';
+  import type { IFilterOption } from '../../../../types/process-operation-statistics';
   import DateRangePicker from './date-range-picker.vue';
 
   const { t } = useI18n();
+  const { spaceList } = storeToRefs(useGlobalStore());
+
+  // 有权限的业务排在前面，无权限的排在后面；组内保持原有顺序
+  const sortedSpaceList = computed(() => {
+    const permitted: typeof spaceList.value = [];
+    const rest: typeof spaceList.value = [];
+    spaceList.value.forEach((item) => {
+      (item.permission ? permitted : rest).push(item);
+    });
+    return [...permitted, ...rest];
+  });
+
+  withDefaults(
+    defineProps<{
+      bizIds?: string[];
+      creators?: string[];
+      creatorOptions?: IFilterOption[];
+    }>(),
+    {
+      bizIds: () => [],
+      creators: () => [],
+      creatorOptions: () => [],
+    },
+  );
+
   const emits = defineEmits<{
     change: [value: string[]];
-    'org-change': [value: string[]];
+    'biz-change': [value: string[]];
+    'creator-change': [value: string[]];
   }>();
-
-  const selectedOrgs = ref<TreeItem[]>([]);
 
   const handleTimeChange = (value: string[]) => {
     emits('change', value);
   };
 
-  // 接口按执行者账号（creators）过滤，因此只取人员节点的账号并去重
-  const handleOrgChange = (value: TreeItem[]) => {
-    const creators = [
-      ...new Set(
-        value
-          .filter((item) => item.type === 'user' || item.type === 'virtual')
-          .map((item) => item.bk_username || item.login_name)
-          .filter((name): name is string => Boolean(name)),
-      ),
-    ];
-    emits('org-change', creators);
+  const handleBizChange = (value: string[]) => {
+    emits('biz-change', value);
+  };
+
+  const handleCreatorChange = (value: string[]) => {
+    emits('creator-change', value);
   };
 </script>
 
@@ -71,10 +116,7 @@
       font-size: 12px;
       color: #5b6577;
     }
-    .hint {
-      font-size: 12px;
-      color: #9aa5b8;
-    }
+    :deep(.bk-select),
     :deep(.bk-input) {
       width: 240px;
     }
