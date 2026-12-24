@@ -15,6 +15,7 @@ package cc
 import (
 	"errors"
 	"net"
+	"net/url"
 	"sync"
 
 	"github.com/TencentBlueKing/bk-bscp/pkg/config"
@@ -652,12 +653,26 @@ func (u *Upstream) validate() error {
 		if u.BkRepoHost == "" {
 			return errors.New("bkRepoHost can not be empty")
 		}
+		if err := validateFeedProxyHost(u.BkRepoHost, "bkRepoHost"); err != nil {
+			return err
+		}
 	case S3:
 		if u.CosHost == "" {
 			return errors.New("cosHost can not be empty")
 		}
+		if err := validateFeedProxyHost(u.CosHost, "cosHost"); err != nil {
+			return err
+		}
 	default:
 		return errors.New("invalid storageType")
+	}
+	return nil
+}
+
+func validateFeedProxyHost(raw, name string) error {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return errors.New(name + " must contain only scheme and host")
 	}
 	return nil
 }
