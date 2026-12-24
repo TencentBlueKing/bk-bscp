@@ -27,7 +27,9 @@ import (
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/repository"
 	"github.com/TencentBlueKing/bk-bscp/internal/iam/auth"
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/constant"
+	"github.com/TencentBlueKing/bk-bscp/pkg/iam/meta"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
+	pbcs "github.com/TencentBlueKing/bk-bscp/pkg/protocol/config-server"
 )
 
 // recordAuthorizer 记录上传路由经过的认证与校验中间件
@@ -84,7 +86,7 @@ func (s *uploadStubProvider) CompleteMultipartUpload(kt *kit.Kit, sign string, u
 
 // newUploadRouter 整文件上传处理函数依赖全局上传配置, 这里替换为直接返回 200 的桩
 func newUploadRouter(a *recordAuthorizer) http.Handler {
-	p := &proxy{authorizer: a, repo: &repoService{authorizer: a, provider: &uploadStubProvider{}}}
+	p := &proxy{cfgClient: &stubCfgClient{ensureResp: &pbcs.EnsureDefaultProjectEnvResp{ProjectId: 4, EnvId: 5}}, authorizer: a, repo: &repoService{authorizer: a, provider: &uploadStubProvider{}}}
 	upload := func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }
 	r := chi.NewRouter()
 	r.Route("/api/v1/biz/{biz_id}/content", func(r chi.Router) {
@@ -138,4 +140,9 @@ func TestInnerContentUploadRoutes(t *testing.T) {
 			t.Fatalf("%s %s: middleware mismatch, normal=%v inner=%v", c.method, c.path, calls[0], calls[1])
 		}
 	}
+}
+
+func (a *recordAuthorizer) Authorize(k *kit.Kit, resources ...*meta.ResourceAttribute) error {
+	a.calls = append(a.calls, "Authorize")
+	return nil
 }

@@ -200,7 +200,7 @@ func (p *proxy) routers() http.Handler {
 	// repo 上传 API, 此处因兼容老版本而保留，后续统一使用新接口
 	r.Route("/api/v1/api/create/content/upload", func(r chi.Router) {
 		r.Use(p.authorizer.UnifiedAuthentication)
-		r.With(p.authorizer.BizVerified, p.authorizer.AppVerified,
+		r.With(p.authorizer.BizVerified, p.authorizer.AppVerified, p.fileScope,
 			p.HttpServerHandledTotal("", "Upload")).
 			Put("/biz_id/{biz_id}/app_id/{app_id}",
 				p.repo.UploadFile)
@@ -210,7 +210,7 @@ func (p *proxy) routers() http.Handler {
 	// repo 下载 API, 此处因兼容老版本而保留，后续统一使用新接口
 	r.Route("/api/v1/api/get/content/download", func(r chi.Router) {
 		r.Use(p.authorizer.UnifiedAuthentication)
-		r.With(p.authorizer.BizVerified, p.authorizer.AppVerified,
+		r.With(p.authorizer.BizVerified, p.authorizer.AppVerified, p.fileScope,
 			p.HttpServerHandledTotal("", "Download")).
 			Get("/biz_id/{biz_id}/app_id/{app_id}",
 				p.repo.DownloadFile)
@@ -219,7 +219,7 @@ func (p *proxy) routers() http.Handler {
 	// repo 获取二进制元数据 API, 此处因兼容老版本而保留，后续统一使用新接口
 	r.Route("/api/v1/api/get/content/metadata", func(r chi.Router) {
 		r.Use(p.authorizer.UnifiedAuthentication)
-		r.With(p.authorizer.BizVerified, p.authorizer.AppVerified,
+		r.With(p.authorizer.BizVerified, p.authorizer.AppVerified, p.fileScope,
 			p.HttpServerHandledTotal("", "Metadata")).
 			Get("/biz_id/{biz_id}/app_id/{app_id}",
 				p.repo.FileMetadata)
@@ -458,6 +458,7 @@ func (p *proxy) contentAccessRoutes(r chi.Router) {
 		r.Use(p.authorizer.UnifiedAuthentication)
 		r.Use(p.authorizer.BizVerified)
 		r.Use(p.authorizer.ContentVerified)
+		r.Use(p.fileScope)
 		// 内容下载API
 		r.Route("/download", func(r chi.Router) {
 			r.Use(p.HttpServerHandledTotal("", "Download"))
@@ -490,6 +491,7 @@ func (p *proxy) contentUploadRoutes(r chi.Router, h contentUploadHandlers) {
 		r.Use(p.authorizer.AppKeyAuthentication)
 		r.Use(p.authorizer.BizVerified)
 		r.Use(p.authorizer.ContentVerified)
+		r.Use(p.fileScope)
 		// 内容上传API
 		r.Route("/upload", func(r chi.Router) {
 			r.Use(p.HttpServerHandledTotal("", "Upload"))
@@ -502,6 +504,7 @@ func (p *proxy) contentUploadRoutes(r chi.Router, h contentUploadHandlers) {
 		r.Use(p.authorizer.AppKeyAuthentication)
 		r.Use(p.authorizer.BizVerified)
 		r.Use(p.authorizer.ContentVerified)
+		r.Use(p.fileScope)
 		r.Route("/multipart", func(r chi.Router) {
 			// 初始化分块上传
 			r.With(p.HttpServerHandledTotal("", "InitMultipartUpload")).Post("/init", h.initMultipart)

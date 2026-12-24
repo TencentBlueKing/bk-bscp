@@ -773,6 +773,33 @@ func (s *Service) QuerySpaceByAppID(ctx context.Context, req *pbas.QuerySpaceByA
 	return resp, nil
 }
 
+// QuerySpaceByTemplateSpaceID 查询模板空间所属业务的 space，模板空间不属于指定业务时拒绝。
+func (s *Service) QuerySpaceByTemplateSpaceID(ctx context.Context, req *pbas.QuerySpaceByTemplateSpaceIDReq) (
+	*pbas.Space, error) {
+	kt := kit.FromGrpcContext(ctx)
+	if req.GetBizId() == 0 || req.GetTemplateSpaceId() == 0 {
+		return nil, status.Error(codes.InvalidArgument, "biz_id and template_space_id are required")
+	}
+
+	resp, err := s.client.DS.GetFileTemplateSpace(kt.RpcCtx(), &pbds.GetTemplateSpaceByIDReq{
+		BizId: req.GetBizId(),
+		Id:    req.GetTemplateSpaceId(),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	templateSpace := resp.GetData()
+	if templateSpace.GetId() != req.GetTemplateSpaceId() ||
+		templateSpace.GetAttachment().GetBizId() != req.GetBizId() {
+		return nil, status.Error(codes.PermissionDenied, "template space does not belong to this business")
+	}
+
+	return &pbas.Space{
+		SpaceId: strconv.FormatUint(uint64(templateSpace.GetAttachment().GetBizId()), 10),
+	}, nil
+}
+
 // IAMVerify implements pbas.AuthServer. 校验资源回调请求携带的 token。
 // V3 与 V4 的系统 token 来自不同接口，按运行时配置取用对应的那个。
 func (s *Service) IAMVerify(ctx context.Context, req *pbas.IAMVerifyReq) (*pbas.IAMVerifyResp, error) {

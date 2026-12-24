@@ -16,6 +16,7 @@ import (
 	"fmt"
 
 	rawgen "gorm.io/gen"
+	"gorm.io/gen/field"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/gen"
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/utils"
@@ -48,6 +49,8 @@ type ReleasedCI interface {
 	BatchDeleteByReleaseIDWithTx(kit *kit.Kit, tx *gen.QueryTx, bizID, appID, releaseID uint32) error
 	// ListAllCISigns lists all released non-template ci signatures of one biz, and only belongs to existing apps
 	ListAllCISigns(kit *kit.Kit, bizID uint32) ([]string, error)
+	// CheckSignExists 检查摘要是否命中该服务已发布配置项的渲染摘要或原文摘要。
+	CheckSignExists(kit *kit.Kit, bizID, appID uint32, sign string) (bool, error)
 }
 
 var _ ReleasedCI = new(releasedCIDao)
@@ -248,4 +251,21 @@ func (dao *releasedCIDao) ListAllCISigns(kit *kit.Kit, bizID uint32) ([]string, 
 	}
 
 	return signs, nil
+}
+
+// CheckSignExists 检查摘要是否命中该服务已发布配置项的渲染摘要或原文摘要。
+func (dao *releasedCIDao) CheckSignExists(kit *kit.Kit, bizID, appID uint32, sign string) (bool, error) {
+	if bizID == 0 || appID == 0 || sign == "" {
+		return false, nil
+	}
+
+	m := dao.genQ.ReleasedConfigItem
+	matches, err := m.WithContext(kit.Ctx).Select(m.ID).
+		Where(m.BizID.Eq(bizID), m.AppID.Eq(appID),
+			field.Or(m.Signature.Eq(sign), m.OriginSignature.Eq(sign))).
+		Limit(1).Find()
+	if err != nil {
+		return false, err
+	}
+	return len(matches) > 0, nil
 }

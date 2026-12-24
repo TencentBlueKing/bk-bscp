@@ -50,7 +50,7 @@ func newDefaultScopeCache() gcache.Cache {
 	return gcache.New(appScopeCacheSize).LRU().Expiration(appScopeCacheTTL).Build()
 }
 
-// fillAppScope 以服务自身的真实归属覆盖鉴权路径上的业务、项目与环境。
+// fillAppScope 校验服务业务归属，并以服务自身的真实归属补齐项目与环境。
 //
 // 服务挂在环境下，鉴权路径是 /biz,{biz}/project,{pid}/environment,{eid}/。
 // 调用方（config-server / api-server 的各个 handler）只带 biz 与 app_id，
@@ -59,6 +59,8 @@ func newDefaultScopeCache() gcache.Cache {
 // resources 由调用方提交，若沿用请求里的归属，把服务 X 的 project/env 填成自己有权限的
 // 环境 E 就能拼出 E 的路径拿到 is_allowed=true，与环境侧 applyEnvironmentParent 的
 // 「父级一律以回查为准」也不一致。
+// 调用方声明的业务必须与服务真实归属一致：不一致时不得用服务归属覆盖后继续判定，
+// 而是清空业务、项目与环境让鉴权路径退化为无权限。
 // 服务查不到归属时开启项目/环境维度校验一律拒绝（业务也置空，避免业务授权经路径继承命中），
 // 关闭时退化为业务维度；服务存在但还没绑定项目/环境时保留业务层级，只让业务维度的授权命中。
 func (a *Auth) fillAppScope(kt *kit.Kit, resources []*meta.ResourceAttribute) error {
@@ -109,11 +111,18 @@ func (a *Auth) fillAppScope(kt *kit.Kit, resources []*meta.ResourceAttribute) er
 			continue
 		}
 
-		// 业务层级同样以服务自身归属为准：调用方传入的业务 ID 只用于前置的业务访问校验，
-		// 不能决定服务鉴权路径，否则传错业务就能用另一个业务的授权访问该服务。
+		// 调用方声明的业务必须与服务自身归属一致：不一致时不得覆盖为服务归属后继续判定，
+		// 否则传入错误业务也能凭服务的真实业务授权放行。清空业务、项目与环境让鉴权路径
+		// 退化为无权限；同时清空项目与环境，避免 alignServiceScopedViews 把它当作有效服务
+		// 归属收敛同批的项目/环境查看资源。
 		if res.BizID != 0 && res.BizID != scope.bizID {
-			logs.Warnf("app %d belongs to biz %d, but resource declares biz %d, use the app's own scope, rid: %s",
+			logs.Warnf("app %d belongs to biz %d, but resource declares biz %d, deny, rid: %s",
 				res.ResourceID, scope.bizID, res.BizID, kt.Rid)
+			res.BizID = 0
+			res.ProjectID = 0
+			res.EnvironmentID = 0
+
+			continue
 		}
 
 		// 项目/环境只在开启项目/环境维度校验时参与路径，关闭时声明值与实际归属不一致属正常情况。

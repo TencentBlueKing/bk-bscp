@@ -401,7 +401,7 @@ func getDownloadURL(svc *repoService, query string) *httptest.ResponseRecorder {
 func TestDownloadFileURL_ExpireInvalid(t *testing.T) {
 	for _, q := range []string{"expire_seconds=59", "expire_seconds=3601", "expire_seconds=abc"} {
 		provider := newDirectStubProvider()
-		svc := &repoService{authorizer: &stubAuthorizer{}, provider: provider}
+		svc := &repoService{authorizer: &stubAuthorizer{}, provider: provider, cfgsvr: allowedContentSignClient()}
 		expectStatus(t, getDownloadURL(svc, q), http.StatusBadRequest, "expire_seconds")
 		if len(provider.downloadURLCalls) != 0 || provider.downloadLinkCall != 0 {
 			t.Fatalf("%s: should not sign download url", q)
@@ -411,7 +411,7 @@ func TestDownloadFileURL_ExpireInvalid(t *testing.T) {
 
 func TestDownloadFileURL_ExpireDirect(t *testing.T) {
 	provider := newDirectStubProvider()
-	svc := &repoService{authorizer: &stubAuthorizer{}, provider: provider}
+	svc := &repoService{authorizer: &stubAuthorizer{}, provider: provider, cfgsvr: allowedContentSignClient()}
 
 	rr := getDownloadURL(svc, "expire_seconds=300")
 	expectStatus(t, rr, http.StatusOK, "")
@@ -442,7 +442,7 @@ func TestDownloadFileURL_ExpireIgnored(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			svc := &repoService{authorizer: &stubAuthorizer{}, provider: c.provider}
+			svc := &repoService{authorizer: &stubAuthorizer{}, provider: c.provider, cfgsvr: allowedContentSignClient()}
 			rr := getDownloadURL(svc, c.query)
 			expectStatus(t, rr, http.StatusOK, "")
 			resp := new(DownloadURLResponse)

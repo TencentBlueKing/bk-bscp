@@ -197,7 +197,7 @@
     if (fileDownloading.value) return;
     fileDownloading.value = true;
     const { signature, name } = content.value as IFileConfigContentSummary;
-    const res = await downloadTemplateContent(props.spaceId, props.id, signature, true);
+    const res = await downloadTemplateContent(props.spaceId, currentTemplateSpace.value, signature, true);
     fileDownload(res, name);
     fileDownloading.value = false;
   };

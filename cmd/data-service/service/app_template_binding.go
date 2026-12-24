@@ -252,21 +252,36 @@ func (s *Service) ListAppBoundTmplRevisions(ctx context.Context,
 	// combine resp details
 	details := make([]*pbatb.AppBoundTmplRevision, 0)
 	for _, b := range atb[0].Spec.Bindings {
+		tmplSetName := ""
+		if tmplSet := tmplSetMap[b.TemplateSetID]; tmplSet != nil && tmplSet.Spec != nil {
+			tmplSetName = tmplSet.Spec.Name
+		}
 		for _, r := range b.TemplateRevisions {
 			d := tmplRevisionMap[r.TemplateRevisionID]
-			// 空间被删除、绑定残留脏 id 等场景 map 会缺行，不应以空指针崩溃暴露
+			// 版本被删除、绑定残留脏 id 等场景 map 会缺行，不应以空指针崩溃暴露
+			if d == nil || d.Spec == nil || d.Attachment == nil {
+				logs.Warnf("bound template revision %d not found, app id: %d, rid: %s",
+					r.TemplateRevisionID, req.AppId, kt.Rid)
+				continue
+			}
+			// 空间、模板被删除时 map 同样可能缺行
 			spaceName := ""
-			if space := tmplSpaceMap[d.Attachment.TemplateSpaceID]; space != nil {
+			if space := tmplSpaceMap[d.Attachment.TemplateSpaceID]; space != nil && space.Spec != nil {
 				spaceName = space.Spec.Name
+			}
+			tmplName, tmplPath := "", ""
+			if tmpl := tmplMap[d.Attachment.TemplateID]; tmpl != nil && tmpl.Spec != nil {
+				tmplName = tmpl.Spec.Name
+				tmplPath = tmpl.Spec.Path
 			}
 			details = append(details, &pbatb.AppBoundTmplRevision{
 				TemplateSpaceId:      d.Attachment.TemplateSpaceID,
 				TemplateSpaceName:    spaceName,
 				TemplateSetId:        b.TemplateSetID,
-				TemplateSetName:      tmplSetMap[b.TemplateSetID].Spec.Name,
+				TemplateSetName:      tmplSetName,
 				TemplateId:           d.Attachment.TemplateID,
-				Name:                 tmplMap[d.Attachment.TemplateID].Spec.Name,
-				Path:                 tmplMap[d.Attachment.TemplateID].Spec.Path,
+				Name:                 tmplName,
+				Path:                 tmplPath,
 				TemplateRevisionId:   r.TemplateRevisionID,
 				IsLatest:             r.IsLatest,
 				TemplateRevisionName: d.Spec.RevisionName,

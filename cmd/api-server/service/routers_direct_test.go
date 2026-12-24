@@ -23,6 +23,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/TencentBlueKing/bk-bscp/internal/iam/auth"
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/constant"
 	"github.com/TencentBlueKing/bk-bscp/pkg/iam/meta"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
@@ -44,8 +45,12 @@ func (a *directRouteAuthorizer) Authorize(kt *kit.Kit, res ...*meta.ResourceAttr
 	return nil
 }
 
-func newContentRouter(a *directRouteAuthorizer) http.Handler {
-	p := &proxy{authorizer: a, repo: &repoService{authorizer: a, provider: &uploadStubProvider{}}}
+func newContentRouter(a auth.Authorizer) http.Handler {
+	p := &proxy{
+		cfgClient:  &stubCfgClient{},
+		authorizer: a,
+		repo:       &repoService{authorizer: a, provider: &uploadStubProvider{}},
+	}
 	upload := func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }
 	r := chi.NewRouter()
 	r.Route("/api/v1/biz/{biz_id}/content", func(r chi.Router) {
@@ -93,6 +98,41 @@ func TestContentDirectRoutes(t *testing.T) {
 		}
 		if !reflect.DeepEqual(a.calls, c.wantCalls) {
 			t.Fatalf("%s %s: expected middlewares %v, got %v", c.method, c.path, c.wantCalls, a.calls)
+		}
+	}
+}
+
+// scopeMismatchAuthorizer 构造文件归属校验不通过的用户身份（业务匹配但服务不匹配）
+type scopeMismatchAuthorizer struct {
+	recordAuthorizer
+}
+
+func (a *scopeMismatchAuthorizer) UnifiedAuthentication(next http.Handler) http.Handler {
+	return a.record("UnifiedAuthentication", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		kt := &kit.Kit{Ctx: r.Context(), BizID: 2, AppID: 4, User: "user"}
+		next.ServeHTTP(w, r.WithContext(kit.WithKit(r.Context(), kt)))
+	}))
+}
+
+// TestContentDirectRouteScopeMismatch 归属校验不通过时在进入直传处理函数前拒绝请求
+func TestContentDirectRouteScopeMismatch(t *testing.T) {
+	wantCalls := []string{"UnifiedAuthentication", "BizVerified", "ContentVerified"}
+	for _, path := range []string{"/content/upload_url", "/content/upload/confirm"} {
+		a := &scopeMismatchAuthorizer{}
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/biz/2"+path, strings.NewReader("{}"))
+		req.Header.Set(constant.ContentIDHeaderKey, validSign)
+		req = req.WithContext(context.Background())
+
+		rr := httptest.NewRecorder()
+		newContentRouter(a).ServeHTTP(middleware.NewWrapResponseWriter(rr, req.ProtoMajor), req)
+		if rr.Code != http.StatusForbidden {
+			t.Fatalf("POST %s: expected 403, got %d, body=%s", path, rr.Code, rr.Body.String())
+		}
+		if strings.Contains(rr.Body.String(), "direct access") {
+			t.Fatalf("POST %s: expected rejection by file scope, body=%s", path, rr.Body.String())
+		}
+		if !reflect.DeepEqual(a.calls, wantCalls) {
+			t.Fatalf("POST %s: expected middlewares %v, got %v", path, wantCalls, a.calls)
 		}
 	}
 }

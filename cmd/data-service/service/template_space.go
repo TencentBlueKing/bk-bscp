@@ -262,3 +262,13 @@ func (s *Service) GetLatestTemplateVersionsInSpace(ctx context.Context, req *pbd
 		TemplateSet: items,
 	}, nil
 }
+
+// GetFileTemplateSpace 查询文件权限判定所需的空间信息。
+func (s *Service) GetFileTemplateSpace(ctx context.Context, r *pbds.GetTemplateSpaceByIDReq) (*pbds.GetTemplateSpaceByIDResp, error) {
+	k := kit.FromGrpcContext(ctx)
+	space, err := s.dao.TemplateSpace().GetFileSpace(k, r.BizId, r.Id)
+	if err != nil {
+		return nil, err
+	}
+	return &pbds.GetTemplateSpaceByIDResp{Data: pbts.PbTemplateSpace(space)}, nil
+}

@@ -21,20 +21,21 @@ import (
 const _ = grpc.SupportPackageIsVersion7
 
 const (
-	Auth_InitAuthCenter_FullMethodName             = "/pbas.Auth/InitAuthCenter"
-	Auth_GetUserInfo_FullMethodName                = "/pbas.Auth/GetUserInfo"
-	Auth_ListUserSpace_FullMethodName              = "/pbas.Auth/ListUserSpace"
-	Auth_QuerySpaceByAppID_FullMethodName          = "/pbas.Auth/QuerySpaceByAppID"
-	Auth_PullResource_FullMethodName               = "/pbas.Auth/PullResource"
-	Auth_CheckPermission_FullMethodName            = "/pbas.Auth/CheckPermission"
-	Auth_AuthorizeBatch_FullMethodName             = "/pbas.Auth/AuthorizeBatch"
-	Auth_GetPermissionToApply_FullMethodName       = "/pbas.Auth/GetPermissionToApply"
-	Auth_QuerySpace_FullMethodName                 = "/pbas.Auth/QuerySpace"
-	Auth_GetAuthConf_FullMethodName                = "/pbas.Auth/GetAuthConf"
-	Auth_GrantResourceCreatorAction_FullMethodName = "/pbas.Auth/GrantResourceCreatorAction"
-	Auth_IAMVerify_FullMethodName                  = "/pbas.Auth/IAMVerify"
-	Auth_VerifyProject_FullMethodName              = "/pbas.Auth/VerifyProject"
-	Auth_VerifyEnv_FullMethodName                  = "/pbas.Auth/VerifyEnv"
+	Auth_InitAuthCenter_FullMethodName              = "/pbas.Auth/InitAuthCenter"
+	Auth_GetUserInfo_FullMethodName                 = "/pbas.Auth/GetUserInfo"
+	Auth_ListUserSpace_FullMethodName               = "/pbas.Auth/ListUserSpace"
+	Auth_QuerySpaceByAppID_FullMethodName           = "/pbas.Auth/QuerySpaceByAppID"
+	Auth_QuerySpaceByTemplateSpaceID_FullMethodName = "/pbas.Auth/QuerySpaceByTemplateSpaceID"
+	Auth_PullResource_FullMethodName                = "/pbas.Auth/PullResource"
+	Auth_CheckPermission_FullMethodName             = "/pbas.Auth/CheckPermission"
+	Auth_AuthorizeBatch_FullMethodName              = "/pbas.Auth/AuthorizeBatch"
+	Auth_GetPermissionToApply_FullMethodName        = "/pbas.Auth/GetPermissionToApply"
+	Auth_QuerySpace_FullMethodName                  = "/pbas.Auth/QuerySpace"
+	Auth_GetAuthConf_FullMethodName                 = "/pbas.Auth/GetAuthConf"
+	Auth_GrantResourceCreatorAction_FullMethodName  = "/pbas.Auth/GrantResourceCreatorAction"
+	Auth_IAMVerify_FullMethodName                   = "/pbas.Auth/IAMVerify"
+	Auth_VerifyProject_FullMethodName               = "/pbas.Auth/VerifyProject"
+	Auth_VerifyEnv_FullMethodName                   = "/pbas.Auth/VerifyEnv"
 )
 
 // AuthClient is the client API for Auth service.
@@ -48,6 +49,8 @@ type AuthClient interface {
 	ListUserSpace(ctx context.Context, in *ListUserSpaceReq, opts ...grpc.CallOption) (*ListUserSpaceResp, error)
 	// 通过 AppID 查询 Space 信息
 	QuerySpaceByAppID(ctx context.Context, in *QuerySpaceByAppIDReq, opts ...grpc.CallOption) (*Space, error)
+	// 通过模板空间 ID 查询 Space 信息（同时校验模板空间属于指定业务）
+	QuerySpaceByTemplateSpaceID(ctx context.Context, in *QuerySpaceByTemplateSpaceIDReq, opts ...grpc.CallOption) (*Space, error)
 	// iam pull resource callback.
 	PullResource(ctx context.Context, in *PullResourceReq, opts ...grpc.CallOption) (*structpb.Struct, error)
 	// 权限中心权限检测
@@ -106,6 +109,15 @@ func (c *authClient) ListUserSpace(ctx context.Context, in *ListUserSpaceReq, op
 func (c *authClient) QuerySpaceByAppID(ctx context.Context, in *QuerySpaceByAppIDReq, opts ...grpc.CallOption) (*Space, error) {
 	out := new(Space)
 	err := c.cc.Invoke(ctx, Auth_QuerySpaceByAppID_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authClient) QuerySpaceByTemplateSpaceID(ctx context.Context, in *QuerySpaceByTemplateSpaceIDReq, opts ...grpc.CallOption) (*Space, error) {
+	out := new(Space)
+	err := c.cc.Invoke(ctx, Auth_QuerySpaceByTemplateSpaceID_FullMethodName, in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -213,6 +225,8 @@ type AuthServer interface {
 	ListUserSpace(context.Context, *ListUserSpaceReq) (*ListUserSpaceResp, error)
 	// 通过 AppID 查询 Space 信息
 	QuerySpaceByAppID(context.Context, *QuerySpaceByAppIDReq) (*Space, error)
+	// 通过模板空间 ID 查询 Space 信息（同时校验模板空间属于指定业务）
+	QuerySpaceByTemplateSpaceID(context.Context, *QuerySpaceByTemplateSpaceIDReq) (*Space, error)
 	// iam pull resource callback.
 	PullResource(context.Context, *PullResourceReq) (*structpb.Struct, error)
 	// 权限中心权限检测
@@ -248,6 +262,9 @@ func (UnimplementedAuthServer) ListUserSpace(context.Context, *ListUserSpaceReq)
 }
 func (UnimplementedAuthServer) QuerySpaceByAppID(context.Context, *QuerySpaceByAppIDReq) (*Space, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method QuerySpaceByAppID not implemented")
+}
+func (UnimplementedAuthServer) QuerySpaceByTemplateSpaceID(context.Context, *QuerySpaceByTemplateSpaceIDReq) (*Space, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method QuerySpaceByTemplateSpaceID not implemented")
 }
 func (UnimplementedAuthServer) PullResource(context.Context, *PullResourceReq) (*structpb.Struct, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method PullResource not implemented")
@@ -359,6 +376,24 @@ func _Auth_QuerySpaceByAppID_Handler(srv interface{}, ctx context.Context, dec f
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AuthServer).QuerySpaceByAppID(ctx, req.(*QuerySpaceByAppIDReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Auth_QuerySpaceByTemplateSpaceID_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QuerySpaceByTemplateSpaceIDReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServer).QuerySpaceByTemplateSpaceID(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Auth_QuerySpaceByTemplateSpaceID_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServer).QuerySpaceByTemplateSpaceID(ctx, req.(*QuerySpaceByTemplateSpaceIDReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -565,6 +600,10 @@ var Auth_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "QuerySpaceByAppID",
 			Handler:    _Auth_QuerySpaceByAppID_Handler,
+		},
+		{
+			MethodName: "QuerySpaceByTemplateSpaceID",
+			Handler:    _Auth_QuerySpaceByTemplateSpaceID_Handler,
 		},
 		{
 			MethodName: "PullResource",

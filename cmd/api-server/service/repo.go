@@ -14,21 +14,29 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
 	"github.com/go-chi/render"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"k8s.io/klog/v2"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/repository"
 	"github.com/TencentBlueKing/bk-bscp/internal/iam/auth"
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
+	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/constant"
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/errf"
 	"github.com/TencentBlueKing/bk-bscp/pkg/iam/meta"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
+	pbcs "github.com/TencentBlueKing/bk-bscp/pkg/protocol/config-server"
 	"github.com/TencentBlueKing/bk-bscp/pkg/rest"
 )
 
@@ -37,6 +45,33 @@ type repoService struct {
 	// authorizer auth related operations.
 	authorizer auth.Authorizer
 	provider   repository.Provider
+	// cfgsvr 校验文件摘要是否归属于当前服务或模板空间。
+	cfgsvr pbcs.ConfigClient
+}
+
+// verifyContentSign 校验摘要是否由当前服务或模板空间引用。
+func (s *repoService) verifyContentSign(kt *kit.Kit, sign string) error {
+	if (kt.AppID == 0) == (kt.TmplSpaceID == 0) {
+		return status.Error(codes.InvalidArgument, "expected exactly one app or template space")
+	}
+
+	if s.cfgsvr == nil {
+		return status.Error(codes.Internal, "config server client is not initialized")
+	}
+
+	resp, err := s.cfgsvr.CheckContentSign(kt.RpcCtx(), &pbcs.CheckContentSignReq{
+		BizId:           kt.BizID,
+		AppId:           kt.AppID,
+		TemplateSpaceId: kt.TmplSpaceID,
+		Sign:            sign,
+	})
+	if err != nil {
+		return err
+	}
+	if !resp.GetExists() {
+		return status.Error(codes.PermissionDenied, "file content does not belong to the requested resource")
+	}
+	return nil
 }
 
 // renderRepoErr 根据 provider 调用错误选择响应:
@@ -66,6 +101,10 @@ func renderRepoErr(w http.ResponseWriter, r *http.Request, kt *kit.Kit, err erro
 //	@ID			upload_content
 func (s *repoService) UploadFile(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
+	if err := s.authorizeFile(kt, meta.Update); err != nil {
+		_ = render.Render(w, r, rest.GRPCErr(err))
+		return
+	}
 
 	// 检测上传文件的大小
 	_, singleContentLength := getUploadConfig(kt.BizID)
@@ -80,13 +119,62 @@ func (s *repoService) UploadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	metadata, err := s.provider.Upload(kt, sign, r.Body)
+	body, err := spoolVerifiedUploadBody(kt, r, sign, singleContentLength)
+	if err != nil {
+		_ = render.Render(w, r, rest.BadRequest(err))
+		return
+	}
+	defer func() {
+		name := body.Name()
+		_ = body.Close()
+		_ = os.Remove(name)
+	}()
+
+	metadata, err := s.provider.Upload(kt, sign, body)
 	if err != nil {
 		renderRepoErr(w, r, kt, err)
 		return
 	}
 
 	render.Render(w, r, rest.OKRender(metadata))
+}
+
+// spoolVerifiedUploadBody 将上传内容流式落盘并计算服务端 SHA256，与请求头声明的摘要一致后才允许上传，
+// 避免客户端用合法 sign 写入不匹配内容覆盖对象存储。
+func spoolVerifiedUploadBody(kt *kit.Kit, r *http.Request, sign string, maxSizeMB int64) (*os.File, error) {
+	maxSize := maxSizeMB * constant.MB
+	tmp, err := os.CreateTemp("", "bscp-content-upload-*")
+	if err != nil {
+		return nil, err
+	}
+	cleanup := func() {
+		name := tmp.Name()
+		_ = tmp.Close()
+		_ = os.Remove(name)
+	}
+
+	hasher := sha256.New()
+	written, err := io.Copy(io.MultiWriter(tmp, hasher), io.LimitReader(r.Body, maxSize+1))
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
+	if err = checkUploadSize(kt, written, maxSizeMB); err != nil {
+		cleanup()
+		return nil, err
+	}
+
+	computed := hex.EncodeToString(hasher.Sum(nil))
+	if computed != sign {
+		cleanup()
+		return nil, fmt.Errorf("upload content sha256 %s does not match X-Bkapi-File-Content-Id %s", computed, sign)
+	}
+	if _, err = tmp.Seek(0, io.SeekStart); err != nil {
+		cleanup()
+		return nil, err
+	}
+
+	return tmp, nil
 }
 
 // InnerUploadFile 上传文件内容的 inner 接口, 供内部系统以应用身份调用。
@@ -124,6 +212,10 @@ func (s *repoService) InnerUploadFile(w http.ResponseWriter, r *http.Request) {
 //	@ID			init_multipart_upload
 func (s *repoService) InitMultipartUploadFile(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
+	if err := s.authorizeFile(kt, meta.Update); err != nil {
+		_ = render.Render(w, r, rest.GRPCErr(err))
+		return
+	}
 
 	sign, err := repository.GetFileSign(r)
 	if err != nil {
@@ -158,6 +250,10 @@ func (s *repoService) InitMultipartUploadFile(w http.ResponseWriter, r *http.Req
 //	@ID			multipart_upload
 func (s *repoService) MultipartUploadFile(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
+	if err := s.authorizeFile(kt, meta.Update); err != nil {
+		_ = render.Render(w, r, rest.GRPCErr(err))
+		return
+	}
 
 	sign, err := repository.GetFileSign(r)
 	if err != nil {
@@ -202,6 +298,10 @@ func (s *repoService) MultipartUploadFile(w http.ResponseWriter, r *http.Request
 //	@ID			complete_multipart_upload
 func (s *repoService) CompleteMultipartUploadFile(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
+	if err := s.authorizeFile(kt, meta.Update); err != nil {
+		_ = render.Render(w, r, rest.GRPCErr(err))
+		return
+	}
 
 	sign, err := repository.GetFileSign(r)
 	if err != nil {
@@ -218,6 +318,16 @@ func (s *repoService) CompleteMultipartUploadFile(w http.ResponseWriter, r *http
 	metadata, err := s.provider.CompleteMultipartUpload(kt, sign, uploadID)
 	if err != nil {
 		renderRepoErr(w, r, kt, err)
+		return
+	}
+	if metadata == nil || metadata.Sha256 != sign {
+		// 合并后的对象摘要与声明不一致时清理对象，避免非法内容占用 sign 路径。
+		if direct, ok := repository.AsDirectAccessor(s.provider); ok {
+			if obj, objErr := repository.ContentObject(kt.BizID, sign); objErr == nil {
+				_ = direct.Delete(kt, obj)
+			}
+		}
+		render.Render(w, r, rest.BadRequest(errors.New("uploaded content sha256 does not match X-Bkapi-File-Content-Id")))
 		return
 	}
 
@@ -300,11 +410,7 @@ func (s *repoService) InnerCompleteMultipartUploadFile(w http.ResponseWriter, r 
 //	@ID			download_content
 func (s *repoService) DownloadFile(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
-	res := []*meta.ResourceAttribute{
-		{Basic: meta.Basic{Type: meta.Biz, Action: meta.FindBusinessResource}, BizID: kt.BizID},
-		{Basic: meta.Basic{Type: meta.App, Action: meta.View, ResourceID: kt.AppID}, BizID: kt.BizID},
-	}
-	if err := s.authorizer.Authorize(kt, res...); err != nil {
+	if err := s.authorizeFile(kt, meta.View); err != nil {
 		_ = render.Render(w, r, rest.GRPCErr(err))
 		return
 	}
@@ -312,6 +418,11 @@ func (s *repoService) DownloadFile(w http.ResponseWriter, r *http.Request) {
 	sign, err := repository.GetFileSign(r)
 	if err != nil {
 		render.Render(w, r, rest.BadRequest(err))
+		return
+	}
+
+	if err = s.verifyContentSign(kt, sign); err != nil {
+		_ = render.Render(w, r, rest.GRPCErr(err))
 		return
 	}
 
@@ -353,11 +464,7 @@ type DownloadURLResponse struct {
 //	@ID			get_content_download_url
 func (s *repoService) DownloadFileURL(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
-	res := []*meta.ResourceAttribute{
-		{Basic: meta.Basic{Type: meta.Biz, Action: meta.FindBusinessResource}, BizID: kt.BizID},
-		{Basic: meta.Basic{Type: meta.App, Action: meta.View, ResourceID: kt.AppID}, BizID: kt.BizID},
-	}
-	if err := s.authorizer.Authorize(kt, res...); err != nil {
+	if err := s.authorizeFile(kt, meta.View); err != nil {
 		_ = render.Render(w, r, rest.GRPCErr(err))
 		return
 	}
@@ -365,6 +472,11 @@ func (s *repoService) DownloadFileURL(w http.ResponseWriter, r *http.Request) {
 	sign, err := repository.GetFileSign(r)
 	if err != nil {
 		render.Render(w, r, rest.BadRequest(err))
+		return
+	}
+
+	if err = s.verifyContentSign(kt, sign); err != nil {
+		_ = render.Render(w, r, rest.GRPCErr(err))
 		return
 	}
 
@@ -450,6 +562,10 @@ func (s *repoService) renderDirectDownloadURL(w http.ResponseWriter, r *http.Req
 //	@ID			get_content_metadata
 func (s *repoService) FileMetadata(w http.ResponseWriter, r *http.Request) {
 	kt := kit.MustGetKit(r.Context())
+	if err := s.authorizeFile(kt, meta.View); err != nil {
+		_ = render.Render(w, r, rest.GRPCErr(err))
+		return
+	}
 
 	sign, err := repository.GetFileSign(r)
 	if err != nil {
@@ -476,7 +592,8 @@ func (s *repoService) FileMetadata(w http.ResponseWriter, r *http.Request) {
 	))
 }
 
-func newRepoService(settings cc.Repository, authorizer auth.Authorizer) (*repoService, error) {
+func newRepoService(settings cc.Repository, authorizer auth.Authorizer, cfgsvr pbcs.ConfigClient) (
+	*repoService, error) {
 	provider, err := repository.NewProvider(settings)
 	if err != nil {
 		return nil, err
@@ -485,6 +602,7 @@ func newRepoService(settings cc.Repository, authorizer auth.Authorizer) (*repoSe
 	repo := &repoService{
 		authorizer: authorizer,
 		provider:   provider,
+		cfgsvr:     cfgsvr,
 	}
 
 	return repo, nil

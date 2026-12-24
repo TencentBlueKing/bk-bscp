@@ -55,6 +55,7 @@ const (
 	Data_UpdateConfigHook_FullMethodName                  = "/pbds.Data/UpdateConfigHook"
 	Data_CreateContent_FullMethodName                     = "/pbds.Data/CreateContent"
 	Data_GetContent_FullMethodName                        = "/pbds.Data/GetContent"
+	Data_CheckContentSign_FullMethodName                  = "/pbds.Data/CheckContentSign"
 	Data_CreateCommit_FullMethodName                      = "/pbds.Data/CreateCommit"
 	Data_GetLatestCommit_FullMethodName                   = "/pbds.Data/GetLatestCommit"
 	Data_CreateRelease_FullMethodName                     = "/pbds.Data/CreateRelease"
@@ -94,6 +95,7 @@ const (
 	Data_GetAllBizsOfTmplSpaces_FullMethodName            = "/pbds.Data/GetAllBizsOfTmplSpaces"
 	Data_CreateDefaultTmplSpace_FullMethodName            = "/pbds.Data/CreateDefaultTmplSpace"
 	Data_ListTmplSpacesByIDs_FullMethodName               = "/pbds.Data/ListTmplSpacesByIDs"
+	Data_GetFileTemplateSpace_FullMethodName              = "/pbds.Data/GetFileTemplateSpace"
 	Data_GetTemplateSpaceByID_FullMethodName              = "/pbds.Data/GetTemplateSpaceByID"
 	Data_CreateTemplate_FullMethodName                    = "/pbds.Data/CreateTemplate"
 	Data_ListTemplates_FullMethodName                     = "/pbds.Data/ListTemplates"
@@ -312,6 +314,7 @@ type DataClient interface {
 	// content related interface.
 	CreateContent(ctx context.Context, in *CreateContentReq, opts ...grpc.CallOption) (*CreateResp, error)
 	GetContent(ctx context.Context, in *GetContentReq, opts ...grpc.CallOption) (*content.Content, error)
+	CheckContentSign(ctx context.Context, in *CheckContentSignReq, opts ...grpc.CallOption) (*CheckContentSignResp, error)
 	// commit related interface.
 	CreateCommit(ctx context.Context, in *CreateCommitReq, opts ...grpc.CallOption) (*CreateResp, error)
 	GetLatestCommit(ctx context.Context, in *GetLatestCommitReq, opts ...grpc.CallOption) (*commit.Commit, error)
@@ -358,6 +361,8 @@ type DataClient interface {
 	GetAllBizsOfTmplSpaces(ctx context.Context, in *base.EmptyReq, opts ...grpc.CallOption) (*GetAllBizsOfTmplSpacesResp, error)
 	CreateDefaultTmplSpace(ctx context.Context, in *CreateDefaultTmplSpaceReq, opts ...grpc.CallOption) (*CreateResp, error)
 	ListTmplSpacesByIDs(ctx context.Context, in *ListTmplSpacesByIDsReq, opts ...grpc.CallOption) (*ListTmplSpacesByIDsResp, error)
+	// 仅供文件归属校验，按业务和空间 ID 查询实际所属项目。
+	GetFileTemplateSpace(ctx context.Context, in *GetTemplateSpaceByIDReq, opts ...grpc.CallOption) (*GetTemplateSpaceByIDResp, error)
 	GetTemplateSpaceByID(ctx context.Context, in *GetTemplateSpaceByIDReq, opts ...grpc.CallOption) (*GetTemplateSpaceByIDResp, error)
 	// template related interface.
 	CreateTemplate(ctx context.Context, in *CreateTemplateReq, opts ...grpc.CallOption) (*CreateResp, error)
@@ -826,6 +831,15 @@ func (c *dataClient) GetContent(ctx context.Context, in *GetContentReq, opts ...
 	return out, nil
 }
 
+func (c *dataClient) CheckContentSign(ctx context.Context, in *CheckContentSignReq, opts ...grpc.CallOption) (*CheckContentSignResp, error) {
+	out := new(CheckContentSignResp)
+	err := c.cc.Invoke(ctx, Data_CheckContentSign_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *dataClient) CreateCommit(ctx context.Context, in *CreateCommitReq, opts ...grpc.CallOption) (*CreateResp, error) {
 	out := new(CreateResp)
 	err := c.cc.Invoke(ctx, Data_CreateCommit_FullMethodName, in, out, opts...)
@@ -1171,6 +1185,15 @@ func (c *dataClient) CreateDefaultTmplSpace(ctx context.Context, in *CreateDefau
 func (c *dataClient) ListTmplSpacesByIDs(ctx context.Context, in *ListTmplSpacesByIDsReq, opts ...grpc.CallOption) (*ListTmplSpacesByIDsResp, error) {
 	out := new(ListTmplSpacesByIDsResp)
 	err := c.cc.Invoke(ctx, Data_ListTmplSpacesByIDs_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *dataClient) GetFileTemplateSpace(ctx context.Context, in *GetTemplateSpaceByIDReq, opts ...grpc.CallOption) (*GetTemplateSpaceByIDResp, error) {
+	out := new(GetTemplateSpaceByIDResp)
+	err := c.cc.Invoke(ctx, Data_GetFileTemplateSpace_FullMethodName, in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2873,6 +2896,7 @@ type DataServer interface {
 	// content related interface.
 	CreateContent(context.Context, *CreateContentReq) (*CreateResp, error)
 	GetContent(context.Context, *GetContentReq) (*content.Content, error)
+	CheckContentSign(context.Context, *CheckContentSignReq) (*CheckContentSignResp, error)
 	// commit related interface.
 	CreateCommit(context.Context, *CreateCommitReq) (*CreateResp, error)
 	GetLatestCommit(context.Context, *GetLatestCommitReq) (*commit.Commit, error)
@@ -2919,6 +2943,8 @@ type DataServer interface {
 	GetAllBizsOfTmplSpaces(context.Context, *base.EmptyReq) (*GetAllBizsOfTmplSpacesResp, error)
 	CreateDefaultTmplSpace(context.Context, *CreateDefaultTmplSpaceReq) (*CreateResp, error)
 	ListTmplSpacesByIDs(context.Context, *ListTmplSpacesByIDsReq) (*ListTmplSpacesByIDsResp, error)
+	// 仅供文件归属校验，按业务和空间 ID 查询实际所属项目。
+	GetFileTemplateSpace(context.Context, *GetTemplateSpaceByIDReq) (*GetTemplateSpaceByIDResp, error)
 	GetTemplateSpaceByID(context.Context, *GetTemplateSpaceByIDReq) (*GetTemplateSpaceByIDResp, error)
 	// template related interface.
 	CreateTemplate(context.Context, *CreateTemplateReq) (*CreateResp, error)
@@ -3245,6 +3271,9 @@ func (UnimplementedDataServer) CreateContent(context.Context, *CreateContentReq)
 func (UnimplementedDataServer) GetContent(context.Context, *GetContentReq) (*content.Content, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetContent not implemented")
 }
+func (UnimplementedDataServer) CheckContentSign(context.Context, *CheckContentSignReq) (*CheckContentSignResp, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CheckContentSign not implemented")
+}
 func (UnimplementedDataServer) CreateCommit(context.Context, *CreateCommitReq) (*CreateResp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CreateCommit not implemented")
 }
@@ -3361,6 +3390,9 @@ func (UnimplementedDataServer) CreateDefaultTmplSpace(context.Context, *CreateDe
 }
 func (UnimplementedDataServer) ListTmplSpacesByIDs(context.Context, *ListTmplSpacesByIDsReq) (*ListTmplSpacesByIDsResp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListTmplSpacesByIDs not implemented")
+}
+func (UnimplementedDataServer) GetFileTemplateSpace(context.Context, *GetTemplateSpaceByIDReq) (*GetTemplateSpaceByIDResp, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetFileTemplateSpace not implemented")
 }
 func (UnimplementedDataServer) GetTemplateSpaceByID(context.Context, *GetTemplateSpaceByIDReq) (*GetTemplateSpaceByIDResp, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetTemplateSpaceByID not implemented")
@@ -4343,6 +4375,24 @@ func _Data_GetContent_Handler(srv interface{}, ctx context.Context, dec func(int
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Data_CheckContentSign_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckContentSignReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DataServer).CheckContentSign(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Data_CheckContentSign_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DataServer).CheckContentSign(ctx, req.(*CheckContentSignReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Data_CreateCommit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateCommitReq)
 	if err := dec(in); err != nil {
@@ -5041,6 +5091,24 @@ func _Data_ListTmplSpacesByIDs_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(DataServer).ListTmplSpacesByIDs(ctx, req.(*ListTmplSpacesByIDsReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Data_GetFileTemplateSpace_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTemplateSpaceByIDReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DataServer).GetFileTemplateSpace(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Data_GetFileTemplateSpace_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DataServer).GetFileTemplateSpace(ctx, req.(*GetTemplateSpaceByIDReq))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -8475,6 +8543,10 @@ var Data_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Data_GetContent_Handler,
 		},
 		{
+			MethodName: "CheckContentSign",
+			Handler:    _Data_CheckContentSign_Handler,
+		},
+		{
 			MethodName: "CreateCommit",
 			Handler:    _Data_CreateCommit_Handler,
 		},
@@ -8629,6 +8701,10 @@ var Data_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListTmplSpacesByIDs",
 			Handler:    _Data_ListTmplSpacesByIDs_Handler,
+		},
+		{
+			MethodName: "GetFileTemplateSpace",
+			Handler:    _Data_GetFileTemplateSpace_Handler,
 		},
 		{
 			MethodName: "GetTemplateSpaceByID",

@@ -32,6 +32,11 @@ import (
 
 // TemplateSpace supplies all the template space related operations.
 type TemplateSpace interface {
+	// GetFileSpace 查询文件所属空间，调用方负责核对返回的项目。
+	GetFileSpace(kit *kit.Kit, bizID, id uint32) (*table.TemplateSpace, error)
+	// CheckBizExists 检查模板空间是否存在且归属于指定业务。
+	CheckBizExists(kit *kit.Kit, bizID, spaceID uint32) (bool, error)
+
 	// Create one template space instance.
 	Create(kit *kit.Kit, templateSpace *table.TemplateSpace) (uint32, error)
 	// Update one template space's info.
@@ -473,4 +478,26 @@ func (dao *templateSpaceDao) ListByIDs(kit *kit.Kit, bizID, projectID uint32, id
 	}
 
 	return result, nil
+}
+
+// GetFileSpace 在选择文件权限前查询空间归属，查询范围限定在当前业务。
+func (dao *templateSpaceDao) GetFileSpace(k *kit.Kit, bizID, id uint32) (*table.TemplateSpace, error) {
+	m := dao.genQ.TemplateSpace
+	return m.WithContext(k.Ctx).Where(m.BizID.Eq(bizID), m.ID.Eq(id)).Take()
+}
+
+// CheckBizExists 检查模板空间是否存在且归属于指定业务。
+func (dao *templateSpaceDao) CheckBizExists(kit *kit.Kit, bizID, spaceID uint32) (bool, error) {
+	if bizID == 0 || spaceID == 0 {
+		return false, nil
+	}
+
+	m := dao.genQ.TemplateSpace
+	matches, err := m.WithContext(kit.Ctx).Select(m.ID).
+		Where(m.BizID.Eq(bizID), m.ID.Eq(spaceID)).
+		Limit(1).Find()
+	if err != nil {
+		return false, err
+	}
+	return len(matches) > 0, nil
 }
