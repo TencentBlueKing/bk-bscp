@@ -2063,8 +2063,10 @@ func (v *Vault) getConfigFromEnv() {
 
 // BKNotice defines all the bk notice related runtime.
 type BKNotice struct {
-	Enable bool   `yaml:"enable"`
-	Host   string `yaml:"host"`
+	Enable bool `yaml:"enable"`
+	// Host 通知中心网关环境根地址，例如 https://bkapi.example.com/api/bk-notice/prod。
+	// 不要带 /apigw，请求路径由代码拼接 /apigw/v1/...。
+	Host string `yaml:"host"`
 }
 
 // BCS defines all the bcs related runtime.

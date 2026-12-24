@@ -17,12 +17,19 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/components"
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/constant"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 )
+
+// apiURL 按通知中心网关规范拼接地址。host 配到环境根，例如
+// https://bkapi.example.com/api/bk-notice/prod，代码固定补上 /apigw。
+func apiURL(host, apiPath string) string {
+	return strings.TrimRight(strings.TrimSpace(host), "/") + "/apigw" + apiPath
+}
 
 type registerSystemResp struct {
 	Result  bool   `json:"result"`
@@ -56,7 +63,7 @@ type AnnouncementContent struct {
 
 // RegisterSystem 注册系统到通知中心
 func RegisterSystem(ctx context.Context) error {
-	url := fmt.Sprintf("%s/v1/register/", cc.ApiServer().BKNotice.Host)
+	url := apiURL(cc.ApiServer().BKNotice.Host, "/v1/register/")
 
 	authHeader := fmt.Sprintf("{\"bk_app_code\": \"%s\", \"bk_app_secret\": \"%s\"}",
 		cc.ApiServer().Esb.AppCode, cc.ApiServer().Esb.AppSecret)
@@ -85,8 +92,9 @@ func RegisterSystem(ctx context.Context) error {
 
 // GetCurrentAnnouncements 获取系统当前通知
 func GetCurrentAnnouncements(ctx context.Context, lang string) ([]Announcement, error) {
-	url := fmt.Sprintf("%s/v1/announcement/get_current_announcements/?platform=%s&language=%s",
-		cc.ApiServer().BKNotice.Host, cc.ApiServer().Esb.AppCode, lang)
+	url := apiURL(cc.ApiServer().BKNotice.Host,
+		fmt.Sprintf("/v1/announcement/get_current_announcements/?platform=%s&language=%s",
+			cc.ApiServer().Esb.AppCode, lang))
 
 	authHeader := fmt.Sprintf("{\"bk_app_code\": \"%s\", \"bk_app_secret\": \"%s\"}",
 		cc.ApiServer().Esb.AppCode, cc.ApiServer().Esb.AppSecret)
