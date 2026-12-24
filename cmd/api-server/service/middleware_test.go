@@ -36,13 +36,15 @@ import (
 type stubCfgClient struct {
 	pbcs.ConfigClient
 
-	ensureResp *pbcs.EnsureDefaultProjectEnvResp
-	ensureErr  error
-	getAppErr  error
+	ensureResp  *pbcs.EnsureDefaultProjectEnvResp
+	ensureErr   error
+	ensureCalls int
+	getAppErr   error
 }
 
 func (s *stubCfgClient) EnsureDefaultProjectEnv(ctx context.Context, in *pbcs.EnsureDefaultProjectEnvReq,
 	opts ...grpc.CallOption) (*pbcs.EnsureDefaultProjectEnvResp, error) {
+	s.ensureCalls++
 	return s.ensureResp, s.ensureErr
 }
 
@@ -69,7 +71,11 @@ func permissionDeniedWithApplyURL(applyURL string) error {
 }
 
 func newDefaultProjectEnvRequest(bizID uint32) *http.Request {
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/config/biz/1/projects/list", nil)
+	return newDefaultProjectEnvRequestWithPath(bizID, "/api/v1/config/biz/1/projects/list")
+}
+
+func newDefaultProjectEnvRequestWithPath(bizID uint32, path string) *http.Request {
+	req := httptest.NewRequest(http.MethodPost, path, nil)
 	kt := &kit.Kit{Ctx: context.Background(), BizID: bizID}
 	ctx := kit.WithKit(req.Context(), kt)
 	ctx = context.WithValue(ctx, render.ContentTypeCtxKey, render.ContentTypeJSON)
@@ -113,6 +119,68 @@ func TestCheckOrCreateDefaultProjectEnv_PermissionDeniedKeepsApplyURL(t *testing
 	}
 	if body.Error.Data.ApplyURL != applyURL {
 		t.Fatalf("apply_url = %q, want %q, body = %s", body.Error.Data.ApplyURL, applyURL, rr.Body.String())
+	}
+}
+
+// TestCheckOrCreateDefaultProjectEnv_ApprovalCallbackSkipsUserIAM ITSM 回调是应用态调用，
+// 不携带登录用户。默认项目/环境的用户态 IAM 会因 subject.id 为空失败，回调路径必须跳过该校验。
+func TestCheckOrCreateDefaultProjectEnv_ApprovalCallbackSkipsUserIAM(t *testing.T) {
+	paths := []string{
+		"/api/v1/config/biz_id/1/app_id/2/release_id/3/approval_callback",
+		"/api/v1/config/biz/1/projects/4/envs/5/apps/2/releases/3/approval_callback",
+		"/api/v1/inner/config/biz_id/1/app_id/2/release_id/3/approval_callback",
+	}
+	for _, path := range paths {
+		t.Run(path, func(t *testing.T) {
+			stub := &stubCfgClient{ensureErr: errors.New("subject.id is empty")}
+			p := &proxy{cfgClient: stub}
+
+			nextCalled := false
+			handler := p.checkOrCreateDefaultProjectEnv(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				nextCalled = true
+				w.WriteHeader(http.StatusOK)
+			}))
+
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, newDefaultProjectEnvRequestWithPath(1, path))
+
+			if stub.ensureCalls != 0 {
+				t.Fatalf("approval callback should skip EnsureDefaultProjectEnv, calls = %d", stub.ensureCalls)
+			}
+			if !nextCalled {
+				t.Fatal("approval callback should continue to the next handler")
+			}
+			if rr.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200, body = %s", rr.Code, rr.Body.String())
+			}
+		})
+	}
+}
+
+// TestCheckOrCreateDefaultProjectEnv_NormalPathStillEnsures 普通配置接口仍要补齐默认项目和环境。
+func TestCheckOrCreateDefaultProjectEnv_NormalPathStillEnsures(t *testing.T) {
+	stub := &stubCfgClient{ensureResp: &pbcs.EnsureDefaultProjectEnvResp{ProjectId: 4, EnvId: 5}}
+	p := &proxy{cfgClient: stub}
+
+	var gotProjectID, gotEnvID uint32
+	handler := p.checkOrCreateDefaultProjectEnv(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		kt := kit.MustGetKit(r.Context())
+		gotProjectID = kt.ProjectID
+		gotEnvID = kt.EnvID
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, newDefaultProjectEnvRequest(1))
+
+	if stub.ensureCalls != 1 {
+		t.Fatalf("normal path should call EnsureDefaultProjectEnv once, calls = %d", stub.ensureCalls)
+	}
+	if gotProjectID != 4 || gotEnvID != 5 {
+		t.Fatalf("kit project/env = %d/%d, want 4/5", gotProjectID, gotEnvID)
+	}
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body = %s", rr.Code, rr.Body.String())
 	}
 }
 
