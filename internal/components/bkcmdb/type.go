@@ -732,7 +732,6 @@ type ModuleListResp struct {
 
 // SearchSetReq 查询集群请求参数
 type SearchSetReq struct {
-	BkSupplierAccount string         `json:"bk_supplier_account,omitempty"` // 开发商账号
 	BkBizID           int            `json:"bk_biz_id"`                     // 业务ID, 如果查询业务改字段没有
 	Fields            []string       `json:"fields"`                        // 查询字段
 	Condition         map[string]any `json:"condition,omitempty"`           // 查询条件（不推荐使用）
@@ -797,13 +796,12 @@ type BusinessInfo struct {
 
 // SearchModuleReq 查询模块请求参数
 type SearchModuleReq struct {
-	BkSupplierAccount string         `json:"bk_supplier_account,omitempty"` // 开发商账号
-	BkBizID           int            `json:"bk_biz_id"`                     // 业务ID, 必填
-	BkSetID           int            `json:"bk_set_id"`                     // 集群ID, 可选
-	Fields            []string       `json:"fields"`                        // 查询字段
-	Condition         map[string]any `json:"condition,omitempty"`           // 查询条件（不推荐使用）
-	Filter            *Filter        `json:"filter,omitempty"`              // 属性组合查询条件
-	Page              *PageParam     `json:"page"`                          // 分页参数
+	BkBizID   int            `json:"bk_biz_id"`           // 业务ID, 必填
+	BkSetID   int            `json:"bk_set_id"`           // 集群ID, 可选
+	Fields    []string       `json:"fields"`              // 查询字段
+	Condition map[string]any `json:"condition,omitempty"` // 查询条件（不推荐使用）
+	Filter    *Filter        `json:"filter,omitempty"`    // 属性组合查询条件
+	Page      *PageParam     `json:"page"`                // 分页参数
 }
 
 // ListBizHostsRequest 查询业务主机请求参数
@@ -840,13 +838,12 @@ const (
 
 // WatchResourceRequest 监听资源请求参数
 type WatchResourceRequest struct {
-	BkResource        string      `json:"bk_resource"`         // 资源类型，如 "host", "host_relation"
-	BkEventTypes      []string    `json:"bk_event_types"`      // 事件类型，如 ["create", "update", "delete"]
-	BkFields          []string    `json:"bk_fields"`           // 需要返回的字段列表
-	BkStartFrom       *int64      `json:"bk_start_from"`       // 监听事件的起始时间（该值为unix time的秒数，且仅支持监听3小时内的事件）
-	BkCursor          string      `json:"bk_cursor"`           // 监听事件的游标
-	BkSupplierAccount string      `json:"bk_supplier_account"` // 供应商账户
-	BkFilter          interface{} `json:"bk_filter"`           // 过滤条件
+	BkResource   string      `json:"bk_resource"`    // 资源类型，如 "host", "host_relation"
+	BkEventTypes []string    `json:"bk_event_types"` // 事件类型，如 ["create", "update", "delete"]
+	BkFields     []string    `json:"bk_fields"`      // 需要返回的字段列表
+	BkStartFrom  *int64      `json:"bk_start_from"`  // 监听事件的起始时间（该值为unix time的秒数，且仅支持监听3小时内的事件）
+	BkCursor     string      `json:"bk_cursor"`      // 监听事件的游标
+	BkFilter     interface{} `json:"bk_filter"`      // 过滤条件
 }
 
 // WatchResourceData 监听资源的数据结构

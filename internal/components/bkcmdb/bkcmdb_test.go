@@ -393,9 +393,8 @@ func TestSearchSet(t *testing.T) {
 	}
 
 	resp, err := cmdb.SearchSet(context.Background(), SearchSetReq{
-		BkSupplierAccount: "0",
-		BkBizID:           2,
-		Fields:            []string{"bk_set_id", "bk_set_name", "bk_set_env", "bk_biz_id"},
+		BkBizID: 2,
+		Fields:  []string{"bk_set_id", "bk_set_name", "bk_set_env", "bk_biz_id"},
 		Page: &PageParam{
 			Start: 0,
 			Limit: 20,
