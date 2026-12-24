@@ -2064,22 +2064,9 @@ func (v *Vault) getConfigFromEnv() {
 // BKNotice defines all the bk notice related runtime.
 type BKNotice struct {
 	Enable bool `yaml:"enable"`
-	// Host 通知中心网关地址。可配到环境根，例如 https://bkapi.example.com/api/bk-notice/prod；
-	// 未带 /apigw 时由 trySetDefault 补齐，代码再拼接 /v1/...。
+	// Host 通知中心网关环境根地址，例如 https://bkapi.example.com/api/bk-notice/prod。
+	// 不要带 /apigw，请求路径由代码拼接 /apigw/v1/...。
 	Host string `yaml:"host"`
-}
-
-const bkNoticeAPIGWSuffix = "/apigw"
-
-// trySetDefault 在 host 未带 /apigw 时补齐网关资源前缀，已带则保持原样。
-func (n *BKNotice) trySetDefault() {
-	n.Host = strings.TrimRight(strings.TrimSpace(n.Host), "/")
-	if n.Host == "" {
-		return
-	}
-	if !strings.HasSuffix(n.Host, bkNoticeAPIGWSuffix) {
-		n.Host += bkNoticeAPIGWSuffix
-	}
 }
 
 // BCS defines all the bcs related runtime.

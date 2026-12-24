@@ -133,7 +133,6 @@ func (s *ApiServerSetting) trySetDefault() {
 	s.FeatureFlags.trySetDefault()
 	s.ComponentRateLimit.trySetDefault()
 	s.ApiGateway.trySetDefault()
-	s.BKNotice.trySetDefault()
 }
 
 // Validate ApiServerSetting option.
