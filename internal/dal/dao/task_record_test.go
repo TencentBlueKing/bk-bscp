@@ -63,6 +63,9 @@ func TestFailureDetailQueryJoinByBatch(t *testing.T) {
 		"b.task_object IN",
 		"b.status IN",
 		"b.creator IN",
+		// 批次执行区间预筛：先挡掉时间窗外的历史批次，避免全量历史 task_records 参与 join
+		"(b.end_at IS NULL OR b.end_at >= ?)",
+		"b.start_at <= ?",
 		"r.status NOT IN",
 		"b.biz_id",
 	} {
@@ -258,6 +261,9 @@ func TestListBatchRefsUsesExistsSemiJoin(t *testing.T) {
 		// 批次侧条件留在外层，避免把批次表扫全后再由 EXISTS 过滤
 		"b.task_object IN",
 		"b.status IN",
+		// 批次执行区间与窗口求交，数据库可先用批次侧过滤掉窗口外的历史批次
+		"(b.end_at IS NULL OR b.end_at >= ?)",
+		"b.start_at <= ?",
 	)
 	// 不再 join + DISTINCT：同一批次命中一条任务记录即可短路
 	requireSQLNotContains(t, got, "DISTINCT", "JOIN task_records", "task_index IN", "b.created_at",
@@ -317,9 +323,10 @@ func TestListBatchRefsWithoutLimit(t *testing.T) {
 	requireSQLNotContains(t, got, "LIMIT", "CASE WHEN")
 }
 
-// TestListFailureRowsOrderAndLimit 失败明细按任务记录创建时间倒序（未开始任务的 start 是哨兵值，
-// 用 start 排序会把它们沉底），limit 必须透传到 SQL。
-func TestListFailureRowsOrderAndLimit(t *testing.T) {
+// TestListFailureRowsLimitAndMemorySort 失败明细 SQL 不再带 ORDER BY：message 是 text 列，
+// 放进 SQL 排序会让大结果集走 filesort 并撑过连接 readTimeout（驱动返回 invalid connection），
+// 改为内存排序；SQL 仍透传 limit 作为扫描上限，并选出排序需要的 id / created_at。
+func TestListFailureRowsLimitAndMemorySort(t *testing.T) {
 	tx, queries := newDryRunQueryTxWithSQLCapture(t)
 	d := &taskRecordDao{genQ: tx.Query}
 
@@ -340,12 +347,26 @@ func TestListFailureRowsOrderAndLimit(t *testing.T) {
 
 	got := latestSQL(t, *queries)
 	requireSQLContains(t, got,
-		"ORDER BY r.created_at DESC, r.id DESC",
+		"r.id, r.created_at",
 		"r.status NOT IN",
 		"b.creator IN",
 		"LIMIT",
 	)
-	requireSQLNotContains(t, got, "b.created_at", "r.created_at >=")
+	requireSQLNotContains(t, got, "ORDER BY", "b.created_at", "r.created_at >=")
+
+	older := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	newer := older.Add(time.Hour)
+	list := []*TaskFailureRow{
+		{ID: 1, CreatedAt: older, TaskID: "old"},
+		{ID: 2, CreatedAt: newer, TaskID: "new"},
+		{ID: 3, CreatedAt: newer, TaskID: "newer-id"},
+	}
+	sortFailureRows(list)
+	gotIDs := []uint64{list[0].ID, list[1].ID, list[2].ID}
+	wantIDs := []uint64{3, 2, 1}
+	if !reflect.DeepEqual(gotIDs, wantIDs) {
+		t.Fatalf("sorted ids = %v, want %v", gotIDs, wantIDs)
+	}
 }
 
 // TestBatchTaskQueryWithoutTimeRange 未传时间窗时不生成任何时间条件，
@@ -365,7 +386,7 @@ func TestBatchTaskQueryWithoutTimeRange(t *testing.T) {
 	}
 
 	got := db.Statement.SQL.String()
-	requireSQLNotContains(t, got, "CASE WHEN")
+	requireSQLNotContains(t, got, "CASE WHEN", "b.end_at", "b.start_at")
 }
 
 // TestStatisticsFiltersByBizAndRecordCreator 统计链路按业务与人员收窄：

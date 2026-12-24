@@ -13,6 +13,7 @@
 package dao
 
 import (
+	"sort"
 	"time"
 
 	"gorm.io/gorm"
@@ -80,7 +81,10 @@ var TaskRecordTimeFloor = time.Date(1970, 1, 2, 0, 0, 0, 0, time.UTC)
 // TaskFailureRow 失败明细基础行：只包含筛选与展示所需的轻量列，不含 common_payload。
 // 明细的扩展筛选（错误码、失败信息、时间等）在服务层基于这批行计算，
 // 因此这里不读取 payload 大字段，命中分页后再单独回填。
+// id / created_at 仅用于返回前在内存中按 created_at DESC、id DESC 排序，不返回给调用方。
 type TaskFailureRow struct {
+	ID        uint64    `gorm:"column:id"`
+	CreatedAt time.Time `gorm:"column:created_at"`
 	TaskID    string    `gorm:"column:task_id"`
 	TaskIndex string    `gorm:"column:task_index"`
 	Status    string    `gorm:"column:status"`
@@ -248,13 +252,15 @@ func (dao *taskRecordDao) ListTaskCreators(kit *kit.Kit, filter *TaskRecordBaseF
 // 扩展筛选（任务 ID、状态、业务、错误码、失败信息等）由服务层在同一批行上完成，
 // 以保证 filter_options 始终基于基础范围生成，不随扩展筛选收缩。
 // limit <= 0 表示不限，调用方通过 limit+1 判断是否超出扫描上限。
+//
+// SQL 只保留 limit，不带 ORDER BY：message 是 text 列，放进 SQL 排序会让大结果集
+// 走 filesort（临时文件），容易撑过连接 readTimeout 后驱动直接返回 invalid connection；
+// 超过上限时调用方会直接报错要求收窄范围，截断到哪些行不影响该判定，
+// 因此排序放到内存中完成（sortFailureRows），未超限时行集完整且顺序与 SQL 排序一致。
 func (dao *taskRecordDao) ListFailureRows(kit *kit.Kit, filter *TaskRecordBaseFilter,
 	limit int) ([]*TaskFailureRow, error) {
-	// 按任务记录创建时间倒序：未开始的任务 start 是零值哨兵，用 start 排序会把它们沉到最后，
-	// 而这些任务（如级联阻断）往往是最新产生的失败。
 	db := dao.batchTaskQuery(kit, filter).
-		Select(failureRowColumns).
-		Order("r.created_at DESC, r.id DESC")
+		Select(failureRowColumns)
 	if limit > 0 {
 		db = db.Limit(limit)
 	}
@@ -263,7 +269,19 @@ func (dao *taskRecordDao) ListFailureRows(kit *kit.Kit, filter *TaskRecordBaseFi
 	if err := db.Find(&rows).Error; err != nil {
 		return nil, err
 	}
+	sortFailureRows(rows)
 	return rows, nil
+}
+
+// sortFailureRows 按任务记录创建时间倒序、id 倒序排序：
+// 按创建时间而非 start 排序，避免 start 为零值哨兵的未执行任务（如级联阻断）沉到最后。
+func sortFailureRows(rows []*TaskFailureRow) {
+	sort.Slice(rows, func(i, j int) bool {
+		if !rows[i].CreatedAt.Equal(rows[j].CreatedAt) {
+			return rows[i].CreatedAt.After(rows[j].CreatedAt)
+		}
+		return rows[i].ID > rows[j].ID
+	})
 }
 
 // ListFailurePayloads implements TaskRecord.
@@ -316,6 +334,18 @@ func (dao *taskRecordDao) batchSideQuery(kit *kit.Kit, filter *TaskRecordBaseFil
 	if len(filter.BizIDs) > 0 {
 		db = db.Where("b.biz_id IN ?", filter.BizIDs)
 	}
+	// 批次执行区间预筛：批次的 start_at / end_at 包住其下任务的执行时间，
+	// 先用批次起止区间与查询窗口求交，把历史批次挡在 join / EXISTS 之前。
+	// 否则统计时间窗只作用在 r 上（CASE 表达式无法走索引），MySQL 必须先把该业务
+	// 全部历史批次的 task_records 都 join 出来再过滤，大时间窗下会超过连接 readTimeout，
+	// 驱动直接返回 invalid connection。精确时间口径仍由 applyTaskTimeRange 作用在 r 上。
+	// end_at 为空（运行中批次或异常数据）不能按区间排除，因此保留 IS NULL 分支。
+	if filter.StartTime != nil {
+		db = db.Where("(b.end_at IS NULL OR b.end_at >= ?)", *filter.StartTime)
+	}
+	if filter.EndTime != nil {
+		db = db.Where("b.start_at <= ?", *filter.EndTime)
+	}
 	return db
 }
 
@@ -359,7 +389,7 @@ func (dao *taskRecordDao) taskRecordExistsQuery(kit *kit.Kit, filter *TaskRecord
 // 只需要批次引用时不要走这条 join（见 ListBatchRefs 的 EXISTS 半连接）。
 // 展开后的 SQL 形态：
 //
-//	SELECT r.task_id, r.task_index, ... , b.biz_id
+//	SELECT r.id, r.created_at, r.task_id, r.task_index, ... , b.biz_id
 //	FROM task_batches AS b
 //	JOIN task_records AS r
 //	  ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci
@@ -368,7 +398,8 @@ func (dao *taskRecordDao) taskRecordExistsQuery(kit *kit.Kit, filter *TaskRecord
 //	  AND b.tenant_id = 'default'
 //	  AND b.task_object IN ('process','config_file')
 //	  AND b.status IN ('succeed','failed','partly_failed')
-//	ORDER BY r.created_at DESC, r.id DESC
+//	  AND (b.end_at IS NULL OR b.end_at >= <窗口起点>)
+//	  AND b.start_at <= <窗口终点>
 func (dao *taskRecordDao) batchTaskQuery(kit *kit.Kit, filter *TaskRecordBaseFilter) *gorm.DB {
 	joinCond := "JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci"
 	joinArgs := make([]interface{}, 0, 1)
@@ -417,10 +448,11 @@ func applyTaskTimeRange(db *gorm.DB, tableName string, start, end *time.Time) *g
 const aggregationColumns = "task_index, message, creator"
 
 // failureRowColumns 失败明细基础行所需列，带 join 别名。
-// task_index 用于还原批次 ID；common_payload 不在基础扫描中读取，分页命中后按任务 ID 回填。
-// id、task_name、task_index_type、execution_time、created_at 不返回。
-const failureRowColumns = "r.task_id, r.task_index, r.status, r.message, r.creator, " +
-	"r.start, r.end, b.biz_id"
+// task_index 用于还原批次 ID；id / created_at 只用于内存排序（见 sortFailureRows）；
+// common_payload 不在基础扫描中读取，分页命中后按任务 ID 回填。
+// task_name、task_index_type、execution_time 不返回。
+const failureRowColumns = "r.id, r.created_at, r.task_id, r.task_index, r.status, r.message, " +
+	"r.creator, r.start, r.end, b.biz_id"
 
 // taskFailurePayload 明细分页行回填所需的 common_payload。
 type taskFailurePayload struct {
