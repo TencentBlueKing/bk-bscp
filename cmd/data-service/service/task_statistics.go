@@ -209,7 +209,7 @@ func (s *Service) TaskStatistics(ctx context.Context, req *pbds.TaskStatisticsRe
 //  2. 扩展筛选（任务 ID、状态、业务、时间、错误码、失败信息）在内存中按行计算——
 //     错误码与失败原因需要解析 message，无法下推到 SQL；且 filter_options 必须基于
 //     基础范围生成（选择某个维度后其他维度不能收缩），因此只扫描一次基础行集，
-//     排序沿用 SQL 的 created_at DESC、id DESC（按记录创建时间而非 start 排序，
+//     行序由 DAO 在内存中按 created_at DESC、id DESC 排好（按记录创建时间而非 start 排序，
 //     避免 start 为零值哨兵的未执行任务沉底），分页在内存中完成。
 //
 // 筛选口径与 TaskStatistics 一致：业务必选，时间范围决定范围，人员可选；
