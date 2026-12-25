@@ -46,6 +46,12 @@ func ValidateUnixFilePath(kit *kit.Kit, path string) error {
 			"cannot contain consecutive '/'", path))
 	}
 
+	// Reject parent directory segments before any consumer can normalize the path.
+	// Normalizing first would turn an escaping path such as /a/../../etc into /etc.
+	if hasParentPathSegment(path) {
+		return errf.Errorf(errf.InvalidArgument, i18n.T(kit, "invalid path %s, the path cannot contain '..' path segments", path))
+	}
+
 	return nil
 }
 
@@ -67,7 +73,22 @@ func ValidateWinFilePath(kit *kit.Kit, path string) error {
 			"path does not conform to the win file path format specification"))
 	}
 
+	if hasParentPathSegment(path) {
+		return errf.Errorf(errf.InvalidArgument, i18n.T(kit, "invalid path %s, the path cannot contain '..' path segments", path))
+	}
+
 	return nil
+}
+
+// hasParentPathSegment reports whether path contains a parent directory segment.
+func hasParentPathSegment(path string) bool {
+	parts := strings.Split(strings.ReplaceAll(path, `\`, "/"), "/")
+	for _, part := range parts {
+		if part == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 // qualifiedReloadFilePathRegexp reload file path validate regexp.
