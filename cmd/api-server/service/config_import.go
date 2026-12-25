@@ -98,6 +98,8 @@ func (c *configImport) TemplateConfigFileImport(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	limitUploadBody(w, r, kt.BizID, unzip)
+
 	c.importTemplates(w, r, kt, tmplSpaceID, r.Body, r.ContentLength, fileName, unzip)
 }
 
@@ -144,6 +146,10 @@ func (c *configImport) importTemplates(w http.ResponseWriter, r *http.Request, k
 
 	buffer, combinedReader, err := peekFileHeader(body)
 	if err != nil {
+		if isRequestBodyTooLarge(err) {
+			_ = render.Render(w, r, rest.BadRequest(uploadTooLargeErr(kt, maxSize)))
+			return
+		}
 		_ = render.Render(w, r,
 			rest.BadRequest(errors.New(i18n.T(kt, "read file failed, err: %v", err))))
 		return
@@ -172,13 +178,23 @@ func (c *configImport) importTemplates(w http.ResponseWriter, r *http.Request, k
 	defer func() { _ = os.RemoveAll(tempDir) }()
 
 	if identifyFileType != archive.Unknown {
-		if err = archive.Unpack(combinedReader, identifyFileType, tempDir, singleContentLength*constant.MB); err != nil {
+		if err = archive.Unpack(combinedReader, identifyFileType, tempDir,
+			singleContentLength*constant.MB, totleContentLength*constant.MB); err != nil {
+			if isRequestBodyTooLarge(err) {
+				_ = render.Render(w, r, rest.BadRequest(uploadTooLargeErr(kt, maxSize)))
+				return
+			}
 			compare := new(errf.ErrorF)
 			if errors.As(err, &compare) {
-				if compare.Code == int32(archive.FileTooLarge) {
+				if compare.Code == int32(archive.FileTooLarge) ||
+					compare.Code == int32(archive.TotalFileTooLarge) {
+					limitMB := singleContentLength
+					if compare.Code == int32(archive.TotalFileTooLarge) {
+						limitMB = totleContentLength
+					}
 					_ = render.Render(w, r, rest.BadRequest(errors.New(i18n.T(kt,
 						"decompress the file. The size of file %s exceeds the maximum limit of %s", compare.Message,
-						tools.BytesToHumanReadable(uint64(singleContentLength*constant.MB))))))
+						tools.BytesToHumanReadable(uint64(limitMB*constant.MB))))))
 					return
 				}
 			}
@@ -187,6 +203,10 @@ func (c *configImport) importTemplates(w http.ResponseWriter, r *http.Request, k
 		}
 	} else {
 		if err = tools.SecureSaveFile(kt, combinedReader, tempDir, fileName); err != nil {
+			if isRequestBodyTooLarge(err) {
+				_ = render.Render(w, r, rest.BadRequest(uploadTooLargeErr(kt, maxSize)))
+				return
+			}
 			_ = render.Render(w, r, rest.BadRequest(err))
 			return
 		}
@@ -324,6 +344,8 @@ func (c *configImport) ConfigFileImport(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	limitUploadBody(w, r, kt.BizID, unzip)
+
 	c.importConfigItems(w, r, kt, r.Body, r.ContentLength, fileName, unzip)
 }
 
@@ -366,6 +388,10 @@ func (c *configImport) importConfigItems(w http.ResponseWriter, r *http.Request,
 
 	buffer, combinedReader, err := peekFileHeader(body)
 	if err != nil {
+		if isRequestBodyTooLarge(err) {
+			_ = render.Render(w, r, rest.BadRequest(uploadTooLargeErr(kt, maxSize)))
+			return
+		}
 		_ = render.Render(w, r,
 			rest.BadRequest(errors.New(i18n.T(kt, "read file failed, err: %v", err))))
 		return
@@ -396,13 +422,23 @@ func (c *configImport) importConfigItems(w http.ResponseWriter, r *http.Request,
 	defer func() { _ = os.RemoveAll(tempDir) }()
 
 	if identifyFileType != archive.Unknown {
-		if err = archive.Unpack(combinedReader, identifyFileType, tempDir, singleContentLength*constant.MB); err != nil {
+		if err = archive.Unpack(combinedReader, identifyFileType, tempDir,
+			singleContentLength*constant.MB, totleContentLength*constant.MB); err != nil {
+			if isRequestBodyTooLarge(err) {
+				_ = render.Render(w, r, rest.BadRequest(uploadTooLargeErr(kt, maxSize)))
+				return
+			}
 			compare := new(errf.ErrorF)
 			if errors.As(err, &compare) {
-				if compare.Code == int32(archive.FileTooLarge) {
+				if compare.Code == int32(archive.FileTooLarge) ||
+					compare.Code == int32(archive.TotalFileTooLarge) {
+					limitMB := singleContentLength
+					if compare.Code == int32(archive.TotalFileTooLarge) {
+						limitMB = totleContentLength
+					}
 					_ = render.Render(w, r, rest.BadRequest(errors.New(i18n.T(kt,
 						"decompress the file. The size of file %s exceeds the maximum limit of %s", compare.Message,
-						tools.BytesToHumanReadable(uint64(singleContentLength*constant.MB))))))
+						tools.BytesToHumanReadable(uint64(limitMB*constant.MB))))))
 					return
 				}
 			}
@@ -411,6 +447,10 @@ func (c *configImport) importConfigItems(w http.ResponseWriter, r *http.Request,
 		}
 	} else {
 		if err = tools.SecureSaveFile(kt, combinedReader, tempDir, fileName); err != nil {
+			if isRequestBodyTooLarge(err) {
+				_ = render.Render(w, r, rest.BadRequest(uploadTooLargeErr(kt, maxSize)))
+				return
+			}
 			_ = render.Render(w, r, rest.BadRequest(err))
 			return
 		}
@@ -653,6 +693,14 @@ func (c *configImport) importByTransfer(w http.ResponseWriter, r *http.Request, 
 	}
 	defer body.Close()
 
+	// 除元数据大小外，再按实际读取字节数限制中转文件内容
+	totleContentLength, singleContentLength := getUploadConfig(kt.BizID)
+	maxSize := singleContentLength
+	if req.Unzip {
+		maxSize = totleContentLength
+	}
+	body = http.MaxBytesReader(w, body, maxSize*constant.MB)
+
 	doImport(body, metadata.ByteSize, req)
 }
 
@@ -667,12 +715,33 @@ func peekFileHeader(body io.Reader) ([]byte, io.Reader, error) {
 	return buffer[:n], io.MultiReader(bytes.NewReader(buffer[:n]), body), nil
 }
 
+// limitUploadBody 用 http.MaxBytesReader 限制请求体大小，防止 chunked 传输绕过 Content-Length 校验
+func limitUploadBody(w http.ResponseWriter, r *http.Request, bizID uint32, unzip bool) {
+	totleContentLength, singleContentLength := getUploadConfig(bizID)
+	maxSize := singleContentLength
+	if unzip {
+		maxSize = totleContentLength
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxSize*constant.MB)
+}
+
+// isRequestBodyTooLarge 判断错误是否由 http.MaxBytesReader 触发
+func isRequestBodyTooLarge(err error) bool {
+	var maxBytesErr *http.MaxBytesError
+	return errors.As(err, &maxBytesErr)
+}
+
+// uploadTooLargeErr 返回上传大小超限错误
+func uploadTooLargeErr(kt *kit.Kit, maxSizeMB int64) error {
+	return errors.New(i18n.T(kt, "upload failed, please make sure the file size does not exceed %s",
+		tools.BytesToHumanReadable(uint64(maxSizeMB*constant.MB))))
+}
+
 // 检测上传文件的大小
 func checkUploadSize(kt *kit.Kit, contentLength int64, maxSizeMB int64) error {
 	maxSize := maxSizeMB * constant.MB
 	if contentLength > maxSize {
-		return errors.New(i18n.T(kt, "upload failed, please make sure the file size does not exceed %s",
-			tools.BytesToHumanReadable(uint64(maxSize))))
+		return uploadTooLargeErr(kt, maxSizeMB)
 	}
 	return nil
 }
@@ -768,6 +837,7 @@ func (c *configImport) fileScannerHasherUploader(kt *kit.Kit, path, rootDir stri
 	if err != nil {
 		return resp, fmt.Errorf("open file fail filepath: %s; err: %s", path, err.Error())
 	}
+	defer fileContent.Close()
 
 	filePath, err := handlerFilePath(rootDir, path)
 	if err != nil {
