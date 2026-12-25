@@ -116,9 +116,21 @@ func extractBizAndAppID(r *http.Request) (bizID, appID string) {
 	return
 }
 
+// isApprovalCallbackPath 判断是否为 ITSM 审批回调。回调是应用态调用，不携带登录用户。
+func isApprovalCallbackPath(path string) bool {
+	return strings.HasSuffix(path, "/approval_callback")
+}
+
 // 检查（或创建）默认的项目（Project）与环境（Environment）
 func (p *proxy) checkOrCreateDefaultProjectEnv(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// ITSM 回调不依赖当前用户，审批结论由后续回查 ITSM 确认。
+		// 默认项目/环境接口会做用户态 IAM，空用户会报 subject.id is empty。
+		if isApprovalCallbackPath(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+
 		kt := kit.MustGetKit(r.Context())
 
 		// 1. 调用底层的 RPC 服务去校验或创建默认的项目与环境
