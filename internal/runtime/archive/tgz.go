@@ -26,21 +26,22 @@ import (
 
 // TgzArchive 实现了 Archive 接口，用于处理 gzip 文件
 type TgzArchive struct {
-	destPath      string
-	limitFileSize int64
+	destPath string
+	limits   unpackLimits
 }
 
 // NewTgzArchive xxx
-func NewTgzArchive(destPath string, limitFileSize int64) TgzArchive {
+func NewTgzArchive(destPath string, limitFileSize, limitTotalSize int64) TgzArchive {
 	return TgzArchive{
-		destPath:      destPath,
-		limitFileSize: limitFileSize,
+		destPath: destPath,
+		limits:   newUnpackLimits(limitFileSize, limitTotalSize),
 	}
 }
 
 // UnTgzPack decompresses the gzip archive and returns an error
 func (t TgzArchive) UnTgzPack(reader io.Reader) error {
-	gzr, err := gzip.NewReader(reader)
+	cr := &countingReader{r: reader}
+	gzr, err := gzip.NewReader(cr)
 	if err != nil {
 		return err
 	}
@@ -49,11 +50,17 @@ func (t TgzArchive) UnTgzPack(reader io.Reader) error {
 		_ = gzr.Close()
 	}()
 
-	return t.UnTar(gzr)
+	return t.unTar(gzr, func() int64 { return cr.n })
 }
 
 // UnTar decompresses a TAR archive and returns an error
 func (t TgzArchive) UnTar(r io.Reader) error {
+	return t.unTar(r, nil)
+}
+
+func (t TgzArchive) unTar(r io.Reader, compressed func() int64) error {
+	// 仅对条目内容计量累计大小和压缩比，不把 tar 头部、填充和结束块等归档结构开销计入，
+	// 被跳过的条目内容也通过 limitReader 排空，避免绕过统计。
 	tr := tar.NewReader(r)
 	for {
 		hdr, err := tr.Next()
@@ -66,7 +73,11 @@ func (t TgzArchive) UnTar(r io.Reader) error {
 			return err
 		}
 
-		if hdr.Size > t.limitFileSize {
+		if err = t.limits.addEntry(hdr.Name); err != nil {
+			return err
+		}
+
+		if hdr.Size > t.limits.maxFileSize {
 			return errf.New(int32(FileTooLarge), hdr.Name)
 		}
 
@@ -75,14 +86,24 @@ func (t TgzArchive) UnTar(r io.Reader) error {
 			return err
 		}
 
+		limited := &limitReader{
+			r:          tr,
+			limits:     &t.limits,
+			name:       hdr.Name,
+			compressed: compressed,
+		}
+
 		if hdr.FileInfo().IsDir() {
 			if err = os.MkdirAll(fp, os.FileMode(hdr.Mode)); err != nil {
+				return err
+			}
+			if _, err = io.Copy(io.Discard, limited); err != nil {
 				return err
 			}
 			continue
 		}
 
-		unTarErr := t.unTarFile(hdr, tr, fp)
+		unTarErr := t.unTarFile(hdr, limited, fp)
 		if unTarErr != nil {
 			return unTarErr
 		}
@@ -91,7 +112,7 @@ func (t TgzArchive) UnTar(r io.Reader) error {
 	return nil
 }
 
-func (t TgzArchive) unTarFile(hdr *tar.Header, tr *tar.Reader, fp string) error {
+func (t TgzArchive) unTarFile(hdr *tar.Header, content io.Reader, fp string) error {
 	parentDir, _ := filepath.Split(fp)
 
 	// NOCC:gas/permission(ignore)
@@ -117,7 +138,7 @@ func (t TgzArchive) unTarFile(hdr *tar.Header, tr *tar.Reader, fp string) error 
 		return fmt.Errorf("warn: failed setting file atime and mtime for %q: %#v", file.Name(), err)
 	}
 
-	if _, err = io.Copy(file, tr); err != nil {
+	if _, err = io.Copy(file, content); err != nil {
 		return err
 	}
 
