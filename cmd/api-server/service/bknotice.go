@@ -18,13 +18,15 @@ import (
 	"github.com/go-chi/render"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/components/bknotice"
+	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
+	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 	"github.com/TencentBlueKing/bk-bscp/pkg/logs"
 	"github.com/TencentBlueKing/bk-bscp/pkg/rest"
-	"github.com/TencentBlueKing/bk-bscp/pkg/tools"
 )
 
 // bkNoticeService is http handler for bknotice service.
 type bkNoticeService struct {
+	client *bknotice.Client
 }
 
 // GetCurrentAnnouncements get current announcements
@@ -37,18 +39,19 @@ type bkNoticeService struct {
 //	@Router		/api/v1/announcements [get]
 //	@ID			list_announcements
 func (s *bkNoticeService) GetCurrentAnnouncements(w http.ResponseWriter, r *http.Request) {
-	// Prepare the new request
-	lang := tools.GetLangFromReq(r)
-	annotations, err := bknotice.GetCurrentAnnouncements(r.Context(), lang)
+	kt := kit.MustGetKit(r.Context())
+	announcements, err := s.client.GetCurrentAnnouncements(r.Context(), kt.TenantID, kt.Lang)
 	if err != nil {
-		logs.Errorf("get current announcements failed, err %s", err.Error())
+		logs.Errorf("get current announcements failed, rid: %s, err: %v", kt.Rid, err)
+		_ = render.Render(w, r, &rest.ErrorResponse{
+			HTTPStatusCode: http.StatusBadGateway,
+			Error:          &rest.ErrorPayload{Code: "BAD_GATEWAY", Message: "failed to get current announcements"},
+		})
+		return
 	}
-	_ = render.Render(w, r, rest.OKRender(annotations))
+	_ = render.Render(w, r, rest.OKRender(announcements))
 }
 
 func newBKNoticeService() (*bkNoticeService, error) {
-
-	service := &bkNoticeService{}
-
-	return service, nil
+	return &bkNoticeService{client: bknotice.NewClient(cc.ApiServer())}, nil
 }
