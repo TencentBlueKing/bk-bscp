@@ -165,6 +165,11 @@ def build_cc_context(ctx: dict) -> dict:
                 f"XML content preview: {xml_preview}"
             ) from e
 
+    def xpath_first(expression: str, **variables):
+        """Evaluate an XPath expression with bound variables and return its first node."""
+        matches = ctx['cc'].xpath(expression, **variables)
+        return matches[0] if matches else None
+
     # 2. Build 'this' object if not already provided
     # If Go already passed a 'this' dict, convert it to object for attribute access
     if 'this' in ctx:
@@ -187,20 +192,25 @@ def build_cc_context(ctx: dict) -> dict:
 
         # cc_set
         if bk_set_name and cc is not None:
-            this_obj.cc_set = cc.find(f'.//Set[@SetName="{bk_set_name}"]')
+            this_obj.cc_set = xpath_first('.//Set[@SetName=$set_name]', set_name=str(bk_set_name))
         # cc_module
         if bk_set_name and bk_module_name and cc is not None:
-            this_obj.cc_module = cc.find(
-                f'.//Set[@SetName="{bk_set_name}"]/Module[@ModuleName="{bk_module_name}"]'
+            this_obj.cc_module = xpath_first(
+                './/Set[@SetName=$set_name]/Module[@ModuleName=$module_name]',
+                set_name=str(bk_set_name),
+                module_name=str(bk_module_name),
             )
         # cc_host
         if bk_set_name and bk_module_name and bk_host_innerip is not None and bk_cloud_id is not None and cc is not None:
-            xpath = (
-                f'.//Set[@SetName="{bk_set_name}"]'
-                f'/Module[@ModuleName="{bk_module_name}"]'
-                f'/Host[@InnerIP="{bk_host_innerip}"][@bk_cloud_id="{bk_cloud_id}"]'
+            this_obj.cc_host = xpath_first(
+                './/Set[@SetName=$set_name]'
+                '/Module[@ModuleName=$module_name]'
+                '/Host[@InnerIP=$host_innerip][@bk_cloud_id=$cloud_id]',
+                set_name=str(bk_set_name),
+                module_name=str(bk_module_name),
+                host_innerip=str(bk_host_innerip),
+                cloud_id=str(bk_cloud_id),
             )
-            this_obj.cc_host = cc.find(xpath)
 
         # attach attrib container to mimic original API (empty by default)
         if not hasattr(this_obj, 'attrib'):
