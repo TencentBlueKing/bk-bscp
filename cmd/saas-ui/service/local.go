@@ -76,13 +76,13 @@ func requireLogin(cfg *Config) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			http.Redirect(w, r, cfg.LoginURL()+url.QueryEscape(requestURL(r)), http.StatusFound)
+			http.Redirect(w, r, cfg.LoginURL()+url.QueryEscape(requestURL(r, cfg.AppCode)), http.StatusFound)
 		})
 	}
 }
 
 // requestURL 浏览器访问的完整地址, PaaS 入口转发时以 X-Forwarded-* 为准
-func requestURL(r *http.Request) string {
+func requestURL(r *http.Request, appCode string) string {
 	scheme := "http"
 	if r.TLS != nil {
 		scheme = "https"
@@ -94,7 +94,7 @@ func requestURL(r *http.Request) string {
 	if h := firstHeaderValue(r.Header.Get("X-Forwarded-Host")); h != "" {
 		host = h
 	}
-	return scheme + "://" + host + r.URL.RequestURI()
+	return scheme + "://" + host + sitePrefix(r, appCode) + r.URL.RequestURI()
 }
 
 func firstHeaderValue(v string) string {

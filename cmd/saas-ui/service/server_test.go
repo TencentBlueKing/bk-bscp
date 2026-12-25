@@ -179,3 +179,49 @@ func TestRouterRendersIndexWhenLoggedIn(t *testing.T) {
 		}
 	}
 }
+
+func TestRouterRendersIndexWithSubPath(t *testing.T) {
+	h, _ := newTestRouter(t)
+	for scriptName, prefix := range map[string]string{
+		"/bk-bscp-saas":                "/bk-bscp-saas",
+		"/bk-bscp-saas/":               "/bk-bscp-saas",
+		"/prod--bk-bscp-saas":          "/prod--bk-bscp-saas",
+		"/prod--default--bk-bscp-saas": "/prod--default--bk-bscp-saas",
+		"":                             "",
+		"/other-app":                   "",
+		"/evil.com/bk-bscp-saas":       "",
+		"//evil.com--bk-bscp-saas":     "",
+		"/bk-bscp-saas-x":              "",
+		"/x';alert(1);'--bk-bscp-saas": "",
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/space/2/service/all", nil)
+		req.AddCookie(&http.Cookie{Name: "bk_ticket", Value: "ticket"})
+		req.Header.Set("X-Script-Name", scriptName)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		var got struct{ Conf bscp.IndexConfig }
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Conf.StaticURL != prefix+"/web" || got.Conf.SiteURL != prefix+"/" || got.Conf.APIURL != prefix {
+			t.Fatalf("%q: unexpected render %+v", scriptName, got.Conf)
+		}
+	}
+}
+
+func TestRouterPageRedirectsToLoginWithSubPath(t *testing.T) {
+	h, _ := newTestRouter(t)
+	req := httptest.NewRequest(http.MethodGet, "/space/2/service/all?tab=1", nil)
+	req.Header.Set("X-Forwarded-Proto", "http")
+	req.Header.Set("X-Forwarded-Host", "apps.example.com")
+	req.Header.Set("X-Script-Name", "/bk-bscp-saas")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	want := "https://login.example.com/?c_url=" +
+		url.QueryEscape("http://apps.example.com/bk-bscp-saas/space/2/service/all?tab=1")
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != want {
+		t.Fatalf("status = %d, location = %q, want %q", rec.Code, rec.Header().Get("Location"), want)
+	}
+}
