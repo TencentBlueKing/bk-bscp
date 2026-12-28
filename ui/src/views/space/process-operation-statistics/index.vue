@@ -7,11 +7,13 @@
       @change="handleFilterChange"
       @biz-change="handleBizChange"
       @creator-change="handleCreatorChange" />
-    <AnalysisCharts
-      :error-code-data="errorCodeData"
-      :creator-data="creatorData"
-      :business-data="businessData" />
-    <OverviewCards :cards="overviewCards" />
+    <bk-loading :loading="statisticsLoading" class="statistics-loading">
+      <AnalysisCharts
+        :error-code-data="errorCodeData"
+        :creator-data="creatorData"
+        :business-data="businessData" />
+      <OverviewCards :cards="overviewCards" />
+    </bk-loading>
     <DetailTable :time-range="timeRange" :creators="creators" :biz-ids="bizIds" />
   </section>
 </template>
@@ -38,6 +40,7 @@
   const creators = ref<string[]>([]);
   const bizIds = ref<string[]>([]);
   const statistics = ref<ITaskBatchStatistics | null>(null);
+  const statisticsLoading = ref(false);
   let requestId = 0;
 
   const PIE_COLORS = ['#3A84FF', '#8FD14F', '#FFB400', '#F26E6E', '#9AA5B8'];
@@ -76,6 +79,7 @@
   const fetchStatistics = async () => {
     requestId += 1;
     const currentId = requestId;
+    statisticsLoading.value = true;
     try {
       const res = await getTaskBatchStatistics({
         time_range_start: timeRange.value[0],
@@ -88,6 +92,11 @@
       }
     } catch {
       // 错误提示由请求拦截器统一处理，此处保留上一次的数据
+    } finally {
+      // 仅最后一次请求可关闭 loading，避免旧请求返回误关新请求的遮罩
+      if (currentId === requestId) {
+        statisticsLoading.value = false;
+      }
     }
   };
 
@@ -119,9 +128,12 @@
     overflow: auto;
 
     > .global-filter,
-    > .analysis,
-    > .overview {
+    > .statistics-loading {
       flex: none;
+    }
+
+    .statistics-loading {
+      min-height: 200px;
     }
   }
 </style>

@@ -9,7 +9,10 @@
       :search-field="searchField"
       :placeholder="t('任务ID/创建人/执行状态/业务名称/业务ID/开始时间/结束时间/错误码/失败信息')"
       @search="handleSearch" />
-    <div class="table-wrap" :style="{ '--table-body-max-height': '463px' }">
+    <div
+      class="table-wrap"
+      v-bkloading="{ loading: rowsLoading }"
+      :style="{ '--table-body-max-height': '463px' }">
       <bk-table :data="rows">
         <bk-table-column :label="t('任务ID')" prop="taskId" width="220" show-overflow-tooltip />
         <bk-table-column :label="t('创建人（操作人）')" prop="creator" width="110" />
@@ -82,6 +85,7 @@
   const rows = ref<IDetailRow[]>([]);
   const search = ref<IFailureTaskSearch>({});
   const filterOptions = ref<IFailureTasksFilterOptions>({});
+  const rowsLoading = ref(false);
   let requestId = 0;
 
   const statusMap = STATUS_MAP;
@@ -158,6 +162,7 @@
   const fetchRows = async () => {
     requestId += 1;
     const currentId = requestId;
+    rowsLoading.value = true;
     try {
       const query: IFailureTasksQuery = {
         time_range_start: props.timeRange[0],
@@ -175,6 +180,11 @@
       rows.value = (res?.list ?? []).map(toDetailRow);
     } catch {
       // 错误提示由请求拦截器统一处理，此处保留上一次的数据
+    } finally {
+      // 仅最后一次请求可关闭 loading，避免旧请求返回误关新请求的遮罩
+      if (currentId === requestId) {
+        rowsLoading.value = false;
+      }
     }
   };
 
