@@ -273,7 +273,7 @@ func prepareIAMV4() (*modelsync.Syncer, error) {
 		return nil, err
 	}
 	settings.CallbackHost = callbackHost
-	if err := checkIAMV4Settings(settings); err != nil {
+	if err = checkIAMV4Settings(settings); err != nil {
 		return nil, err
 	}
 
