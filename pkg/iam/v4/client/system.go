@@ -92,22 +92,3 @@ func (c *Client) UpdateSystem(kt *kit.Kit, req *UpdateSystemReq) error {
 		body:   req,
 	})
 }
-
-// GetSystemAuthToken 获取系统 Auth Token。权限中心回调资源实例接口时，
-// 会以 Authorization: Basic base64(bk_iam:{token}) 的形式携带它做认证。
-func (c *Client) GetSystemAuthToken(kt *kit.Kit) (string, error) {
-	resp := new(struct {
-		AuthToken string `json:"auth_token"`
-	})
-
-	err := c.do(kt, &request{
-		method: http.MethodGet,
-		path:   fmt.Sprintf("/api/v1/open/rbac/model/systems/%s/auth-token/", c.cfg.SystemID),
-		result: resp,
-	})
-	if err != nil {
-		return "", err
-	}
-
-	return resp.AuthToken, nil
-}

@@ -13,13 +13,18 @@
 package apigw
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
+	"github.com/TencentBlueKing/bk-bscp/docs"
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
+	"github.com/TencentBlueKing/bk-bscp/pkg/iam/v4/model"
 )
 
 const (
@@ -34,7 +39,7 @@ const (
 	pathGrantPermissions = "/api/v2/sync/gateways/bk-bscp/permissions/grant/"
 )
 
-func releaseSwaggerWith(t *testing.T, f *fakeGateway, opt cc.ApiGateway) error {
+func releaseSwaggerWith(t *testing.T, f *fakeGateway, opt cc.ApiGateway, iamV4 bool) error {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(f.handler))
 	t.Cleanup(srv.Close)
@@ -43,7 +48,7 @@ func releaseSwaggerWith(t *testing.T, f *fakeGateway, opt cc.ApiGateway) error {
 	opt.Name = "bk-bscp"
 	opt.Env = "prod"
 	esbOpt := cc.Esb{AppCode: "bk-bscp", AppSecret: "secret", BscpHost: "http://bscp-api.example.com"}
-	return ReleaseSwagger(esbOpt, opt, "zh", "1.0.0+20261207000000")
+	return ReleaseSwagger(esbOpt, opt, "zh", "1.0.0+20261207000000", iamV4)
 }
 
 func requestPaths(f *fakeGateway) []string {
@@ -87,7 +92,7 @@ func TestReleaseSwagger(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			f := &fakeGateway{}
-			if err := releaseSwaggerWith(t, f, c.opt); err != nil {
+			if err := releaseSwaggerWith(t, f, c.opt, false); err != nil {
 				t.Fatalf("release swagger: %v", err)
 			}
 			if got := requestPaths(f); !reflect.DeepEqual(got, c.wantPaths) {
@@ -99,11 +104,51 @@ func TestReleaseSwagger(t *testing.T) {
 
 func TestReleaseSwaggerMcpOnlyGatewayError(t *testing.T) {
 	f := &fakeGateway{status: http.StatusBadRequest}
-	err := releaseSwaggerWith(t, f, cc.ApiGateway{AutoRegisterMcp: true})
+	err := releaseSwaggerWith(t, f, cc.ApiGateway{AutoRegisterMcp: true}, false)
 	if !errors.Is(err, ErrMcpSync) {
 		t.Fatalf("err = %v, want ErrMcpSync", err)
 	}
 	if got := requestPaths(f); !reflect.DeepEqual(got, []string{pathSyncMcpServers}) {
 		t.Fatalf("request paths = %v, want only mcp sync", got)
 	}
+}
+
+func TestReleaseIAMV4Callback(t *testing.T) {
+	f := &fakeGateway{}
+	require.NoError(t, releaseSwaggerWith(t, f, cc.ApiGateway{AutoRegister: true}, true))
+	require.Equal(t, []string{pathSyncApi, pathSyncStage, pathSyncResources, pathImportDocs, pathLatestVersion,
+		pathCreateVersion, pathRelease, pathGrantPermissions, pathGrantPermissions,
+		pathSyncMcpServers, pathGrantPermissions}, requestPaths(f))
+	for i, app := range []string{"bk_iam_v4", "bk_audit"} {
+		var grant GrantPermissionsReq
+		require.NoError(t, json.Unmarshal(f.requests[7+i].body, &grant))
+		require.Equal(t, GrantPermissionsReq{
+			TargetAppCode: app, GrantDimension: "resource", ResourceNames: []string{"Auth_PullResource"},
+		}, grant)
+	}
+}
+
+func TestIAMCallbackGrantFailure(t *testing.T) {
+	f := &fakeGateway{status: http.StatusForbidden}
+	gw, _ := newTestApiGw(t, f)
+	require.ErrorContains(t, grantIAMCallback(gw, "bk-bscp"), "bk_iam_v4")
+	require.Equal(t, []string{pathGrantPermissions}, requestPaths(f))
+}
+
+func TestIAMCallbackGatewayPolicy(t *testing.T) {
+	data, err := docs.Assets.ReadFile("swagger/bkapigw/swagger.json")
+	require.NoError(t, err)
+	var doc struct {
+		Paths map[string]map[string]struct {
+			ID     string          `json:"operationId"`
+			Policy json.RawMessage `json:"x-bk-apigateway-resource"`
+		} `json:"paths"`
+	}
+	require.NoError(t, json.Unmarshal(data, &doc))
+	op := doc.Paths[model.CallbackPath]["post"]
+	require.Equal(t, "Auth_PullResource", op.ID)
+	require.JSONEq(t, `{
+		"isPublic": false, "allowApplyPermission": false,
+		"authConfig":{"appVerifiedRequired":true,"userVerifiedRequired":false,"resourcePermissionRequired":true}
+	}`, string(op.Policy))
 }

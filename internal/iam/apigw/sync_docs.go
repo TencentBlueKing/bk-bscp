@@ -18,11 +18,12 @@ import (
 
 	"github.com/TencentBlueKing/bk-bscp/docs"
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
+	"github.com/TencentBlueKing/bk-bscp/pkg/iam/v4/model"
 )
 
 // ReleaseSwagger 按配置同步网关：autoRegister 同步网关、环境与资源并发布版本，随后同步 MCP Server；
 // 仅开启 autoRegisterMcp 时只同步 MCP Server
-func ReleaseSwagger(esbOpt cc.Esb, apiGwOpt cc.ApiGateway, language, version string) error {
+func ReleaseSwagger(esbOpt cc.Esb, apiGwOpt cc.ApiGateway, language, version string, iamV4 bool) error {
 	if !apiGwOpt.AutoRegister && !apiGwOpt.AutoRegisterMcp {
 		fmt.Println("api gateway auto register disabled, skip")
 		return nil
@@ -36,6 +37,11 @@ func ReleaseSwagger(esbOpt cc.Esb, apiGwOpt cc.ApiGateway, language, version str
 	if apiGwOpt.AutoRegister {
 		if err = releaseResources(gw, esbOpt, apiGwOpt, language, version); err != nil {
 			return err
+		}
+		if iamV4 {
+			if err = grantIAMCallback(gw, apiGwOpt.Name); err != nil {
+				return err
+			}
 		}
 	} else {
 		fmt.Println("only sync mcp servers, skip gateway, stage and resources")
@@ -169,5 +175,20 @@ func releaseResources(gw ApiGw, esbOpt cc.Esb, apiGwOpt cc.ApiGateway, language,
 	}
 
 	fmt.Println("swagger sync successful")
+	return nil
+}
+
+// grantIAMCallback 只授予资源回调，不复用 MCP 的应用名单或资源集合。
+func grantIAMCallback(gw ApiGw, name string) error {
+	for _, app := range model.CallbackAppCodes() {
+		_, err := gw.GrantPermissions(name, &GrantPermissionsReq{
+			TargetAppCode:  app,
+			GrantDimension: grantDimensionResource,
+			ResourceNames:  []string{"Auth_PullResource"},
+		})
+		if err != nil {
+			return fmt.Errorf("grant IAM callback to %s: %w", app, err)
+		}
+	}
 	return nil
 }

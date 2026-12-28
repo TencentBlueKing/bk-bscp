@@ -16,6 +16,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 
@@ -265,7 +266,13 @@ func prepareIAMV4() (*modelsync.Syncer, error) {
 		iamV4TenantID = modelTenantID()
 	}
 
-	settings := cc.AuthServer().IAM.V4
+	cfg := cc.AuthServer()
+	settings := cfg.IAM.V4
+	callbackHost, err := iamV4CallbackHost(settings.CallbackHost, cfg.Esb.BscpHost, cfg.ApiGateway)
+	if err != nil {
+		return nil, err
+	}
+	settings.CallbackHost = callbackHost
 	if err := checkIAMV4Settings(settings); err != nil {
 		return nil, err
 	}
@@ -291,6 +298,43 @@ func prepareIAMV4() (*modelsync.Syncer, error) {
 		settings.GatewayURL, settings.SystemID, spec.CallbackURL, iamV4TenantID)
 
 	return syncer, nil
+}
+
+// iamV4CallbackHost 兼容旧 Chart 把 callback_host 默认填为 BSCP API 直连地址的情况。
+// apiGateway.host 是网关管理 API 的环境地址，回调要使用 BSCP 自己的网关和环境。
+func iamV4CallbackHost(configured, backend string, gw cc.ApiGateway) (string, error) {
+	configured = strings.TrimRight(configured, "/")
+	derive := configured == "" || configured == strings.TrimRight(backend, "/")
+	raw := configured
+	if derive {
+		raw = strings.TrimRight(gw.Host, "/")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" ||
+		u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.RawPath != "" {
+		return "", errors.New("IAM V4 需要有效的 BSCP 网关地址，请检查 iam.v4.callback_host 和 apiGateway.host")
+	}
+
+	if !derive {
+		// 显式配置支持路径型和独立域名型网关，必须包含环境，不能回写直连服务根地址。
+		if strings.HasSuffix(u.Path, "/api/"+gw.Name+"/"+gw.Env) ||
+			(strings.HasPrefix(u.Hostname(), gw.Name+".") && u.Path == "/"+gw.Env) {
+			return u.String(), nil
+		}
+		return "", errors.New("iam.v4.callback_host 应为包含 BSCP 网关名和环境名的网关地址")
+	}
+
+	prefix, stage, found := strings.Cut(u.Path, "/api/bk-apigateway/")
+	switch {
+	case found && stage != "" && !strings.Contains(stage, "/"):
+		u.Path = prefix + "/api/" + gw.Name + "/" + gw.Env
+	case strings.HasPrefix(u.Hostname(), "bk-apigateway."):
+		u.Host = gw.Name + strings.TrimPrefix(u.Host, "bk-apigateway")
+		u.Path = "/" + gw.Env
+	default:
+		return "", errors.New("无法从 apiGateway.host 推导 BSCP 网关地址，请显式配置 iam.v4.callback_host")
+	}
+	return u.String(), nil
 }
 
 // buildSystemSpec 组装系统的期望状态

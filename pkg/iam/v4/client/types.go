@@ -41,10 +41,6 @@ const (
 // SubjectTypeUser 鉴权与授权接口中表示用户主体的类型值。
 const SubjectTypeUser = "user"
 
-// CallbackBasicUser 是权限中心回调接入系统时 Basic 认证的用户名，IAM V4 固定为 bk_iam。
-// V3 用的是 iam，两者不同，回调认证的校验必须按版本区分。
-const CallbackBasicUser = "bk_iam"
-
 // Config 是 IAM V4 网关客户端的配置。
 type Config struct {
 	// GatewayURL 网关地址

@@ -25714,6 +25714,39 @@
         ]
       }
     },
+    "/api/v1/auth/iam/find/resource": {
+      "post": {
+        "summary": "权限中心和审计中心拉取资源实例",
+        "operationId": "Auth_PullResource",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/pbasPullResourceReq"
+            }
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/iam/permission/check": {
       "post": {
         "summary": "权限中心权限检测",
@@ -29896,6 +29929,52 @@
         },
         "useEsb": {
           "type": "boolean"
+        }
+      }
+    },
+    "pbasPage": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "offset": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "title": "Page 承载资源回调的分页参数。\nlimit/offset 是 IAM V3 的形态；page/page_size 是 V4 的形态，页码从 1 开始。\n两版并存于同一 message，由各自的回调实现取用对应字段。"
+    },
+    "pbasPullResourceReq": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "filter": {
+          "type": "object"
+        },
+        "page": {
+          "$ref": "#/definitions/pbasPage"
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "requires 是 IAM V4 的字段，声明 fetch_instance_info 需要返回哪些实例属性。\n它在请求体顶层而不在 filter 内，V3 不使用该字段。"
         }
       }
     },

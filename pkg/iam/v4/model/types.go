@@ -124,3 +124,8 @@ const (
 	// 对他人的环境无权限
 	RoleEnvironmentCreator = "environment_creator"
 )
+
+// CallbackAppCodes 网关授权与后端校验共用的资源回调应用名单。
+func CallbackAppCodes() []string {
+	return []string{"bk_iam_v4", "bk_audit"}
+}

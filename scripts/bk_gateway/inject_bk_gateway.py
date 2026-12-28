@@ -172,7 +172,13 @@ def inject_extensions(paths, private_ids):
         if "x-bk-apigateway-resource" in config:
             continue
         extensions = copy.deepcopy(DEFAULT_EXTENSIONS)
-        if config.get("operationId") in private_ids:
+        # IAM V4 资源回调只允许平台应用主动授权，无登录用户，禁止自助申请。
+        if config.get("operationId") == "Auth_PullResource":
+            extensions["isPublic"] = False
+            extensions["allowApplyPermission"] = False
+            extensions["authConfig"]["userVerifiedRequired"] = False
+            private_count += 1
+        elif config.get("operationId") in private_ids:
             extensions["isPublic"] = False
             private_count += 1
         config["x-bk-apigateway-resource"] = extensions

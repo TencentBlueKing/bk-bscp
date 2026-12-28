@@ -22,6 +22,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -39,7 +40,7 @@ import (
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/errf"
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/uuid"
 	"github.com/TencentBlueKing/bk-bscp/pkg/iam/client"
-	clientv4 "github.com/TencentBlueKing/bk-bscp/pkg/iam/v4/client"
+	"github.com/TencentBlueKing/bk-bscp/pkg/iam/v4/model"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 	"github.com/TencentBlueKing/bk-bscp/pkg/logs"
 	pbas "github.com/TencentBlueKing/bk-bscp/pkg/protocol/auth-server"
@@ -625,6 +626,11 @@ func (a *authorizer) IAMVerify(next http.Handler) http.Handler {
 }
 
 func (a *authorizer) iamRequestFilter(w http.ResponseWriter, req *http.Request, kit *kit.Kit) error {
+	cfg := cc.G()
+	if cfg.IAM.IsV4() {
+		return a.verifyIAMV4Callback(w, req, kit, cfg.FeatureFlags.EnableMultiTenantMode)
+	}
+
 	isAuthorized, err := a.checkRequestAuthorization(req)
 	if err != nil {
 		return errf.New(http.StatusInternalServerError, err.Error())
@@ -660,6 +666,45 @@ func (a *authorizer) iamRequestFilter(w http.ResponseWriter, req *http.Request, 
 	return nil
 }
 
+// verifyIAMV4Callback 只接受网关签名的应用身份，不回退到 Basic、Cookie 或开发模式。
+func (a *authorizer) verifyIAMV4Callback(w http.ResponseWriter, r *http.Request, k *kit.Kit, multiTenant bool) error {
+	if a.gwParser == nil {
+		return errors.New("iam callback gateway public key is unavailable")
+	}
+	k.Rid = getRid(r.Header)
+	r.Header.Set(constant.RidKey, k.Rid)
+	w.Header().Set(client.RequestIDHeader, k.Rid)
+
+	// 回调没有登录用户。禁止用外部传入的用户、应用或 gRPC 元数据覆盖已验证的身份。
+	appCode, err := a.gwParser.VerifiedAppCode(r.Header)
+	if err != nil {
+		return errors.New("invalid iam callback gateway JWT")
+	}
+	if !slices.Contains(model.CallbackAppCodes(), appCode) {
+		return errors.New("unauthorized iam callback application")
+	}
+	k.TenantID = constant.DefaultTenantID
+	if multiTenant {
+		ids := r.Header.Values(constant.BkTenantID)
+		if len(ids) != 1 || strings.TrimSpace(ids[0]) == "" || strings.Contains(ids[0], ",") {
+			return errors.New("iam callback requires one tenant ID")
+		}
+		k.TenantID = strings.TrimSpace(ids[0])
+	}
+	for name := range r.Header {
+		if strings.HasPrefix(strings.ToLower(name), "grpc-metadata-") {
+			r.Header.Del(name)
+		}
+	}
+	k.AppCode = appCode
+	k.User = "auth"
+	r.Header.Set(constant.AppCodeKey, k.AppCode)
+	r.Header.Set(constant.UserKey, k.User)
+	r.Header.Set(constant.BkTenantID, k.TenantID)
+	r.Header.Set(constant.LanguageKey, r.Header.Get("Blueking-Language"))
+	return nil
+}
+
 // getRid get request id from header. if rid is empty, generate a rid to return.
 func getRid(h http.Header) string {
 	if rid := h.Get(client.RequestIDHeader); len(rid) != 0 {
@@ -676,9 +721,7 @@ func getRid(h http.Header) string {
 func (a *authorizer) checkRequestAuthorization(req *http.Request) (bool, error) {
 	rid := req.Header.Get(client.RequestIDHeader)
 	name, pwd, ok := req.BasicAuth()
-	// 回调的 Basic 用户名 V3 是 iam、V4 是 bk_iam，两者都放行，
-	// 具体 token 归属哪个版本由 auth-server 的 IAMVerify 按运行时配置判定。
-	if !ok || (name != client.SystemIDIAM && name != clientv4.CallbackBasicUser) {
+	if !ok || name != client.SystemIDIAM {
 		logs.Errorf("request have no basic authorization, rid: %s", rid)
 		return false, nil
 	}

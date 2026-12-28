@@ -435,7 +435,7 @@ type IAMV4 struct {
 	AppCode string `yaml:"app_code"`
 	// AppSecret 调用网关的应用密钥，为空时回退到外层 IAM.AppSecret
 	AppSecret string `yaml:"app_secret"`
-	// CallbackHost 权限中心回调 BSCP 资源接口的地址前缀，必填
+	// CallbackHost BSCP 网关环境地址。留空或等于 esb.bscpHost 时由模型同步命令按网关配置生成。
 	CallbackHost string `yaml:"callback_host"`
 	// AuthCacheTTLSeconds 鉴权结果缓存的存活秒数，为零时取 defaultIAMV4AuthCacheTTLSeconds
 	AuthCacheTTLSeconds int `yaml:"auth_cache_ttl_seconds"`

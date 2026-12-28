@@ -48,11 +48,12 @@ var migrateInitApigatewayCmd = &cobra.Command{
 
 		logs.InitLogger(cc.ApiServer().Log.Logs())
 
-		if err := apigw.ReleaseSwagger(cc.ApiServer().Esb, cc.ApiServer().ApiGateway, "zh",
-			fmt.Sprintf("%s+%s", strings.TrimPrefix(version.GITTAG, "v"), time.Now().Format("20060102150405"))); err != nil {
+		iamV4 := cc.G().IAM.IsV4()
+		releaseVersion := fmt.Sprintf("%s+%s", strings.TrimPrefix(version.GITTAG, "v"), time.Now().Format("20060102150405"))
+		if err := apigw.ReleaseSwagger(cc.ApiServer().Esb, cc.ApiServer().ApiGateway, "zh", releaseVersion, iamV4); err != nil {
 			fmt.Println(err)
-			// MCP 同步失败需让迁移 Job 失败重试；其余失败沿用原有行为，不阻断发布
-			if errors.Is(err, apigw.ErrMcpSync) {
+			// V4 依赖网关发布和回调授权，失败时必须让迁移 Job 重试。
+			if iamV4 || errors.Is(err, apigw.ErrMcpSync) {
 				os.Exit(1)
 			}
 			return

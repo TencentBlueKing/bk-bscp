@@ -51,7 +51,7 @@ type AuthClient interface {
 	QuerySpaceByAppID(ctx context.Context, in *QuerySpaceByAppIDReq, opts ...grpc.CallOption) (*Space, error)
 	// 通过模板空间 ID 查询 Space 信息（同时校验模板空间属于指定业务）
 	QuerySpaceByTemplateSpaceID(ctx context.Context, in *QuerySpaceByTemplateSpaceIDReq, opts ...grpc.CallOption) (*Space, error)
-	// iam pull resource callback.
+	// 权限中心和审计中心拉取资源实例
 	PullResource(ctx context.Context, in *PullResourceReq, opts ...grpc.CallOption) (*structpb.Struct, error)
 	// 权限中心权限检测
 	CheckPermission(ctx context.Context, in *CheckPermissionReq, opts ...grpc.CallOption) (*CheckPermissionResp, error)
@@ -227,7 +227,7 @@ type AuthServer interface {
 	QuerySpaceByAppID(context.Context, *QuerySpaceByAppIDReq) (*Space, error)
 	// 通过模板空间 ID 查询 Space 信息（同时校验模板空间属于指定业务）
 	QuerySpaceByTemplateSpaceID(context.Context, *QuerySpaceByTemplateSpaceIDReq) (*Space, error)
-	// iam pull resource callback.
+	// 权限中心和审计中心拉取资源实例
 	PullResource(context.Context, *PullResourceReq) (*structpb.Struct, error)
 	// 权限中心权限检测
 	CheckPermission(context.Context, *CheckPermissionReq) (*CheckPermissionResp, error)

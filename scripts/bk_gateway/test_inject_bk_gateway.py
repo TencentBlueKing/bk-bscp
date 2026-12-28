@@ -192,6 +192,20 @@ class FilterOperationsTest(unittest.TestCase):
 
 class InjectExtensionsTest(unittest.TestCase):
 
+    def test_iam_callback_requires_explicit_grant_without_user(self):
+        path = "/api/v1/auth/iam/find/resource"
+        paths = build_paths([("post", path, "Auth_PullResource")])
+        inject_extensions(paths, set())
+        self.assertEqual(paths[path]["post"]["x-bk-apigateway-resource"], {
+            "isPublic": False,
+            "allowApplyPermission": False,
+            "authConfig": {
+                "appVerifiedRequired": True,
+                "userVerifiedRequired": False,
+                "resourcePermissionRequired": True,
+            },
+        })
+
     def test_mark_listed_resources_private(self):
         paths = build_paths([
             ("post", "/api/v1/config/biz_id/{bizId}/config_instances", "Config_ListConfigInstances"),
