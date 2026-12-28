@@ -67,6 +67,10 @@ func stripBrowserHeaders(h http.Header) {
 	for k := range h {
 		if strings.HasPrefix(k, "X-Bkapi-") && k != headerBkapiFileContentID {
 			h.Del(k)
+			continue
+		}
+		if strings.HasPrefix(k, "Grpc-Metadata-") {
+			h.Del(k)
 		}
 	}
 }

@@ -80,16 +80,18 @@ func TestProxyInjectsCredentialsAndStripsBrowserHeaders(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "bk_token", Value: "token"})
 	req.AddCookie(&http.Cookie{Name: "other", Value: "v"})
 	for k, v := range map[string]string{
-		"Origin":                   "https://evil",
-		"Authorization":            "Bearer x",
-		"X-Bkapi-Authorization":    `{"bk_app_code":"forged"}`,
-		"X-Bkapi-Jwt":              "forged",
-		"X-Bk-Tenant-Id":           "forged",
-		"X-Bscp-Operate-Way":       "WebUI",
-		"X-Bscp-App-Id":            "7",
-		"X-Bscp-Template-Space-Id": "8",
-		"X-Bkapi-File-Content-Id":  "sha",
-		"Accept-Language":          "en",
+		"Origin":                          "https://evil",
+		"Authorization":                   "Bearer x",
+		"X-Bkapi-Authorization":           `{"bk_app_code":"forged"}`,
+		"X-Bkapi-Jwt":                     "forged",
+		"X-Bk-Tenant-Id":                  "forged",
+		"X-Bscp-Operate-Way":              "WebUI",
+		"X-Bscp-App-Id":                   "7",
+		"X-Bscp-Template-Space-Id":        "8",
+		"X-Bkapi-File-Content-Id":         "sha",
+		"Accept-Language":                 "en",
+		"Grpc-Metadata-X-Bkapi-User-Name": "zhao.alpha",
+		"Grpc-Metadata-X-Bk-Tenant-Id":    "forged-tenant",
 	} {
 		req.Header.Set(k, v)
 	}
@@ -102,7 +104,8 @@ func TestProxyInjectsCredentialsAndStripsBrowserHeaders(t *testing.T) {
 	if got.URL.Path != "/prod/api/v1/config/biz/2/apps" || got.URL.RawQuery != "x=1" {
 		t.Fatalf("upstream url = %s", got.URL)
 	}
-	for _, k := range []string{"Cookie", "Origin", "Authorization", "X-Bkapi-Jwt", "X-Bk-Tenant-Id"} {
+	for _, k := range []string{"Cookie", "Origin", "Authorization", "X-Bkapi-Jwt", "X-Bk-Tenant-Id",
+		"Grpc-Metadata-X-Bkapi-User-Name", "Grpc-Metadata-X-Bk-Tenant-Id"} {
 		if v := got.Header.Get(k); v != "" {
 			t.Fatalf("header %s should be stripped, got %q", k, v)
 		}
