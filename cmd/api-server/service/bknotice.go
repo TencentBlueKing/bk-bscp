@@ -52,6 +52,6 @@ func (s *bkNoticeService) GetCurrentAnnouncements(w http.ResponseWriter, r *http
 	_ = render.Render(w, r, rest.OKRender(announcements))
 }
 
-func newBKNoticeService() (*bkNoticeService, error) {
-	return &bkNoticeService{client: bknotice.NewClient(cc.ApiServer())}, nil
+func newBKNoticeService() *bkNoticeService {
+	return &bkNoticeService{client: bknotice.NewClient(cc.ApiServer())}
 }
