@@ -172,9 +172,10 @@ type recordedRequest struct {
 }
 
 type fakeGateway struct {
-	mu       sync.Mutex
-	requests []recordedRequest
-	status   int
+	mu         sync.Mutex
+	requests   []recordedRequest
+	status     int
+	importDocs func(http.ResponseWriter)
 }
 
 func (f *fakeGateway) handler(w http.ResponseWriter, r *http.Request) {
@@ -196,6 +197,14 @@ func (f *fakeGateway) handler(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/api/v1/apis/bk-bscp/sync/" {
 		_, _ = w.Write([]byte(`{"data":{"id":1,"name":"bk-bscp"}}`))
+		return
+	}
+	if r.URL.Path == pathImportDocs {
+		if f.importDocs != nil {
+			f.importDocs(w)
+		} else {
+			_, _ = w.Write([]byte(`{"code":0,"message":"OK"}`))
+		}
 		return
 	}
 	if strings.HasSuffix(r.URL.Path, "/mcp-servers/") {

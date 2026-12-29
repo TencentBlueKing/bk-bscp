@@ -200,11 +200,18 @@ func (a *apiGw) ImportResourceDocsBySwagger(gwName string, req *ImportResourceDo
 	}
 	defer resp.Body.Close()
 
-	result := new(ImportResourceDocsBySwaggerResp)
-
-	// 将响应体解析为结构体
-	if err = json.NewDecoder(resp.Body).Decode(result); err != nil {
-		return nil, err
+	// 代理超时可能返回非 JSON 内容，先按 HTTP 状态判断能否重试。
+	result := &ImportResourceDocsBySwaggerResp{Code: -1}
+	decodeErr := json.NewDecoder(resp.Body).Decode(result)
+	switch resp.StatusCode {
+	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return nil, fmt.Errorf("%w: HTTP %s: %s", errTemporaryDocImport, resp.Status, result.Message)
+	}
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return nil, fmt.Errorf("import swagger docs returned HTTP %s: %s", resp.Status, result.Message)
+	}
+	if decodeErr != nil {
+		return nil, fmt.Errorf("decode swagger import response: %w", decodeErr)
 	}
 
 	return result, nil
@@ -414,7 +421,7 @@ func (a *apiGw) newRequest(method, url string, body []byte) (*http.Request, erro
 	var err error
 
 	if len(body) > 0 {
-		fmt.Printf("[apigw request] method=%s, url=%s, body=%s\n", method, url, string(body))
+		fmt.Printf("[apigw request] method=%s, url=%s, bytes=%d\n", method, url, len(body))
 		req, err = http.NewRequest(method, url, bytes.NewBuffer(body))
 	} else {
 		fmt.Printf("[apigw request] method=%s, url=%s, body=<empty>\n", method, url)
