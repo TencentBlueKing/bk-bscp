@@ -102,6 +102,34 @@ func TestReleaseSwagger(t *testing.T) {
 	}
 }
 
+func TestReleaseSwaggerAllowsRouteChange(t *testing.T) {
+	f := &fakeGateway{}
+	require.NoError(t, releaseSwaggerWith(t, f, cc.ApiGateway{AutoRegister: true}, false))
+
+	for _, r := range f.requests {
+		if r.path != pathSyncResources {
+			continue
+		}
+		var body map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(r.body, &body))
+		require.JSONEq(t, "true", string(body["allow_route_change"]))
+		require.JSONEq(t, "false", string(body["delete"]))
+		swagger, err := docs.Assets.ReadFile("swagger/bkapigw/swagger.json")
+		require.NoError(t, err)
+		var content string
+		require.NoError(t, json.Unmarshal(body["content"], &content))
+		require.Equal(t, string(swagger), content)
+		return
+	}
+	t.Fatal("missing resource sync request")
+}
+
+func TestSyncResourcesRejectsHTTPError(t *testing.T) {
+	gw, _ := newTestApiGw(t, &fakeGateway{status: http.StatusBadRequest})
+	_, err := gw.SyncResources("bk-bscp", &SyncResourcesReq{})
+	require.ErrorContains(t, err, "400")
+}
+
 func TestReleaseSwaggerMcpOnlyGatewayError(t *testing.T) {
 	f := &fakeGateway{status: http.StatusBadRequest}
 	err := releaseSwaggerWith(t, f, cc.ApiGateway{AutoRegisterMcp: true}, false)
