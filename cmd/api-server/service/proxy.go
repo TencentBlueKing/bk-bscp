@@ -81,10 +81,7 @@ func newProxy(dis serviced.Discover) (*proxy, error) {
 		return nil, err
 	}
 
-	bkNotice, err := newBKNoticeService()
-	if err != nil {
-		return nil, err
-	}
+	bkNotice := newBKNoticeService()
 
 	mc := initMetric()
 

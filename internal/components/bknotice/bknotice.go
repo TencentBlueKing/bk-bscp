@@ -15,14 +15,14 @@ package bknotice
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/go-resty/resty/v2"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/components"
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/constant"
-	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 )
 
 // apiURL 按通知中心网关规范拼接地址。host 配到环境根，例如
@@ -31,17 +31,26 @@ func apiURL(host, apiPath string) string {
 	return strings.TrimRight(strings.TrimSpace(host), "/") + "/apigw" + apiPath
 }
 
-type registerSystemResp struct {
-	Result  bool   `json:"result"`
-	Code    int    `json:"code"`
-	Message string `json:"message"`
+type Client struct {
+	host        string
+	appCode     string
+	authHeader  string
+	multiTenant bool
 }
 
-type getAnnouncementResp struct {
-	Result  bool           `json:"result"`
-	Code    int            `json:"code"`
-	Message string         `json:"message"`
-	Data    []Announcement `json:"data"`
+func NewClient(cfg cc.ApiServerSetting) *Client {
+	return &Client{
+		host:        cfg.BKNotice.Host,
+		appCode:     cfg.Esb.AppCode,
+		authHeader:  components.MakeBKAPIGWAuthHeader(cfg.Esb.AppCode, cfg.Esb.AppSecret),
+		multiTenant: cfg.FeatureFlags.EnableMultiTenantMode,
+	}
+}
+
+func (c *Client) request(ctx context.Context, tenantID string) *resty.Request {
+	return components.GetClient().R().SetContext(ctx).
+		SetHeader(constant.BkTenantID, tenantID).
+		SetHeader("X-Bkapi-Authorization", c.authHeader)
 }
 
 // Announcement 通知中心公告
@@ -62,57 +71,35 @@ type AnnouncementContent struct {
 }
 
 // RegisterSystem 注册系统到通知中心
-func RegisterSystem(ctx context.Context) error {
-	url := apiURL(cc.ApiServer().BKNotice.Host, "/v1/register/")
-
-	authHeader := fmt.Sprintf("{\"bk_app_code\": \"%s\", \"bk_app_secret\": \"%s\"}",
-		cc.ApiServer().Esb.AppCode, cc.ApiServer().Esb.AppSecret)
-	kit := kit.FromGrpcContext(ctx)
-	resp, err := components.GetClient().R().
-		SetContext(ctx).
-		SetHeader(constant.BkTenantID, kit.TenantID).
-		SetHeader("X-Bkapi-Authorization", authHeader).
-		Post(url)
-
+func (c *Client) RegisterSystem(ctx context.Context) error {
+	tenantID := constant.DefaultTenantID
+	if c.multiTenant {
+		tenantID = constant.SystemTenantID
+	}
+	resp, err := c.request(ctx, tenantID).Post(apiURL(c.host, "/v1/register/"))
 	if err != nil {
 		return err
 	}
-
-	resigerResp := &registerSystemResp{}
-	if err := json.Unmarshal(resp.Body(), resigerResp); err != nil {
-		return err
-	}
-
-	if resigerResp.Code != 0 {
-		return fmt.Errorf("register system to bknotice failed, code: %d, message: %s",
-			resigerResp.Code, resigerResp.Message)
-	}
-	return nil
+	return components.UnmarshalBKResult(resp, nil)
 }
 
 // GetCurrentAnnouncements 获取系统当前通知
-func GetCurrentAnnouncements(ctx context.Context, lang string) ([]Announcement, error) {
-	url := apiURL(cc.ApiServer().BKNotice.Host,
-		fmt.Sprintf("/v1/announcement/get_current_announcements/?platform=%s&language=%s",
-			cc.ApiServer().Esb.AppCode, lang))
-
-	authHeader := fmt.Sprintf("{\"bk_app_code\": \"%s\", \"bk_app_secret\": \"%s\"}",
-		cc.ApiServer().Esb.AppCode, cc.ApiServer().Esb.AppSecret)
-	kit := kit.FromGrpcContext(ctx)
-	resp, err := components.GetClient().R().
-		SetContext(ctx).
-		SetHeader(constant.BkTenantID, kit.TenantID).
-		SetHeader("X-Bkapi-Authorization", authHeader).
-		Get(url)
-
+func (c *Client) GetCurrentAnnouncements(ctx context.Context, tenantID, lang string) ([]Announcement, error) {
+	if !c.multiTenant {
+		tenantID = constant.DefaultTenantID
+	} else if strings.TrimSpace(tenantID) == "" {
+		return nil, fmt.Errorf("missing tenant ID for BKNotice announcements")
+	}
+	resp, err := c.request(ctx, tenantID).
+		SetQueryParam("platform", c.appCode).
+		SetQueryParam("language", lang).
+		Get(apiURL(c.host, "/v1/announcement/get_current_announcements/"))
 	if err != nil {
 		return nil, err
 	}
-
-	getAnnouncementResp := &getAnnouncementResp{}
-
-	if err := json.Unmarshal(resp.Body(), getAnnouncementResp); err != nil {
+	var announcements []Announcement
+	if err := components.UnmarshalBKResult(resp, &announcements); err != nil {
 		return nil, err
 	}
-	return getAnnouncementResp.Data, nil
+	return announcements, nil
 }

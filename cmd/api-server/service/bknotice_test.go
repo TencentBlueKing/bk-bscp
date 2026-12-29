@@ -13,118 +13,61 @@
 package service
 
 import (
-	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path"
 	"testing"
-	"text/template"
 
-	"github.com/TencentBlueKing/bk-bscp/cmd/api-server/options"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/TencentBlueKing/bk-bscp/internal/components/bknotice"
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
+	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/constant"
+	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 )
 
-// SysOpt is the system option
-var SysOpt *options.Option
-
-var configFileTmpl = `
-esb:
-  appCode: {{ .AppCode }}
-  appSecret: {{ .AppSecret }}
-bkNotice:
-  enable: true
-  host: {{ .BKNoticeHost }}
-repository:
-  # storageType: S3
-  storageType: BKREPO
-  bkRepo:
-    endpoints:
-      - http://example.bktencent.com
-    project: bscp
-    username: example
-    password: example
-  s3:
-    endpoint: ""
-    accessKeyID: ""
-    secretAccessKey: ""
-    useSSL: true
-    bucketName: bscp-example
-`
-
-type MockHttpClient struct {
-	DoFunc func(req *http.Request) (*http.Response, error)
-}
-
-func (m *MockHttpClient) Do(req *http.Request) (*http.Response, error) {
-	return m.DoFunc(req)
-}
-
 func TestGetCurrentAnnouncements(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		status     int
+		body       string
+		wantStatus int
+	}{
+		{"success", http.StatusOK, `{"code":0,"data":[{"id":42,"title":"示例公告"}]}`, http.StatusOK},
+		{"forbidden", http.StatusForbidden, `{"code":1640302,"data":null}`, http.StatusBadGateway},
+		{"business error", http.StatusOK, `{"code":1,"message":"upstream error"}`, http.StatusBadGateway},
+		{"invalid response", http.StatusOK, `not json`, http.StatusBadGateway},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, http.MethodGet, r.Method)
+				assert.Equal(t, "/apigw/v1/announcement/get_current_announcements/", r.URL.Path)
+				assert.Equal(t, "tenant-a", r.Header.Get(constant.BkTenantID))
+				assert.Equal(t, "bk_bscp", r.URL.Query().Get("platform"))
+				assert.Equal(t, "zh-cn", r.URL.Query().Get("language"))
+				w.WriteHeader(tc.status)
+				fmt.Fprint(w, tc.body)
+			}))
+			defer server.Close()
+			svc := bkNoticeService{client: bknotice.NewClient(cc.ApiServerSetting{
+				BKNotice:     cc.BKNotice{Host: server.URL},
+				Esb:          cc.Esb{AppCode: "bk_bscp"},
+				FeatureFlags: cc.FeatureFlags{EnableMultiTenantMode: true},
+			})}
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/announcements", nil)
+			req.Header.Set(constant.BkTenantID, "tenant-b")
+			ctx := kit.WithKit(req.Context(), &kit.Kit{TenantID: "tenant-a", Lang: "zh-cn"})
+			recorder := httptest.NewRecorder()
+			svc.GetCurrentAnnouncements(recorder, req.WithContext(ctx))
 
-	tempDir := os.TempDir()
-	SysOpt.Sys.ConfigFiles = []string{path.Join(tempDir, "cc.yaml")}
-	file, err := os.OpenFile(path.Join(tempDir, "cc.yaml"), os.O_RDWR|os.O_CREATE, 0755)
-	if err != nil {
-		t.Errorf("open file failed, err: %s", err.Error())
+			require.Equal(t, tc.wantStatus, recorder.Code)
+			if tc.wantStatus == http.StatusOK {
+				require.Contains(t, recorder.Body.String(), `"title":"示例公告"`)
+			} else {
+				require.Contains(t, recorder.Body.String(), `"code":"BAD_GATEWAY"`)
+				require.NotContains(t, recorder.Body.String(), "upstream error")
+			}
+		})
 	}
-	defer file.Close()
-	tpl, err := template.New("cc.yaml").Parse(configFileTmpl)
-	if err != nil {
-		t.Errorf("parse template failed, err: %s", err.Error())
-	}
-	if e := tpl.Execute(file, map[string]string{
-		"AppCode":      os.Getenv("APP_CODE"),
-		"AppSecret":    os.Getenv("APP_SECRET"),
-		"BKNoticeHost": os.Getenv("BK_NOTICE_HOST"),
-	}); e != nil {
-		t.Errorf("execute template failed, err: %s", e.Error())
-	}
-
-	if e := cc.LoadSettings(SysOpt.Sys); e != nil {
-		t.Errorf("load settings from config files failed, err: %s", e.Error())
-	}
-
-	service, err := newBKNoticeService()
-	if err != nil {
-		t.Errorf("newBKNoticeService failed: %v", err)
-	}
-
-	recorder := httptest.NewRecorder()
-	// Mock 一个http请求
-	request, _ := http.NewRequest("GET", "/", nil)
-
-	// 调用API
-	service.GetCurrentAnnouncements(recorder, request)
-
-	// 检查状态码
-	if status := recorder.Code; status != http.StatusOK {
-		t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusOK)
-	}
-
-	// 检查响应体
-	type expectedResp struct {
-		Result bool        `json:"result"`
-		Code   int         `json:"code"`
-		Data   interface{} `json:"data"`
-	}
-	expected := &expectedResp{}
-	if err := json.Unmarshal(recorder.Body.Bytes(), expected); err != nil {
-		t.Errorf("handler returned response failed: %v", err)
-	}
-
-	if expected.Code != 0 {
-		t.Errorf("handler returned response failed, code: %v", expected.Code)
-	}
-
-	if !expected.Result {
-		t.Errorf("handler returned response failed, result: %v", expected.Result)
-	}
-}
-
-func init() {
-
-	SysOpt = options.InitOptions()
-
-	cc.InitService(cc.APIServerName)
 }

@@ -90,8 +90,8 @@ func (as *apiServer) prepare(opt *options.Option) error {
 	logs.Infof("create discovery success.")
 
 	// register system to bknotice service
-	if cc.ApiServer().BKNotice.Enable {
-		if err := bknotice.RegisterSystem(context.TODO()); err != nil {
+	if cfg := cc.ApiServer(); cfg.BKNotice.Enable {
+		if err := bknotice.NewClient(cfg).RegisterSystem(context.Background()); err != nil {
 			logs.Errorf("register system to bknotice failed, err: %v", err)
 		}
 	}

@@ -340,6 +340,7 @@ func (p *proxy) routers() http.Handler {
 
 	// 获取通知中心通知列表
 	r.Route("/api/v1/announcements", func(r chi.Router) {
+		r.Use(p.authorizer.UnifiedAuthentication)
 		r.Get("/", p.bkNotice.GetCurrentAnnouncements)
 	})
 
