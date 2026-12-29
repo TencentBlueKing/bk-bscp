@@ -172,6 +172,9 @@ func (a *apiGw) SyncResources(gwName string, req *SyncResourcesReq) (*SyncResour
 	if err = json.NewDecoder(resp.Body).Decode(result); err != nil {
 		return nil, err
 	}
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return nil, fmt.Errorf("sync resources returned HTTP %s: %s", resp.Status, result.Message)
+	}
 
 	return result, nil
 }
@@ -512,8 +515,9 @@ type TransformHeaders struct {
 
 // SyncResourcesReq 输入参数
 type SyncResourcesReq struct {
-	Content string `json:"content"`
-	Delete  bool   `json:"delete"`
+	Content          string `json:"content"`
+	Delete           bool   `json:"delete"`
+	AllowRouteChange bool   `json:"allow_route_change,omitempty"`
 }
 
 // SyncStageResp 输出参数

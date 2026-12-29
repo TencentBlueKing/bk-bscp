@@ -112,9 +112,11 @@ func releaseResources(gw ApiGw, esbOpt cc.Esb, apiGwOpt cc.ApiGateway, language,
 			return fmt.Errorf("read swagger file %s failed, err: %s", file, errF.Error())
 		}
 
+		// 路由变更时按同名 operationId 原地更新，保留网关资源 ID 和已有授权。
 		syncResourcesResp, errS := gw.SyncResources(syncApiResp.Data.Name, &SyncResourcesReq{
-			Content: string(data),
-			Delete:  false,
+			Content:          string(data),
+			Delete:           false,
+			AllowRouteChange: true,
 		})
 		if errS != nil {
 			return fmt.Errorf("sync resource from %s failed, err: %s", file, errS.Error())
