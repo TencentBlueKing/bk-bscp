@@ -2,6 +2,7 @@
 # 新增资源默认应带项目/环境维度；只有业务级接口（如进程配置）和 bscp UI 需要的平台接口可以加入本名单，
 # UI 专用的资源同时加入 private_resources.txt。资源在网关下线后，从名单中删除对应的名字。
 Auth_CheckPermission
+Auth_PullResource
 Config_AddTmplsToTmplSets
 Config_ApprovalCallback
 Config_Approve

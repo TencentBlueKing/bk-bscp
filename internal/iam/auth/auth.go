@@ -268,7 +268,7 @@ type authorizer struct {
 	// authClient auth server's client api
 	authClient      pbas.AuthClient
 	authLoginClient bkpaas.AuthLoginClient
-	gwParser        gwparser.Parser
+	gwParser        *gwparser.JWTParser
 	spaceMgr        *space.Manager
 	isDevMode       func() bool
 }

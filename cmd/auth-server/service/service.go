@@ -76,7 +76,7 @@ type Service struct {
 	// disableWriteOpt defines which biz's write operation needs to be disabled
 	disableWriteOpt *options.DisableWriteOption
 	iamSettings     cc.IAM
-	// iamTokens 按租户缓存系统 token，用于校验资源回调
+	// iamTokens 按租户缓存 V3 系统 token，用于校验 V3 资源回调
 	iamTokens *systemTokenCache
 	// iam logic module.
 	iam *iam.IAM
@@ -800,12 +800,14 @@ func (s *Service) QuerySpaceByTemplateSpaceID(ctx context.Context, req *pbas.Que
 	}, nil
 }
 
-// IAMVerify implements pbas.AuthServer. 校验资源回调请求携带的 token。
-// V3 与 V4 的系统 token 来自不同接口，按运行时配置取用对应的那个。
+// IAMVerify 仅校验 V3 的回调凭据。V4 禁用共享 token，包括旧版 API Server 发起的请求。
 func (s *Service) IAMVerify(ctx context.Context, req *pbas.IAMVerifyReq) (*pbas.IAMVerifyResp, error) {
+	if s.iamSettings.IsV4() {
+		return &pbas.IAMVerifyResp{IsAuthorized: false}, nil
+	}
 	kt := kit.FromGrpcContext(ctx)
 	ok, err := s.iamTokens.verify(kt.TenantID, req.GetToken(), func() (string, error) {
-		return s.getSystemToken(kt)
+		return s.gateway.iamSys.GetSystemToken(kt.Ctx)
 	})
 	if err != nil {
 		logs.Errorf("check request authorization get system token failed, tenant: %s, error: %s, rid: %s",
@@ -875,17 +877,4 @@ func (s *Service) VerifyProject(ctx context.Context, req *pbas.VerifyProjectReq)
 	}
 
 	return &pbas.VerifyProjectResp{Exists: true}, nil
-}
-
-// getSystemToken 取当前启用版本的系统 token。
-func (s *Service) getSystemToken(kt *kit.Kit) (string, error) {
-	if !s.iamSettings.IsV4() {
-		return s.gateway.iamSys.GetSystemToken(kt.Ctx)
-	}
-
-	if s.client.iamV4 == nil {
-		return "", errors.New("iam v4 gateway client is not initialized")
-	}
-
-	return s.client.iamV4.GetSystemAuthToken(kt)
 }

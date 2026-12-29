@@ -41,6 +41,48 @@
         }
       }
     },
+    "/api/v1/auth/iam/find/resource": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "权限中心和审计中心拉取资源实例",
+        "operationId": "Auth_PullResource",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/pbasPullResourceReq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "x-bk-apigateway-resource": {
+          "isPublic": false,
+          "allowApplyPermission": false,
+          "authConfig": {
+            "appVerifiedRequired": true,
+            "userVerifiedRequired": false,
+            "resourcePermissionRequired": true
+          }
+        }
+      }
+    },
     "/api/v1/auth/iam/permission/check": {
       "post": {
         "tags": [
@@ -34423,6 +34465,52 @@
         },
         "useEsb": {
           "type": "boolean"
+        }
+      }
+    },
+    "pbasPage": {
+      "type": "object",
+      "title": "Page 承载资源回调的分页参数。\nlimit/offset 是 IAM V3 的形态；page/page_size 是 V4 的形态，页码从 1 开始。\n两版并存于同一 message，由各自的回调实现取用对应字段。",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "offset": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "page": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "pageSize": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "pbasPullResourceReq": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "object"
+        },
+        "method": {
+          "type": "string"
+        },
+        "page": {
+          "$ref": "#/definitions/pbasPage"
+        },
+        "requires": {
+          "type": "array",
+          "title": "requires 是 IAM V4 的字段，声明 fetch_instance_info 需要返回哪些实例属性。\n它在请求体顶层而不在 filter 内，V3 不使用该字段。",
+          "items": {
+            "type": "string"
+          }
+        },
+        "type": {
+          "type": "string"
         }
       }
     },

@@ -68,15 +68,15 @@ func (p *defaultParser) Fingerprint() string {
 	return ""
 }
 
-// jwtParser used to parse requests from blueking api-gateway.
-type jwtParser struct {
+// JWTParser used to parse requests from blueking api-gateway.
+type JWTParser struct {
 	// PublicKey used to parse jwt token from blueking api-gateway http request.
 	publicKey    string
 	publicKeyObj *rsa.PublicKey
 }
 
 // NewJWTParser init JWT Parser
-func NewJWTParser(pubKey string) (Parser, error) {
+func NewJWTParser(pubKey string) (*JWTParser, error) {
 	if pubKey == "" {
 		return nil, errors.New("pubkey is required")
 	}
@@ -86,7 +86,7 @@ func NewJWTParser(pubKey string) (Parser, error) {
 		return nil, errors.Wrapf(err, "parse pubkey: %s", pubKey)
 	}
 
-	parser := &jwtParser{
+	parser := &JWTParser{
 		publicKey:    pubKey,
 		publicKeyObj: pubKeyObj,
 	}
@@ -94,7 +94,7 @@ func NewJWTParser(pubKey string) (Parser, error) {
 }
 
 // Fingerprint golang 指纹实现 https://github.com/golang/go/issues/12292
-func (p *jwtParser) Fingerprint() string {
+func (p *JWTParser) Fingerprint() string {
 	hash := md5.Sum([]byte(strings.TrimSpace(p.publicKey))) //nolint
 	out := ""
 	for i := 0; i < 16; i++ {
@@ -107,7 +107,7 @@ func (p *jwtParser) Fingerprint() string {
 }
 
 // Parse api-gateway request header to context kit and validate.
-func (p *jwtParser) Parse(ctx context.Context, header http.Header, validateUser bool) (*kit.Kit, error) {
+func (p *JWTParser) Parse(ctx context.Context, header http.Header, validateUser bool) (*kit.Kit, error) {
 	jwtToken := header.Get(constant.BKGWJWTTokenKey)
 	if len(jwtToken) == 0 {
 		return nil, errors.Errorf("jwt token header %s is required", constant.BKGWJWTTokenKey)
@@ -115,11 +115,11 @@ func (p *jwtParser) Parse(ctx context.Context, header http.Header, validateUser 
 
 	token, err := p.parseToken(jwtToken)
 	if err != nil {
-		return nil, errors.Wrapf(err, "parse jwt token %s", jwtToken)
+		return nil, errors.Wrap(err, "parse jwt token")
 	}
 
 	if err := token.validate(); err != nil {
-		return nil, errors.Wrapf(err, "validate jwt token %s", jwtToken)
+		return nil, errors.Wrap(err, "validate jwt token")
 	}
 
 	username := token.User.UserName
@@ -139,6 +139,23 @@ func (p *jwtParser) Parse(ctx context.Context, header http.Header, validateUser 
 	}
 
 	return kt, nil
+}
+
+// VerifiedAppCode 只读取网关签名的应用身份。应用回调不要求 user 声明，也不采用外部身份头。
+func (p *JWTParser) VerifiedAppCode(header http.Header) (string, error) {
+	values := header.Values(constant.BKGWJWTTokenKey)
+	if len(values) != 1 || values[0] == "" {
+		return "", errors.New("a single gateway JWT is required")
+	}
+	token, err := p.parseToken(values[0])
+	if err != nil {
+		return "", errors.Wrap(err, "parse gateway JWT")
+	}
+	// parseToken 已校验过期时间，此处还要拒绝未设置过期时间的凭据。
+	if token.ExpiresAt == nil || token.App == nil || !token.App.Verified || token.App.AppCode == "" {
+		return "", errors.New("gateway JWT requires expiration and a verified app")
+	}
+	return token.App.AppCode, nil
 }
 
 // app blueking application info.
@@ -198,7 +215,7 @@ func (c *claims) validate() error {
 }
 
 // parseToken parse token by jwt token and secret.
-func (p *jwtParser) parseToken(token string) (*claims, error) {
+func (p *JWTParser) parseToken(token string) (*claims, error) {
 	tokenClaims, err := jwt.ParseWithClaims(token, &claims{}, func(token *jwt.Token) (interface{}, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodRSA); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])

@@ -17,6 +17,8 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
+
+	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 )
 
 // 租户 ID 必须落在 kit 上，客户端只从 kit 取值填充 X-Bk-Tenant-Id。
@@ -39,5 +41,40 @@ func TestModelCommandsRegisterTenantFlag(t *testing.T) {
 		flag := sub.Flags().Lookup("tenant-id")
 		require.NotNilf(t, flag, "command %q should register --tenant-id", sub.Use)
 		require.Emptyf(t, flag.DefValue, "command %q should leave --tenant-id empty by default", sub.Use)
+	}
+}
+
+func TestIAMV4CallbackHost(t *testing.T) {
+	const backend = "https://bscp-api.example.com"
+	const management = "https://bkapi.example.com/api/bk-apigateway/prod/"
+	for _, tc := range []struct {
+		name, configured, management, want string
+	}{
+		{"old chart", backend + "/", management, "https://bkapi.example.com/api/bk-bscp/test"},
+		{"empty", "", management, "https://bkapi.example.com/api/bk-bscp/test"},
+		{"domain gateway", "", "https://bk-apigateway.apigw.example.com/prod", "https://bk-bscp.apigw.example.com/test"},
+		{"explicit", "https://bk-bscp.custom.example.com/test/", management, "https://bk-bscp.custom.example.com/test"},
+		{"explicit path", "https://custom.example.com/api/bk-bscp/test/", "", "https://custom.example.com/api/bk-bscp/test"},
+		{"wrong gateway", "https://bkapi.example.com/api/bkiam/test", management, ""},
+		{"wrong stage", "https://bk-bscp.example.com/prod", management, ""},
+		{"no gateway", backend, "", ""},
+		{"unknown format", backend, "https://admin.example.com/", ""},
+		{"direct", "https://other-api.example.com", management, ""},
+		{"query", "https://gw.example.com/test?x=y", management, ""},
+		{"relative", "/test", management, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := iamV4CallbackHost(tc.configured, backend, cc.ApiGateway{
+				Name: "bk-bscp", Env: "test", Host: tc.management,
+			})
+			if tc.want == "" {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+			spec := buildSystemSpec(cc.IAMV4{CallbackHost: got})
+			require.Equal(t, tc.want+"/api/v1/auth/iam/find/resource", spec.CallbackURL)
+		})
 	}
 }

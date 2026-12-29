@@ -2,18 +2,18 @@
 
 ## 适用范围
 
-本文只列 BSCP 主动调用 `bkiam` 网关的接口，即需要在蓝鲸 API 网关为 BSCP 应用申请权限的那部分。
+本文列出 BSCP 主动调用 `bkiam` 需要申请的权限，以及权限中心和审计中心反向调用 BSCP 的授权方式。
 
-- 调用方均为 `auth-server`：常驻服务用 4 个接口，`migrate` 子命令用 19 个模型管理接口，共 **23 个**。
-- 常驻服务的那 4 个接口仅在配置 `iam.version: v4` 时生效，v3 模式下网关客户端为 nil，不会产生任何调用。
+- 调用方均为 `auth-server`：常驻服务用 3 个接口，`migrate` 子命令用 19 个模型管理接口，共 **22 个**。
+- 常驻服务的 3 个接口仅在配置 `iam.version: v4` 时生效，v3 模式下网关客户端为 nil，不会产生任何调用。
 - `migrate` 的四个 `*-iam-v4` 子命令与版本开关无关：它们只校验 `iam.v4` 配置是否齐全，从不读 `iam.version`。因此「仍运行 v3、但已预置 V4 配置以便切换前先注册模型」这一常规切换路径下，这 19 个接口照样会被真实调用，网关权限必须在此之前就申请到位。
-- 权限中心回调 BSCP 拉取资源实例是反向调用（IAM → BSCP），不需要申请网关权限，因此不在本文范围内。
+- 反向调用使用 BSCP 网关上的独立资源授权，见第五节。
 
 调用凭证取 `iam.v4.app_code` / `iam.v4.app_secret`，未单独配置时回退到外层 `iam.appCode` / `iam.appSecret`。除网关权限外，权限中心侧接入系统的 `clients` 白名单必须包含该 `app_code`，否则即使网关放行，IAM 应用层仍会拒绝。
 
 下文的「网关接口名」即 `bkiam` 网关上的资源名，申请权限时按此名称勾选。
 
-## 一、运行时接口（4 个）
+## 一、运行时接口（3 个）
 
 `auth-server` 常驻进程调用，任一接口无权限都会导致对应功能不可用。
 
@@ -22,7 +22,6 @@
 | 批量鉴权 | `direct_auth_by_resources` | `POST /api/v1/open/rbac/authorization/systems/{system_id}/auth-by-resources/` | `pkg/iam/v4/auth/auth.go` |
 | 生成权限申请链接 | `generate_perm_apply_url` | `POST /api/v1/open/application/permission-apply-urls/` | `cmd/auth-server/service/auth/auth.go` |
 | 授予角色权限（创建者授权） | `add_authorization` | `POST /api/v1/open/rbac/mgmt/systems/{system_id}/authorizations/` | `cmd/auth-server/service/auth/auth.go` |
-| 获取系统 Auth Token | `retrieve_system_auth_token` | `GET /api/v1/open/rbac/model/systems/{system_id}/auth-token/` | `cmd/auth-server/service/service.go` |
 
 ### 1. 批量鉴权 `direct_auth_by_resources`
 
@@ -43,10 +42,6 @@ BSCP 唯一的鉴权入口，所有权限判定都汇聚到这里。请求前先
 一次创建会按授权维度发送多条授权记录，不能合并：一次 `add_authorization` 只授予 `related_resource_type_id` 指定的单一授权维度，若只授 `app` 维度，角色内按 `biz` 维度授权的 `find_business_resource` 不会生效；BSCP 每个业务接口都有业务访问前置校验，该操作缺失时创建者对自己新建的服务也会被全部拒绝。服务创建后授的是 `app_operator`，该角色还含 `project_view`（项目维度）与 `environment_view`（环境维度）——配置项、KV、版本、上线要求业务访问、项目查看、环境查看与服务动作四项同时通过——因此创建者还会按服务所属的项目、环境各授一次；调用方未声明这两级归属时跳过，不做猜测授权。
 
 与之配对的 `revoke_authorization`（撤销授权）和 `list_authorization_subject`（查询已授权用户）目前没有调用，暂不需要申请；这意味着创建者授权只能靠 365 天过期自然失效，没有主动回收路径。
-
-### 4. 获取系统 Auth Token `retrieve_system_auth_token`
-
-这个接口不用于调用 IAM，而是反向服务于回调认证：权限中心回调 BSCP 时携带 `Authorization: Basic base64(bk_iam:{token})`，`IAMVerify` 用取回的 token 做比对，结果缓存 1 分钟。无权限时权限中心拉取不到业务与服务实例，授权页面上无法选择资源。
 
 ## 二、模型同步接口（19 个）
 
@@ -106,7 +101,7 @@ BSCP 唯一的鉴权入口，所有权限判定都汇聚到这里。请求前先
 
 `init-iam-v4` 不调用这两个接口：BSCP 的角色按业务、项目、环境、服务分维度授权，分层展示无法满足"同一资源树展示层级一致"的约束，因此交给权限中心按默认值展示，线上已有的配置保持不变（接口不允许清空）。客户端仍保留封装，需要人工调整时可单独调用。
 
-## 三、申请清单（21 个必需 + 2 个可选接口名）
+## 三、申请清单（20 个必需 + 2 个可选接口名）
 
 运行时必备：
 
@@ -114,7 +109,6 @@ BSCP 唯一的鉴权入口，所有权限判定都汇聚到这里。请求前先
 direct_auth_by_resources
 generate_perm_apply_url
 add_authorization
-retrieve_system_auth_token
 ```
 
 模型同步（`migrate` 命令）：
@@ -146,7 +140,7 @@ list_role_display_resource_types
 update_role_display_resource_types
 ```
 
-若只申请运行时权限、暂不做模型同步，前 4 个为最小集合；但系统与模型未注册时鉴权无从生效，首次接入必须先具备模型同步权限。
+若只申请运行时权限、暂不做模型同步，前 3 个为最小集合；但系统与模型未注册时鉴权无从生效，首次接入必须先具备模型同步权限。
 
 以下接口在 `bkiam` 网关上存在、BSCP 也已封装，但没有生产调用点，本次无需申请：`direct_auth`、`direct_auth_by_actions`、`revoke_authorization`、`list_authorization_subject`。
 
@@ -161,3 +155,18 @@ update_role_display_resource_types
 多租户环境下 `X-Bk-Tenant-Id` 不是可选的：应用为 `tenant_mode=global` 时，网关要求该头必须存在且非空，否则返回 `1640302 Cross tenant forbidden`。运行时的租户 ID 来自请求上下文，而 `migrate` 命令没有请求上下文：未传 `--tenant-id` 时按租户模式选择，开启多租户（`featureFlags.enableTenantMode`）用运营租户 `system`，否则用 `default`。权限模型属于平台而非业务租户，这条规则与 IAM 版本无关，V3 的 `init-iam` 同样适用。多租户 IAM 不认 `default`，误用会返回 `Invalid tenant ID default`。
 
 响应处理上有两点需要留意：成功状态码不止 200，创建类返回 201、全量更新与删除类返回 204 且无响应体；错误分网关层与应用层两套体系，前者 `code` 是整数（形如 1640001）、后者是字符串枚举，排障时以响应中的 `request_id` 为准。
+
+## 五、IAM V4 资源回调
+
+1. 在 `iam.version: v4` 且 `apiGateway.autoRegister: true` 时，`api-server migrate init-apigateway` 发布
+   `POST /api/v1/auth/iam/find/resource`，按资源分别向 `bk_iam_v4` 和 `bk_audit` 授予 `Auth_PullResource`。
+   关闭自动注册的环境须在 BSCP 网关手工导入和授权。只同步 MCP 不会执行回调授权。
+2. 网关资源关闭公开展示、自助申请和用户认证，开启应用认证与资源权限校验。确认网关转发带有过期时间的
+   `X-Bkapi-JWT`，BSCP 已取得该网关公钥。多租户还须传递当前资源所属租户的 `X-Bk-Tenant-Id`。
+   V4 不再使用共享 Token，V3 仍沿用 Basic 认证。
+3. 网关发布并授权成功后执行 `auth-server migrate init-iam-v4`。将 Helm 的 `config.iam.v4.callback_host`
+   配成 BSCP 网关环境地址，例如 `https://bkapi.example.com/api/bk-bscp/prod` 或
+   `https://bk-bscp.apigw.example.com/prod`，不附加回调路径。配置留空或与 `esb.bscpHost` 相同时，
+   同步命令从 `apiGateway.host` 的标准管理网关地址、`apiGateway.name` 和 `apiGateway.env` 生成该地址。
+   无法识别时同步会报错。使用 `diff-iam-v4` 确认登记的地址与期望一致。
+4. 在权限中心验证资源选择、搜索和详情回查，在审计中心验证资产拉取。多租户环境要分别核对不同租户的结果。

@@ -13,6 +13,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -20,6 +21,9 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
+	pbas "github.com/TencentBlueKing/bk-bscp/pkg/protocol/auth-server"
 )
 
 // fakeTokenSource 模拟权限中心按租户发放的系统 token，并记录拉取次数。
@@ -149,4 +153,11 @@ func TestSystemTokenCacheConcurrent(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
+}
+
+func TestIAMV4RejectsLegacyTokenBeforeLookup(t *testing.T) {
+	s := &Service{iamSettings: cc.IAM{Version: cc.IAMVersionV4}}
+	resp, err := s.IAMVerify(context.Background(), &pbas.IAMVerifyReq{Token: "legacy"})
+	require.NoError(t, err)
+	require.False(t, resp.GetIsAuthorized())
 }

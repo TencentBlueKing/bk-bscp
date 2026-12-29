@@ -13,6 +13,7 @@
 | Method  | URI     | Name   | Summary |
 |---------|---------|--------|---------|
 | POST | /api/v1/auth/iam/permission/check | [Auth_CheckPermission](#auth-check-permission) | 权限中心权限检测 |
+| POST | /api/v1/auth/iam/find/resource | [Auth_PullResource](#auth-pull-resource) | 权限中心和审计中心拉取资源实例 |
 | GET | /api/v1/auth/user/spaces | [list_user_spaces](#list-user-spaces) |  |
 
 ### config
@@ -541,6 +542,55 @@ Content-Type: application/json
       "projectId": 0
     }
   ]
+}
+```
+
+#### 输出示例
+
+```json
+{}
+```
+
+### <span id="auth-pull-resource"></span> 权限中心和审计中心拉取资源实例 (*Auth_PullResource*)
+
+```
+POST /api/v1/auth/iam/find/resource
+```
+
+#### 输入参数
+
+| 参数名称 | 类型 | 是否必填 | 描述 |
+|------|--------|------|---------|
+| filter | [interface{}](#interface) |  |  |
+| method | string |  |  |
+| page | [PbasPage](#pbas-page) |  |  |
+| requires | []string |  |  |
+| type | string |  |  |
+
+#### 输出参数
+
+| 参数名称 | 类型 | 描述 |
+|------|--------|---------|
+
+#### 输入示例
+
+```bash
+POST /api/v1/auth/iam/find/resource HTTP/1.1
+Content-Type: application/json
+
+{
+  "filter": {},
+  "method": "",
+  "page": {
+    "limit": 0,
+    "offset": 0,
+    "page": 0,
+    "pageSize": 0
+  },
+  "requires": [
+    {}
+  ],
+  "type": ""
 }
 ```
 
@@ -23460,6 +23510,43 @@ Content-Type: application/json
 | innerHost | string| `string` |  | |  |  |
 | provider | string| `string` |  | |  |  |
 | useEsb | boolean| `bool` |  | |  |  |
+
+
+
+### <span id="pbas-page"></span> pbasPage
+
+
+
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| limit | int64 (formatted integer)| `int64` |  | |  |  |
+| offset | int64 (formatted integer)| `int64` |  | |  |  |
+| page | int64 (formatted integer)| `int64` |  | |  |  |
+| pageSize | int64 (formatted integer)| `int64` |  | |  |  |
+
+
+
+### <span id="pbas-pull-resource-req"></span> pbasPullResourceReq
+
+
+
+
+
+
+**Properties**
+
+| Name | Type | Go type | Required | Default | Description | Example |
+|------|------|---------|:--------:| ------- |-------------|---------|
+| filter | [interface{}](#interface)| `interface{}` |  | |  |  |
+| method | string| `string` |  | |  |  |
+| page | [PbasPage](#pbas-page)| `PbasPage` |  | |  |  |
+| requires | []string| `[]string` |  | |  |  |
+| type | string| `string` |  | |  |  |
 
 
 
