@@ -13,13 +13,29 @@
 package grpcgw
 
 import (
+	"net/textproto"
+	"strings"
+
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
+// IncomingHeaderMatcher 丢弃客户端传入的 Grpc-Metadata-* 头。
+// 内部身份由登录后的 kitMetadataHandler 写入，不接受调用方通过该前缀注入。
+func IncomingHeaderMatcher(key string) (string, bool) {
+	canonical := textproto.CanonicalMIMEHeaderKey(key)
+	if strings.HasPrefix(canonical, runtime.MetadataHeaderPrefix) {
+		return "", false
+	}
+	return runtime.DefaultHeaderMatcher(key)
+}
+
 var (
 	// MetadataOpt 自定义鉴权头部
 	MetadataOpt = runtime.WithMetadata(kitMetadataHandler)
+
+	// IncomingHeaderMatcherOpt 禁止把客户端 Grpc-Metadata-* 转成内部 metadata
+	IncomingHeaderMatcherOpt = runtime.WithIncomingHeaderMatcher(IncomingHeaderMatcher)
 
 	// BKJSONMarshalerOpt 自定义返回结构
 	BKJSONMarshalerOpt = runtime.WithMarshalerOption(runtime.MIMEWildcard, &bkJSONResponse{

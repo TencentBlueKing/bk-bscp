@@ -26,6 +26,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 
+	"github.com/TencentBlueKing/bk-bscp/internal/runtime/grpcgw"
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/errf"
 	"github.com/TencentBlueKing/bk-bscp/pkg/logs"
@@ -84,7 +85,7 @@ func newGrpcMux() *runtime.ServeMux {
 		if key == "Authorization" {
 			return key, true
 		}
-		return runtime.DefaultHeaderMatcher(key)
+		return grpcgw.IncomingHeaderMatcher(key)
 	}), errorHandler)
 }
 

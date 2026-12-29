@@ -115,5 +115,5 @@ func newConfigServerMux() (*runtime.ServeMux, error) {
 
 // newGrpcMux new grpc mux that has some processing of built-in http request to grpc request.
 func newGrpcMux() *runtime.ServeMux {
-	return runtime.NewServeMux(grpcgw.MetadataOpt, grpcgw.JsonMarshalerOpt)
+	return runtime.NewServeMux(grpcgw.IncomingHeaderMatcherOpt, grpcgw.MetadataOpt, grpcgw.JsonMarshalerOpt)
 }
