@@ -136,8 +136,11 @@ func TestIAMV4GatewayCallback(t *testing.T) {
 	audit := sign("bk_audit", true, time.Minute)
 	for _, tc := range []struct {
 		name, token, tenant, wantApp string
-		single, noKey                bool
+		single, noKey, appOnly       bool
 	}{
+		{name: "IAM app only", token: iam, tenant: "t1", appOnly: true, wantApp: "bk_iam_v4"},
+		{name: "IAM app only single tenant", token: iam, single: true, appOnly: true, wantApp: "bk_iam_v4"},
+		{name: "audit app only", token: audit, tenant: "t2", appOnly: true, wantApp: "bk_audit"},
 		{name: "IAM", token: iam, tenant: "t1", wantApp: "bk_iam_v4"},
 		{name: "audit", token: audit, tenant: "t2", wantApp: "bk_audit"},
 		{name: "single tenant", token: iam, single: true, wantApp: "bk_iam_v4"},
@@ -159,18 +162,24 @@ func TestIAMV4GatewayCallback(t *testing.T) {
 				a.gwParser = nil
 			}
 			req := httptest.NewRequest(http.MethodPost, model.CallbackPath, nil)
-			req.SetBasicAuth("bk_iam", "legacy")
 			req.Header.Set(constant.BKGWJWTTokenKey, tc.token)
-			req.Header.Set(constant.BkTenantID, tc.tenant)
-			req.Header.Set(constant.AppCodeKey, "bk_iam_v4")
-			req.Header.Set(constant.UserKey, "admin")
-			req.Header.Set("Grpc-Metadata-X-Bk-Tenant-Id", "other")
+			if tc.tenant != "" {
+				req.Header.Set(constant.BkTenantID, tc.tenant)
+			}
+			// 纯应用态回调只携带网关 JWT 和多租户所需的租户头。
+			if !tc.appOnly {
+				req.SetBasicAuth("bk_iam", "legacy")
+				req.Header.Set(constant.AppCodeKey, "bk_iam_v4")
+				req.Header.Set(constant.UserKey, "admin")
+				req.Header.Set("Grpc-Metadata-X-Bk-Tenant-Id", "other")
+			}
 			rr := httptest.NewRecorder()
 			var got *kit.Kit
 			a.IAMVerify(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 				got = kit.MustGetKit(r.Context())
 				require.Empty(t, r.Header.Get("Grpc-Metadata-X-Bk-Tenant-Id"))
 				require.Equal(t, tc.wantApp, r.Header.Get(constant.AppCodeKey))
+				require.Equal(t, "auth", r.Header.Get(constant.UserKey))
 			})).ServeHTTP(rr, req)
 			if tc.wantApp == "" {
 				require.Nil(t, got)
@@ -178,6 +187,7 @@ func TestIAMV4GatewayCallback(t *testing.T) {
 				require.Contains(t, rr.Body.String(), "authorized failed")
 				return
 			}
+			require.Equal(t, http.StatusOK, rr.Code)
 			require.NotNil(t, got)
 			require.Equal(t, tc.wantApp, got.AppCode)
 			require.Equal(t, "auth", got.User)
@@ -187,6 +197,11 @@ func TestIAMV4GatewayCallback(t *testing.T) {
 			} else {
 				require.Equal(t, tc.tenant, got.TenantID)
 			}
+			downstream := kit.FromGrpcContext(got.InternalRpcCtx())
+			require.NoError(t, downstream.Validate(true))
+			require.Equal(t, "auth", downstream.User)
+			require.Equal(t, tc.wantApp, downstream.AppCode)
+			require.Equal(t, got.TenantID, downstream.TenantID)
 		})
 	}
 }
