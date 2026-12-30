@@ -32,6 +32,12 @@ func TestUnixFilePath(t *testing.T) {
 		t.Log("unix file path validate failed")
 		return
 	}
+
+	for _, path := range []string{"/a/../etc", "/a/../../etc", "/../etc"} {
+		if err := ValidateUnixFilePath(kit.New(), path); err == nil {
+			t.Errorf("unix file path with parent segment should be rejected: %s", path)
+		}
+	}
 }
 
 func TestWinFilePath(t *testing.T) {
@@ -45,6 +51,12 @@ func TestWinFilePath(t *testing.T) {
 	if err := ValidateWinFilePath(kit.New(), unixPath); err == nil {
 		t.Log("win file path validate failed")
 		return
+	}
+
+	for _, path := range []string{`C:\a\..\etc`, `C:/a/../../etc`, `C:\..\etc`} {
+		if err := ValidateWinFilePath(kit.New(), path); err == nil {
+			t.Errorf("windows file path with parent segment should be rejected: %s", path)
+		}
 	}
 }
 
