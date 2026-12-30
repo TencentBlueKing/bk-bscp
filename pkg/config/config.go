@@ -38,6 +38,9 @@ type Configuration struct {
 
 // init 初始化
 func (c *Configuration) init() error {
+	if c.Base.RunEnv == ProdEnv && strings.TrimSpace(c.Web.Host) == "" {
+		return errors.New("web.host is required in production")
+	}
 	if err := c.Web.init(); err != nil {
 		return err
 	}

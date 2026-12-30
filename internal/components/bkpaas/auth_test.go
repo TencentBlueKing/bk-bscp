@@ -17,6 +17,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -134,4 +135,12 @@ func TestGetTenantUserInfoByTokenUsesUserInfoEndpoint(t *testing.T) {
 	require.Equal(t, "test-user", info.BkUsername)
 	require.Equal(t, "tencent", info.TenantID)
 	require.Equal(t, "Asia/Shanghai", info.TimeZone)
+}
+
+func TestBuildAbsoluteUriDoesNotUseRequestHost(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "http://attacker.example/path?q=1", nil)
+
+	require.Equal(t, "/path?q=1", buildAbsoluteUri("", r))
+	require.Equal(t, "https://configured.example/path?q=1", buildAbsoluteUri("https://configured.example/", r))
+	require.Equal(t, "/path?q=1", buildAbsoluteUri("configured.example", r))
 }

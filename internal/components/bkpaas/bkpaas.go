@@ -17,6 +17,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/components"
 	"github.com/TencentBlueKing/bk-bscp/pkg/cc"
@@ -62,12 +64,18 @@ func NewAuthLoginClient(conf *cc.LoginAuthSettings) AuthLoginClient {
 
 // BuildAbsoluteUri
 func buildAbsoluteUri(webHost string, r *http.Request) string {
-	// fallback use request host
+	// webHost must come from trusted configuration. Never use r.Host here,
+	// because it is controlled by the client and can create an open redirect.
 	if webHost == "" {
-		webHost = "http://" + r.Host
+		return r.URL.RequestURI()
 	}
 
-	return fmt.Sprintf("%s%s", webHost, r.RequestURI)
+	u, err := url.Parse(webHost)
+	if err != nil || !u.IsAbs() || u.Host == "" {
+		return r.URL.RequestURI()
+	}
+
+	return fmt.Sprintf("%s%s", strings.TrimRight(webHost, "/"), r.URL.RequestURI())
 }
 
 // verifyBKToken 通过 bk_token 校验并获取租户用户信息
