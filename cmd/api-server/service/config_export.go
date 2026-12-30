@@ -18,7 +18,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -93,7 +95,7 @@ func (c *configExport) ConfigFileExport(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	w.Header().Set("Content-Disposition", "attachment; filename="+fileName)
+	w.Header().Set("Content-Disposition", contentDisposition(fileName))
 	w.Header().Set("Content-Type", "application/zip")
 	w.WriteHeader(http.StatusOK)
 
@@ -284,6 +286,11 @@ func (c *configExport) renderExportURL(w http.ResponseWriter, r *http.Request, k
 
 // 下载文件且压缩成zip
 func (c *configExport) downloadFileToZip(kt *kit.Kit, file *download, zipWriter *zip.Writer) error {
+	entryName, err := safeZipEntryName(file.configItemSpec.Path, file.configItemSpec.Name)
+	if err != nil {
+		return err
+	}
+
 	body, contentLength, err := c.provider.Download(kt, file.commitSpec.Content.Signature)
 	if err != nil {
 		return err
@@ -291,9 +298,7 @@ func (c *configExport) downloadFileToZip(kt *kit.Kit, file *download, zipWriter 
 
 	defer body.Close()
 
-	fileName := filepath.Join(file.configItemSpec.Path, file.configItemSpec.Name)
-	trimmedPath := strings.TrimPrefix(fileName, "/")
-	writer, err := zipWriter.Create(trimmedPath)
+	writer, err := zipWriter.Create(entryName)
 	if err != nil {
 		return fmt.Errorf("Error creating ZIP file entry:%s", err.Error())
 	}
@@ -307,6 +312,35 @@ func (c *configExport) downloadFileToZip(kt *kit.Kit, file *download, zipWriter 
 		return errors.New("download failed file missing")
 	}
 	return nil
+}
+
+// safeZipEntryName normalizes an entry under the ZIP root and rejects traversal.
+// Configuration paths conventionally start with '/', which is stripped as part
+// of placing the file below the archive root.
+func safeZipEntryName(parts ...string) (string, error) {
+	raw := strings.Join(parts, "/")
+	raw = strings.ReplaceAll(raw, "\\", "/")
+	clean := path.Clean(strings.TrimLeft(raw, "/"))
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
+		return "", fmt.Errorf("unsafe ZIP entry path %q", raw)
+	}
+	return clean, nil
+}
+
+// contentDisposition returns an RFC 6266 disposition with an ASCII fallback
+// and an RFC 5987 UTF-8 filename. CR/LF are removed before encoding.
+func contentDisposition(fileName string) string {
+	fileName = strings.NewReplacer("\r", "", "\n", "").Replace(fileName)
+	fallback := strings.Map(func(r rune) rune {
+		if r < 0x20 || r > 0x7e || r == '"' || r == '\\' {
+			return '_'
+		}
+		return r
+	}, fileName)
+	if fallback == "" {
+		fallback = "download.zip"
+	}
+	return `attachment; filename="` + fallback + `"; filename*=UTF-8''` + url.PathEscape(fileName)
 }
 
 // 获取已发布的配置项
@@ -436,7 +470,7 @@ func (c *configExport) TemplateExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Disposition", "attachment; filename="+fileName)
+	w.Header().Set("Content-Disposition", contentDisposition(fileName))
 	w.Header().Set("Content-Type", "application/zip")
 	w.WriteHeader(http.StatusOK)
 
@@ -542,22 +576,11 @@ func (c *configExport) writeTemplatesZip(kt *kit.Kit, resp *pbcs.GetLatestTempla
 				file.Content.Close()
 				continue
 			}
-			// 构造相对路径。注意：revision.Path 可能包含 ../
-			// 把 folderName 作为根起点，将其余部分清洗
-
-			// 先清理用户的 Path 和 Name，合并成一个相对路径
-			userPath := filepath.Join("/", file.Revision.Path, file.Revision.Name)
-			// 使用 filepath.Clean 去掉其中的所有 ..
-			// 经过 Clean 之后，"/../../.ssh/auth" 会变成 "/.ssh/auth"
-			safeRelativePath := filepath.Clean(userPath)
-			// 将 folderName 与清理后的路径拼接
-			// 此时生成的路径一定是 folderName/xxx，且不带前导斜杠
-			zipEntryPath := filepath.Join(file.FolderName, safeRelativePath)
-
-			//  再次确保没有任何逻辑可以逃逸出 FolderName
-			// 替换所有的反斜杠（Windows环境兼容）并去掉可能存在的根前缀
-			zipEntryPath = filepath.ToSlash(zipEntryPath)
-			zipEntryPath = strings.TrimPrefix(zipEntryPath, "/")
+			zipEntryPath, err := safeZipEntryName(file.FolderName, file.Revision.Path, file.Revision.Name)
+			if err != nil {
+				file.Content.Close()
+				return err
+			}
 
 			writer, err := zipWriter.Create(zipEntryPath)
 			if err != nil {
