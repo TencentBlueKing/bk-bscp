@@ -54,8 +54,9 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, ref, watch } from 'vue';
+  import { computed, onBeforeUnmount, ref, watch } from 'vue';
   import { useI18n } from 'vue-i18n';
+  import { debounce } from 'lodash';
   import { getFailureTasks } from '../../../../api/task';
   import { datetimeFormat } from '../../../../utils';
   import SearchSelector from '../../../../components/search-selector.vue';
@@ -87,6 +88,7 @@
   const filterOptions = ref<IFailureTasksFilterOptions>({});
   const rowsLoading = ref(false);
   let requestId = 0;
+  let abortController: AbortController | null = null;
 
   const statusMap = STATUS_MAP;
   const statusThemeMap = STATUS_THEME_MAP;
@@ -160,6 +162,9 @@
   });
 
   const fetchRows = async () => {
+    // 取消上一次尚未返回的在途请求，避免旧响应覆盖新数据、同时减轻后端压力
+    abortController?.abort();
+    abortController = new AbortController();
     requestId += 1;
     const currentId = requestId;
     rowsLoading.value = true;
@@ -173,13 +178,13 @@
         limit: pageSize.value,
       };
       if (Object.keys(search.value).length) query.search = search.value;
-      const res = await getFailureTasks(query);
+      const res = await getFailureTasks(query, abortController.signal);
       if (currentId !== requestId) return;
       filterOptions.value = res?.filter_options ?? {};
       total.value = res?.count ?? 0;
       rows.value = (res?.list ?? []).map(toDetailRow);
     } catch {
-      // 错误提示由请求拦截器统一处理，此处保留上一次的数据
+      // 错误提示由请求拦截器统一处理（含取消请求），此处保留上一次的数据
     } finally {
       // 仅最后一次请求可关闭 loading，避免旧请求返回误关新请求的遮罩
       if (currentId === requestId) {
@@ -199,15 +204,23 @@
     fetchRows();
   };
 
+  // 筛选条件快速连续变化时只发最后一次请求，减轻后端压力
+  const debouncedFetchRows = debounce(fetchRows, 300);
+
   // 初始请求由 GlobalFilter 挂载后抛出的 change 触发（此时时间已是 RFC3339），避免用相对表达式发无效请求
   // 全局时间范围或执行者变化时回到第一页重新拉取，保证与概览同口径
   watch(
     () => [props.timeRange, props.creators, props.bizIds],
     () => {
       currentPage.value = 1;
-      fetchRows();
+      debouncedFetchRows();
     },
   );
+
+  onBeforeUnmount(() => {
+    debouncedFetchRows.cancel();
+    abortController?.abort();
+  });
 
 </script>
 

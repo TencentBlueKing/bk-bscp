@@ -44,13 +44,17 @@ export const taskCompare = (biz_id: string, taskId: string) =>
 /**
  * 获取进程操作统计数据（概览卡片与三张饼图同源）
  * @param query 查询参数（时间范围、执行者）
+ * @param signal 可选，用于取消在途请求
  */
-export const getTaskBatchStatistics = (query: ITaskBatchStatisticsQuery) =>
-  http.post('/config/task_batch/statistics', query).then((res) => res.data as ITaskBatchStatistics);
+export const getTaskBatchStatistics = (query: ITaskBatchStatisticsQuery, signal?: AbortSignal) =>
+  http.post('/config/task_batch/statistics', query, { signal }).then((res) => res.data as ITaskBatchStatistics);
 
 /**
  * 获取进程操作失败任务明细（与概览同口径，服务端分页）
  * @param query 查询参数（时间范围、执行者、分页）
+ * @param signal 可选，用于取消在途请求
  */
-export const getFailureTasks = (query: IFailureTasksQuery) =>
-  http.post('/config/task_batch/statistics/failure_tasks', query).then((res) => res.data as IFailureTasksResult);
+export const getFailureTasks = (query: IFailureTasksQuery, signal?: AbortSignal) =>
+  http
+    .post('/config/task_batch/statistics/failure_tasks', query, { signal })
+    .then((res) => res.data as IFailureTasksResult);
