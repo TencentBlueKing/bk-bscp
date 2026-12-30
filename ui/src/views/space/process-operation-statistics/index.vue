@@ -19,9 +19,13 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, ref } from 'vue';
+  import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+  import { storeToRefs } from 'pinia';
   import { useI18n } from 'vue-i18n';
+  import { debounce } from 'lodash';
   import { getTaskBatchStatistics } from '../../../api/task';
+  import useGlobalStore from '../../../store/global';
+  import useUserPreference from '../../../utils/hooks/use-user-preference';
   import type {
     IDistributionItem,
     IFilterOption,
@@ -36,12 +40,24 @@
 
   const { t } = useI18n();
 
+  const { spaceList } = storeToRefs(useGlobalStore());
+  const preference = useUserPreference('process-operation-statistics');
+
+  // 从本机偏好恢复业务勾选，并与当前可见业务求交集，剔除已失效或无权限的 ID
+  const restoreBizIds = (): string[] => {
+    const saved = preference.read<string[]>('bizIds');
+    if (!Array.isArray(saved)) return [];
+    const validIds = new Set(spaceList.value.map((item) => item.space_id));
+    return [...new Set(saved.filter((id) => typeof id === 'string' && validIds.has(id)))];
+  };
+
   const timeRange = ref<string[]>(['now-7d/d', 'now']);
   const creators = ref<string[]>([]);
-  const bizIds = ref<string[]>([]);
+  const bizIds = ref<string[]>(restoreBizIds());
   const statistics = ref<ITaskBatchStatistics | null>(null);
   const statisticsLoading = ref(false);
   let requestId = 0;
+  let abortController: AbortController | null = null;
 
   const PIE_COLORS = ['#3A84FF', '#8FD14F', '#FFB400', '#F26E6E', '#9AA5B8'];
 
@@ -77,21 +93,27 @@
   );
 
   const fetchStatistics = async () => {
+    // 取消上一次尚未返回的在途请求，避免旧响应覆盖新数据、同时减轻后端压力
+    abortController?.abort();
+    abortController = new AbortController();
     requestId += 1;
     const currentId = requestId;
     statisticsLoading.value = true;
     try {
-      const res = await getTaskBatchStatistics({
-        time_range_start: timeRange.value[0],
-        time_range_end: timeRange.value[1],
-        creators: creators.value,
-        biz_ids: bizIds.value,
-      });
+      const res = await getTaskBatchStatistics(
+        {
+          time_range_start: timeRange.value[0],
+          time_range_end: timeRange.value[1],
+          creators: creators.value,
+          biz_ids: bizIds.value,
+        },
+        abortController.signal,
+      );
       if (currentId === requestId) {
         statistics.value = res ?? null;
       }
     } catch {
-      // 错误提示由请求拦截器统一处理，此处保留上一次的数据
+      // 错误提示由请求拦截器统一处理（含取消请求），此处保留上一次的数据
     } finally {
       // 仅最后一次请求可关闭 loading，避免旧请求返回误关新请求的遮罩
       if (currentId === requestId) {
@@ -100,22 +122,42 @@
     }
   };
 
+  // 筛选条件快速连续变化时只发最后一次请求，减轻后端压力
+  const debouncedFetchStatistics = debounce(fetchStatistics, 300);
+
   const handleFilterChange = (value: string[]) => {
     timeRange.value = value;
-    fetchStatistics();
+    debouncedFetchStatistics();
   };
 
   // 人员变化后按执行者重新统计，明细表由 creators 变化联动刷新
   const handleCreatorChange = (value: string[]) => {
     creators.value = value;
-    fetchStatistics();
+    debouncedFetchStatistics();
   };
 
-  // 业务变化后按业务重新统计，明细表由 bizIds 变化联动刷新
+  // 业务变化后按业务重新统计并记住选择，明细表由 bizIds 变化联动刷新
   const handleBizChange = (value: string[]) => {
     bizIds.value = value;
-    fetchStatistics();
+    preference.write('bizIds', value);
+    debouncedFetchStatistics();
   };
+
+  // 同一浏览器多标签页间同步业务偏好，避免各标签勾选不一致
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key !== preference.keyOf('bizIds')) return;
+    const next = restoreBizIds();
+    if (next.join(',') === bizIds.value.join(',')) return;
+    bizIds.value = next;
+    debouncedFetchStatistics();
+  };
+
+  onMounted(() => window.addEventListener('storage', handleStorage));
+  onBeforeUnmount(() => {
+    window.removeEventListener('storage', handleStorage);
+    debouncedFetchStatistics.cancel();
+    abortController?.abort();
+  });
 </script>
 
 <style scoped lang="scss">
