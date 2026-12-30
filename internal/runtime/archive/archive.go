@@ -16,10 +16,13 @@ package archive
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/errf"
 )
 
 var (
@@ -54,24 +57,139 @@ const (
 type ArchiveErrCode int32
 
 const (
-	// FileTooLarge 文件过大
+	// FileTooLarge 单文件过大
 	FileTooLarge ArchiveErrCode = 400413
+	// TotalFileTooLarge 累计解压文件过大
+	TotalFileTooLarge ArchiveErrCode = 400414
 )
 
+const (
+	// DefaultMaxEntries 单次解压允许的最大条目数
+	DefaultMaxEntries = 10000
+	// DefaultMaxCompressionRatio 单次解压允许的最大压缩比（累计解压字节数 / 压缩字节数）
+	DefaultMaxCompressionRatio = 100
+	// ratioCheckMinSize 累计解压字节数低于该值时不做压缩比校验，避免小文件误报
+	ratioCheckMinSize = 1 << 20
+)
+
+// unpackLimits 解压过程的资源限制，防止压缩炸弹耗尽磁盘
+type unpackLimits struct {
+	maxFileSize  int64
+	maxTotalSize int64
+	maxEntries   int
+	maxRatio     int64
+
+	entries   int
+	totalSize int64
+}
+
+func newUnpackLimits(maxFileSize, maxTotalSize int64) unpackLimits {
+	if maxTotalSize <= 0 || maxTotalSize < maxFileSize {
+		maxTotalSize = maxFileSize
+	}
+	return unpackLimits{
+		maxFileSize:  maxFileSize,
+		maxTotalSize: maxTotalSize,
+		maxEntries:   DefaultMaxEntries,
+		maxRatio:     DefaultMaxCompressionRatio,
+	}
+}
+
+// addEntry 记录解压条目并校验条目数上限
+func (l *unpackLimits) addEntry(name string) error {
+	l.entries++
+	if l.entries > l.maxEntries {
+		return fmt.Errorf("archive entry count exceeds the maximum limit of %d: %s", l.maxEntries, name)
+	}
+	return nil
+}
+
+// consume 记录实际解压字节数并校验累计解压大小上限
+func (l *unpackLimits) consume(n int64, name string) error {
+	l.totalSize += n
+	if l.totalSize > l.maxTotalSize {
+		return errf.New(int32(TotalFileTooLarge), name)
+	}
+	return nil
+}
+
+// checkRatio 校验累计解压字节数与压缩字节数的比例
+func (l *unpackLimits) checkRatio(compressedSize int64) error {
+	if l.totalSize <= ratioCheckMinSize {
+		return nil
+	}
+	if compressedSize <= 0 || l.totalSize > compressedSize*l.maxRatio {
+		return fmt.Errorf("archive compression ratio exceeds the maximum limit of %d", l.maxRatio)
+	}
+	return nil
+}
+
+// checkRatioTotal 根据声明的压缩/解压字节数校验压缩比
+func (l *unpackLimits) checkRatioTotal(uncompressed, compressed uint64) error {
+	if uncompressed <= uint64(ratioCheckMinSize) {
+		return nil
+	}
+	if compressed == 0 || uncompressed > compressed*uint64(l.maxRatio) {
+		return fmt.Errorf("archive compression ratio exceeds the maximum limit of %d", l.maxRatio)
+	}
+	return nil
+}
+
+// limitReader 在读取解压数据时校验累计大小与压缩比
+type limitReader struct {
+	r          io.Reader
+	limits     *unpackLimits
+	name       string
+	compressed func() int64
+}
+
+func (l *limitReader) Read(p []byte) (int, error) {
+	n, err := l.r.Read(p)
+	if n > 0 {
+		if cErr := l.limits.consume(int64(n), l.name); cErr != nil {
+			if err != nil && err != io.EOF {
+				return 0, err
+			}
+			return 0, cErr
+		}
+		if l.compressed != nil {
+			if rErr := l.limits.checkRatio(l.compressed()); rErr != nil {
+				if err != nil && err != io.EOF {
+					return 0, err
+				}
+				return 0, rErr
+			}
+		}
+	}
+	return n, err
+}
+
+// countingReader 统计从底层读取的压缩字节数
+type countingReader struct {
+	r io.Reader
+	n int64
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
+}
+
 // Unpack 解压zip、gzip、tar
-func Unpack(reader io.Reader, archiveType ArchiveType, dirPath string, limitFileSize int64) error {
+func Unpack(reader io.Reader, archiveType ArchiveType, dirPath string, limitFileSize, limitTotalSize int64) error {
 
 	switch archiveType {
 	case ZIP:
-		if err := NewZipArchive(dirPath, limitFileSize).UnZipPack(reader); err != nil {
+		if err := NewZipArchive(dirPath, limitFileSize, limitTotalSize).UnZipPack(reader); err != nil {
 			return err
 		}
 	case GZIP:
-		if err := NewTgzArchive(dirPath, limitFileSize).UnTgzPack(reader); err != nil {
+		if err := NewTgzArchive(dirPath, limitFileSize, limitTotalSize).UnTgzPack(reader); err != nil {
 			return err
 		}
 	case TAR:
-		if err := NewTgzArchive(dirPath, limitFileSize).UnTar(reader); err != nil {
+		if err := NewTgzArchive(dirPath, limitFileSize, limitTotalSize).UnTar(reader); err != nil {
 			return err
 		}
 	default:
@@ -104,6 +222,9 @@ func isZip(buf []byte) bool {
 }
 
 func isTar(buf []byte) bool {
+	if len(buf) < 265 {
+		return false
+	}
 	return bytes.Equal(buf[257:263], ustarMagic) || bytes.Equal(buf[257:265], gnuTarMagic)
 }
 

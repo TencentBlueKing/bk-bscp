@@ -30,15 +30,15 @@ import (
 
 // ZipArchive 实现了 Archive 接口，用于处理 zip 文件
 type ZipArchive struct {
-	destPath      string
-	limitFileSize int64
+	destPath string
+	limits   unpackLimits
 }
 
 // NewZipArchive xxx
-func NewZipArchive(destPath string, limitFileSize int64) ZipArchive {
+func NewZipArchive(destPath string, limitFileSize, limitTotalSize int64) ZipArchive {
 	return ZipArchive{
-		destPath:      destPath,
-		limitFileSize: limitFileSize,
+		destPath: destPath,
+		limits:   newUnpackLimits(limitFileSize, limitTotalSize),
 	}
 }
 
@@ -49,8 +49,10 @@ func (z ZipArchive) UnZipPack(reader io.Reader) error {
 	if err != nil {
 		return err
 	}
-	// 函数结束后删除临时文件
+	// 函数结束后删除临时文件并释放句柄
 	defer func() {
+		// NOCC:gas/error(ignore)
+		_ = tempZipFile.Close()
 		_ = os.Remove(tempZipFile.Name())
 	}()
 
@@ -85,12 +87,28 @@ func (z ZipArchive) Unzip(zipFile *os.File) error {
 		return err
 	}
 
-	return z.unpackZip(zr)
+	return (&z).unpackZip(zr)
 }
 
-func (z ZipArchive) unpackZip(zr *zip.Reader) error {
+func (z *ZipArchive) unpackZip(zr *zip.Reader) error {
+	// 仅按实际压缩的条目统计压缩比，避免归档中的未压缩大文件稀释分母
+	var totalCompressed, totalUncompressed uint64
 	for _, f := range zr.File {
-		if f.UncompressedSize64 > uint64(z.limitFileSize) {
+		if f.Method == zip.Store {
+			continue
+		}
+		totalCompressed += f.CompressedSize64
+		totalUncompressed += f.UncompressedSize64
+	}
+	if err := z.limits.checkRatioTotal(totalUncompressed, totalCompressed); err != nil {
+		return err
+	}
+
+	for _, f := range zr.File {
+		if err := z.limits.addEntry(f.Name); err != nil {
+			return err
+		}
+		if f.UncompressedSize64 > uint64(z.limits.maxFileSize) {
 			return errf.New(int32(FileTooLarge), f.Name)
 		}
 		err := z.unzipFile(f)
@@ -111,7 +129,7 @@ func safePath(destPath, entryName string) (string, error) {
 	return filepath.Clean(p), nil
 }
 
-func (z ZipArchive) unzipFile(f *zip.File) error {
+func (z *ZipArchive) unzipFile(f *zip.File) error {
 	var decodeName string
 	if f.Flags == 0 {
 		decoder := transform.NewReader(bytes.NewReader([]byte(f.Name)), simplifiedchinese.GB18030.NewDecoder())
@@ -122,11 +140,16 @@ func (z ZipArchive) unzipFile(f *zip.File) error {
 	}
 
 	if f.FileInfo().IsDir() {
+		// ZIP 目录条目不应携带数据，否则其解压内容会绕过累计大小限制；
+		// 仅以解压后大小判断，Deflate 编码的空目录压缩大小可能非零
+		if f.UncompressedSize64 > 0 {
+			return fmt.Errorf("archive directory entry contains data: %s", decodeName)
+		}
 		dirPath, err := safePath(z.destPath, decodeName)
 		if err != nil {
 			return err
 		}
-		if err := os.MkdirAll(dirPath, f.Mode().Perm()); err != nil {
+		if err = os.MkdirAll(dirPath, f.Mode().Perm()); err != nil {
 			return err
 		}
 		return nil
@@ -170,7 +193,12 @@ func (z ZipArchive) unzipFile(f *zip.File) error {
 		return fmt.Errorf("warn: failed setting file atime and mtime for %q: %#v", file.Name(), err)
 	}
 
-	if _, err = io.CopyN(file, rc, int64(f.UncompressedSize64)); err != nil {
+	limited := &limitReader{
+		r:      rc,
+		limits: &z.limits,
+		name:   decodeName,
+	}
+	if _, err = io.CopyN(file, limited, int64(f.UncompressedSize64)); err != nil {
 		return err
 	}
 

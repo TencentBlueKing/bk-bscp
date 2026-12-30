@@ -28,6 +28,20 @@ var (
 	ErrPathTraversal   = errors.New("path traversal detected")
 )
 
+// wrappedError 保留原始错误信息的同时支持 errors.As/Is 解包底层错误
+type wrappedError struct {
+	msg string
+	err error
+}
+
+func (e *wrappedError) Error() string {
+	return e.msg
+}
+
+func (e *wrappedError) Unwrap() error {
+	return e.err
+}
+
 // ValidateFileName 校验单文件名是否合法
 // 仅允许:
 //
@@ -141,7 +155,10 @@ func SecureSaveFile(
 	defer f.Close()
 
 	if _, err = io.Copy(f, reader); err != nil {
-		return errors.New(i18n.T(kt, "write file failed, path: %s, err: %v", dstPath, err))
+		return &wrappedError{
+			msg: i18n.T(kt, "write file failed, path: %s, err: %v", dstPath, err),
+			err: err,
+		}
 	}
 
 	return nil
