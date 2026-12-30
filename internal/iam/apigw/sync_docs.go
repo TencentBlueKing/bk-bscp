@@ -125,15 +125,8 @@ func releaseResources(gw ApiGw, esbOpt cc.Esb, apiGwOpt cc.ApiGateway, language,
 			return fmt.Errorf("sync resource from %s failed, err: %s", file, syncResourcesResp.Message)
 		}
 
-		importResp, errI := gw.ImportResourceDocsBySwagger(syncApiResp.Data.Name, &ImportResourceDocsBySwaggerReq{
-			Language: language,
-			Swagger:  string(data),
-		})
-		if errI != nil {
-			return fmt.Errorf("import swagger docs from %s failed, err: %s", file, errI.Error())
-		}
-		if importResp.Code != 0 {
-			return fmt.Errorf("import swagger docs from %s failed, err: %s", file, importResp.Message)
+		if err = importSwaggerDocs(gw, syncApiResp.Data.Name, language, data); err != nil {
+			return fmt.Errorf("import swagger docs from %s failed: %w", file, err)
 		}
 	}
 

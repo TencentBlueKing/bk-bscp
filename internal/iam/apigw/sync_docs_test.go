@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -51,9 +52,13 @@ func releaseSwaggerWith(t *testing.T, f *fakeGateway, opt cc.ApiGateway, iamV4 b
 	return ReleaseSwagger(esbOpt, opt, "zh", "1.0.0+20261207000000", iamV4)
 }
 
+// requestPaths 用于校验发布步骤，多批连续的文档导入视为同一步。
 func requestPaths(f *fakeGateway) []string {
 	paths := make([]string, 0, len(f.requests))
 	for _, r := range f.requests {
+		if r.path == pathImportDocs && len(paths) > 0 && paths[len(paths)-1] == pathImportDocs {
+			continue
+		}
 		paths = append(paths, r.path)
 	}
 	return paths
@@ -147,9 +152,10 @@ func TestReleaseIAMV4Callback(t *testing.T) {
 	require.Equal(t, []string{pathSyncApi, pathSyncStage, pathSyncResources, pathImportDocs, pathLatestVersion,
 		pathCreateVersion, pathRelease, pathGrantPermissions, pathGrantPermissions,
 		pathSyncMcpServers, pathGrantPermissions}, requestPaths(f))
+	release := slices.IndexFunc(f.requests, func(r recordedRequest) bool { return r.path == pathRelease })
 	for i, app := range []string{"bk_iam_v4", "bk_audit"} {
 		var grant GrantPermissionsReq
-		require.NoError(t, json.Unmarshal(f.requests[7+i].body, &grant))
+		require.NoError(t, json.Unmarshal(f.requests[release+1+i].body, &grant))
 		require.Equal(t, GrantPermissionsReq{
 			TargetAppCode: app, GrantDimension: "resource", ResourceNames: []string{"Auth_PullResource"},
 		}, grant)
