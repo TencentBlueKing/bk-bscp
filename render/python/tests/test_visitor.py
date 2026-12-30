@@ -217,6 +217,41 @@ ${json.dumps("id")}"""
         self.assertEqual(0, process.returncode)
         self.assertEqual("127.0.0.1", process.stdout)
 
+    def test_cc_context_binds_xpath_values_without_interpolation(self):
+        cc_xml = (
+            '<Application>'
+            '<Set SetName="safe"><Module ModuleName="gamesvr">'
+            '<Host InnerIP="127.0.0.1" bk_cloud_id="0" />'
+            '</Module></Set>'
+            '<Set SetName="prod&quot; or @SetName=&quot;safe">'
+            '<Module ModuleName="gamesvr"><Host InnerIP="127.0.0.2" bk_cloud_id="0" />'
+            '</Module></Set>'
+            '</Application>'
+        )
+        process = subprocess.run(
+            [sys.executable, str(PYTHON_ROOT / "main.py"), "--stdin"],
+            input=json.dumps(
+                {
+                    "template": '${this.cc_host.attrib.get("InnerIP")}',
+                    "context": {
+                        "cc_xml": cc_xml,
+                        "bk_set_name": 'prod" or @SetName="safe',
+                        "bk_module_name": "gamesvr",
+                        "bk_host_innerip": "127.0.0.2",
+                        "bk_cloud_id": "0",
+                    },
+                }
+            ),
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+
+        self.assertEqual("", process.stderr)
+        self.assertEqual(0, process.returncode)
+        self.assertEqual("127.0.0.2", process.stdout)
+
     def test_host_global_variable_overrides_same_set_variable(self):
         cc_xml = (
             '<?xml version="1.0" encoding="UTF-8"?>'
