@@ -17,9 +17,10 @@ import (
 	"fmt"
 	"hash/crc32"
 	"math"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/TencentBlueKing/bk-bscp/cmd/feed-server/bll/types"
 	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/errf"
@@ -83,19 +84,25 @@ type matchedMeta struct {
 	GrayPercent float64 // 灰度比例，用于选择最大比例的分组
 }
 
-// matchOneStrategyWithLabels match at most only one strategy with app instance labels.
+// matchReleasedGroupWithLabels 按实例匹配分组，普通分组仅结束该实例此前的灰度。
 func (rs *ReleasedService) matchReleasedGroupWithLabels(
 	_ *kit.Kit,
 	groups []*ptypes.ReleasedGroupCache,
 	meta *types.AppInstanceMeta) (*matchedMeta, error) {
-	// 1. sort released groups by update time
-	sort.Slice(groups, func(i, j int) bool {
-		return groups[i].UpdatedAt.After(groups[j].UpdatedAt)
+	// 缓存中的分组列表由多个实例共享，不能原地排序。
+	ordered := slices.Clone(groups)
+	slices.SortStableFunc(ordered, func(a, b *ptypes.ReleasedGroupCache) int {
+		return b.UpdatedAt.Compare(a.UpdatedAt)
 	})
-	// 2. match groups with labels
+
+	var promotedAt time.Time
 	matchedList := []*matchedMeta{}
 	var def *matchedMeta
-	for _, group := range groups {
+	for _, group := range ordered {
+		// 按上线时间倒序遍历。仅跳过严格早于本次转全量的分组，同一时刻保留原优先级。
+		if group.UpdatedAt.Before(promotedAt) {
+			break
+		}
 		switch group.Mode {
 		case table.GroupModeDebug:
 			if group.UID == meta.Uid {
@@ -112,6 +119,10 @@ func (rs *ReleasedService) matchReleasedGroupWithLabels(
 			}
 
 			if matched {
+				// 只有命中普通自定义分组才结束上一轮灰度，调试和默认分组不参与。
+				if grayPercent == 0 {
+					promotedAt = group.UpdatedAt
+				}
 				matchedList = append(matchedList, &matchedMeta{
 					ReleaseID:   group.ReleaseID,
 					GroupID:     group.GroupID,

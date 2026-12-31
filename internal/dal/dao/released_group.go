@@ -132,11 +132,11 @@ func (dao *releasedGroupDao) UpdateEditedStatusWithTx(kit *kit.Kit,
 		return errf.New(errf.InvalidParameter, "groupID is 0")
 	}
 
+	// edited 只标记未上线的改动，保留 updated_at 作为该分组实际上线的时间。
 	m := tx.ReleasedGroup
-
 	if _, err := m.WithContext(kit.Ctx).
 		Where(m.GroupID.Eq(groupID), m.BizID.Eq(bizID)).
-		Update(m.Edited, edited); err != nil {
+		UpdateColumn(m.Edited, edited); err != nil {
 		return err
 	}
 	return nil
