@@ -1,0 +1,32 @@
+specVersion: 3
+appVersion: "0.1.0-rc.1"
+app:
+  region: default
+  bkAppCode: bscp-ui-smart
+  bkAppName: BSCP服务配置中心
+  market:
+    introduction: 管理和发布服务配置
+modules:
+  - name: default
+    isDefault: true
+    language: Go
+    spec:
+      configuration:
+        env:
+          - name: GO_INSTALL_PACKAGE_SPEC
+            value: ./cmd/saas-ui
+      processes:
+        - name: web
+          procCommand: ./bin/saas-ui
+          probes:
+            readiness:
+              httpGet:
+                path: /healthz
+                port: 5000
+          services:
+            - name: web
+              protocol: TCP
+              port: 80
+              targetPort: 5000
+              exposedType:
+                name: bk/http

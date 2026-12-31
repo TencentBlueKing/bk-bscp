@@ -173,7 +173,7 @@ build_vault:
 .PHONY: build_frontend_new
 build_frontend_new:
 	@echo "tips: ensure you have installed Node.js 22.23.4 and npm"
-	cd ui; npm install --legacy-peer-deps; npm run build
+	cd ui && npm install --legacy-peer-deps && npm run build
 
 # 旧 UI 已不再随镜像发布。需要本地静态资源时再单独执行本目标。
 .PHONY: build_frontend_old
@@ -184,6 +184,14 @@ build_frontend_old:
 # 默认前端构建只产出新 UI。镜像构建走这条路径，不再执行 ui_old 的 npm install / build。
 .PHONY: build_frontend
 build_frontend: build_frontend_new
+
+# 为蓝盾 S-Mart 源码包构建工具准备独立的 Go 模块和前端产物。
+.PHONY: prepare_smart_ui
+ifneq ($(SKIP_FRONTEND_BUILD),true)
+prepare_smart_ui: build_frontend
+endif
+prepare_smart_ui:
+	@bash scripts/prepare_smart_ui.sh
 
 # go:embed 仍引用 ui_old/dist。目录里已有构建产物时保持不动；没有则写占位文件，让编译通过。
 .PHONY: ensure_old_frontend_placeholder

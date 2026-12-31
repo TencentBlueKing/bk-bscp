@@ -49,7 +49,12 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # 只构建新 UI。旧 UI 不再发布，不在这里执行 ui_old 的 npm 构建。
+      # 复用新 UI 构建，验证 S-Mart 源码目录能独立编译。
       - name: build ui project
+        run: make prepare_smart_ui
+
+      - name: verify S-Mart Go build
+        working-directory: build/bscp-ui-smart
         run: |
-          make build_frontend_new
+          GOBIN="$RUNNER_TEMP/bin" go install -mod=readonly ./cmd/saas-ui
+          test -x "$RUNNER_TEMP/bin/saas-ui"
