@@ -13,7 +13,6 @@
 package dao
 
 import (
-	"sort"
 	"time"
 
 	"gorm.io/gorm"
@@ -25,6 +24,10 @@ import (
 	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 )
+
+// 批次 ID 只有十进制数字。让 MySQL 将 ASCII 表达式转换到 task_index 的 Unicode
+// 排序规则，避免强制转换索引列，兼容 utf8mb4_general_ci 和 utf8mb4_unicode_ci。
+const batchIDExpr = "CAST(b.id AS CHAR CHARACTER SET ascii)"
 
 // TaskRecordFilter 任务记录查询条件。
 // 任务记录表由任务框架写入，字段与框架保持一致，此处只做只读查询。
@@ -67,6 +70,8 @@ type TaskRecordBaseFilter struct {
 	RecordCreators []string
 	// BizIDs 业务 ID 列表，为空表示不限
 	BizIDs []uint32
+	// BatchIDs 批次 ID 列表，为空表示不限；失败明细分页时按批次分片传入
+	BatchIDs []uint32
 	// ExcludeStatuses 排除的任务状态：用于「除成功与幂等忽略外都算失败」的判定
 	ExcludeStatuses []string
 }
@@ -105,14 +110,23 @@ type TaskStatusCount struct {
 type TaskRecord interface {
 	// StatusCount 按状态统计任务数，用于概览卡片
 	StatusCount(kit *kit.Kit, filter *TaskRecordFilter) (map[string]int64, error)
-	// ListForStatistics 查询用于图表聚合的轻量列（不含 payload / common_payload）
+	// ListForStatistics 查询用于图表聚合的轻量列（不含 payload / common_payload），按创建时间倒序
 	ListForStatistics(kit *kit.Kit, filter *TaskRecordFilter, limit int) ([]*task.Record, error)
+	// ListForStatisticsUnordered 查询用于图表聚合的轻量列但不排序，用于未超限时的快速聚合
+	ListForStatisticsUnordered(kit *kit.Kit, filter *TaskRecordFilter, limit int) ([]*task.Record, error)
+	// ListCreators 按任务记录过滤条件查询去重后的非空创建人，不区分任务状态
+	ListCreators(kit *kit.Kit, filter *TaskRecordFilter) ([]string, error)
 	// ListBatchRefs 查询基础筛选范围内存在任务记录的批次引用（批次 ID / 业务 ID）
 	ListBatchRefs(kit *kit.Kit, filter *TaskRecordBaseFilter, limit int) ([]*table.TaskBatch, error)
+	// ListBatchRefsPage 按批次 ID 倒序游标分页查询批次引用，cursor 为上一页最后一条批次 ID，0 表示第一页
+	ListBatchRefsPage(kit *kit.Kit, filter *TaskRecordBaseFilter, cursor uint32,
+		limit int) ([]*table.TaskBatch, error)
 	// ListTaskCreators 查询基础筛选范围内全部任务记录的创建人（去重、不区分任务状态）
 	ListTaskCreators(kit *kit.Kit, filter *TaskRecordBaseFilter) ([]string, error)
-	// ListFailureRows 以批次表为驱动表查询基础筛选范围内的失败任务轻量行
-	ListFailureRows(kit *kit.Kit, filter *TaskRecordBaseFilter, limit int) ([]*TaskFailureRow, error)
+	// ScanFailureRows 逐行消费基础范围内的失败任务，不限制分片总行数。
+	ScanFailureRows(kt *kit.Kit, filter *TaskRecordBaseFilter, visit func(*TaskFailureRow)) error
+	// ListFailureRowsByIDs 按当前页的记录主键回查明细。
+	ListFailureRowsByIDs(kt *kit.Kit, filter *TaskRecordBaseFilter, ids []uint64) ([]*TaskFailureRow, error)
 	// ListFailurePayloads 按任务 ID 查询 common_payload，用于明细分页行回填
 	ListFailurePayloads(kit *kit.Kit, taskIDs []string) (map[string]string, error)
 }
@@ -131,7 +145,7 @@ func (dao *taskRecordDao) taskRecordTable(kit *kit.Kit) *gorm.DB {
 }
 
 // StatusCount implements TaskRecord.
-// 展开后的 SQL 形态（批次 ID 由调用方按 500 一组分片传入）：
+// 展开后的 SQL 形态（批次 ID 由调用方按分片传入）：
 //
 //	SELECT status, COUNT(*) AS count FROM `task_records`
 //	WHERE task_index_type = 'task_batch'
@@ -159,6 +173,7 @@ func (dao *taskRecordDao) StatusCount(kit *kit.Kit, filter *TaskRecordFilter) (m
 // ListForStatistics implements TaskRecord.
 // 只返回聚合所需的 task_index / message / creator，不读 payload / common_payload。
 // limit <= 0 表示不限，由调用方按批次分片保证单次结果集大小。
+// 按创建时间倒序用于超限时取最新记录，常规未超限聚合走 ListForStatisticsUnordered 避免排序。
 //
 //	SELECT task_index, message, creator
 //	FROM `task_records`
@@ -169,10 +184,26 @@ func (dao *taskRecordDao) StatusCount(kit *kit.Kit, filter *TaskRecordFilter) (m
 //	ORDER BY created_at DESC, id DESC
 func (dao *taskRecordDao) ListForStatistics(kit *kit.Kit, filter *TaskRecordFilter,
 	limit int) ([]*task.Record, error) {
+	return dao.listForStatistics(kit, filter, limit, true)
+}
+
+// ListForStatisticsUnordered implements TaskRecord.
+// 与 ListForStatistics 查询同样的轻量列但不排序；调用方确认未超出扫描上限后直接聚合，
+// 避免为 message 等 text 列做无谓的 filesort。
+func (dao *taskRecordDao) ListForStatisticsUnordered(kit *kit.Kit, filter *TaskRecordFilter,
+	limit int) ([]*task.Record, error) {
+	return dao.listForStatistics(kit, filter, limit, false)
+}
+
+func (dao *taskRecordDao) listForStatistics(kit *kit.Kit, filter *TaskRecordFilter,
+	limit int, ordered bool) ([]*task.Record, error) {
 	db := dao.applyFilter(dao.taskRecordTable(kit), filter)
 
 	records := make([]*task.Record, 0)
-	db = db.Select(aggregationColumns).Order("created_at DESC, id DESC")
+	db = db.Select(aggregationColumns)
+	if ordered {
+		db = db.Order("created_at DESC, id DESC")
+	}
 	if limit > 0 {
 		db = db.Limit(limit)
 	}
@@ -182,8 +213,31 @@ func (dao *taskRecordDao) ListForStatistics(kit *kit.Kit, filter *TaskRecordFilt
 	return records, nil
 }
 
+// ListCreators implements TaskRecord.
+// 按任务记录过滤条件查询去重后的非空创建人，用于统计响应的 task_creators。
+// 统计主链路会按批次分片传入 task_index IN 列表，避免对全部批次做一次大范围 join + DISTINCT。
+// 结果扫描到自定义结构体，GORM 不会自动追加软删除条件，这里显式过滤。
+func (dao *taskRecordDao) ListCreators(kit *kit.Kit, filter *TaskRecordFilter) ([]string, error) {
+	db := dao.applyFilter(dao.taskRecordTable(kit), filter).
+		Where("`task_records`.`deleted_at` IS NULL").
+		Where("creator <> ''").
+		Select("DISTINCT creator")
+
+	var rows []struct {
+		Creator string `gorm:"column:creator"`
+	}
+	if err := db.Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	result := make([]string, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, row.Creator)
+	}
+	return result, nil
+}
+
 // ListBatchRefs implements TaskRecord.
-// 返回基础筛选范围内「存在任务记录」的批次引用，结果规模由批次数量决定，可直接用于统计的批次上限校验。
+// 返回基础筛选范围内「存在任务记录」的批次引用，结果规模由批次数量决定。
 // 存在性判定用 EXISTS 半连接而不是 join + DISTINCT：每个批次命中第一条任务记录即可短路，
 // 不必把该批次下所有任务记录都 join 出来再去重，省掉了 DISTINCT 的临时表与收敛代价
 // （大时间窗下这条查询会超过连接 readTimeout，驱动直接返回 invalid connection）。
@@ -197,19 +251,37 @@ func (dao *taskRecordDao) ListForStatistics(kit *kit.Kit, filter *TaskRecordFilt
 //	  AND b.creator IN ('admin')
 //	  AND EXISTS (
 //	        SELECT 1 FROM task_records AS r
-//	        WHERE r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci
+//	        WHERE r.task_index = CAST(b.id AS CHAR CHARACTER SET ascii)
 //	          AND r.task_index_type = 'task_batch'
 //	          AND r.deleted_at IS NULL
 //	          AND <有效起止时间落在窗口内>
 //	      )
 //	ORDER BY b.id DESC
-//	LIMIT 50001
+//	LIMIT ?
 func (dao *taskRecordDao) ListBatchRefs(kit *kit.Kit, filter *TaskRecordBaseFilter,
 	limit int) ([]*table.TaskBatch, error) {
+	return dao.ListBatchRefsPage(kit, filter, 0, limit)
+}
+
+// ListBatchRefsPage implements TaskRecord.
+// 按批次 ID 倒序游标分页，继续沿用 ListBatchRefs 的 EXISTS 半连接与筛选条件：
+//
+//	SELECT b.id, b.biz_id FROM task_batches AS b
+//	WHERE ... AND EXISTS (...) AND b.id < ?
+//	ORDER BY b.id DESC
+//	LIMIT ?
+//
+// cursor 为上一页最后一条批次 ID（0 表示第一页），下一页只取更小的 ID。
+// 这样大时间范围内无需一次取回全部批次，也不会因为 OFFSET 深分页反复扫描前面的数据。
+func (dao *taskRecordDao) ListBatchRefsPage(kit *kit.Kit, filter *TaskRecordBaseFilter,
+	cursor uint32, limit int) ([]*table.TaskBatch, error) {
 	db := dao.batchSideQuery(kit, filter).
 		Where("EXISTS (?)", dao.taskRecordExistsQuery(kit, filter)).
 		Select("b.id, b.biz_id").
 		Order("b.id DESC")
+	if cursor > 0 {
+		db = db.Where("b.id < ?", cursor)
+	}
 	if limit > 0 {
 		db = db.Limit(limit)
 	}
@@ -227,7 +299,7 @@ func (dao *taskRecordDao) ListBatchRefs(kit *kit.Kit, filter *TaskRecordBaseFilt
 //
 //	SELECT DISTINCT r.creator AS creator
 //	FROM task_batches AS b
-//	JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR) ...
+//	JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR CHARACTER SET ascii) ...
 //	WHERE r.deleted_at IS NULL AND r.creator <> '' AND ...
 func (dao *taskRecordDao) ListTaskCreators(kit *kit.Kit, filter *TaskRecordBaseFilter) ([]string, error) {
 	db := dao.batchTaskQuery(kit, filter).
@@ -247,41 +319,34 @@ func (dao *taskRecordDao) ListTaskCreators(kit *kit.Kit, filter *TaskRecordBaseF
 	return result, nil
 }
 
-// ListFailureRows implements TaskRecord.
-// 只按基础筛选条件（租户、任务对象、批次终态、任务执行时间、批次创建人）取数，
-// 扩展筛选（任务 ID、状态、业务、错误码、失败信息等）由服务层在同一批行上完成，
-// 以保证 filter_options 始终基于基础范围生成，不随扩展筛选收缩。
-// limit <= 0 表示不限，调用方通过 limit+1 判断是否超出扫描上限。
-//
-// SQL 只保留 limit，不带 ORDER BY：message 是 text 列，放进 SQL 排序会让大结果集
-// 走 filesort（临时文件），容易撑过连接 readTimeout 后驱动直接返回 invalid connection；
-// 超过上限时调用方会直接报错要求收窄范围，截断到哪些行不影响该判定，
-// 因此排序放到内存中完成（sortFailureRows），未超限时行集完整且顺序与 SQL 排序一致。
-func (dao *taskRecordDao) ListFailureRows(kit *kit.Kit, filter *TaskRecordBaseFilter,
-	limit int) ([]*TaskFailureRow, error) {
-	db := dao.batchTaskQuery(kit, filter).
-		Select(failureRowColumns)
-	if limit > 0 {
-		db = db.Limit(limit)
+// ScanFailureRows 不在 SQL 中排序 text 列，也不在内存中累积分片结果。
+func (dao *taskRecordDao) ScanFailureRows(kt *kit.Kit, filter *TaskRecordBaseFilter,
+	visit func(*TaskFailureRow)) error {
+	db := dao.batchTaskQuery(kt, filter).Select(failureRowColumns)
+	rows, err := db.Rows()
+	if err != nil {
+		return err
 	}
-
-	rows := make([]*TaskFailureRow, 0)
-	if err := db.Find(&rows).Error; err != nil {
-		return nil, err
+	defer rows.Close()
+	for rows.Next() {
+		var row TaskFailureRow
+		if err := db.ScanRows(rows, &row); err != nil {
+			return err
+		}
+		visit(&row)
 	}
-	sortFailureRows(rows)
-	return rows, nil
+	return rows.Err()
 }
 
-// sortFailureRows 按任务记录创建时间倒序、id 倒序排序：
-// 按创建时间而非 start 排序，避免 start 为零值哨兵的未执行任务（如级联阻断）沉到最后。
-func sortFailureRows(rows []*TaskFailureRow) {
-	sort.Slice(rows, func(i, j int) bool {
-		if !rows[i].CreatedAt.Equal(rows[j].CreatedAt) {
-			return rows[i].CreatedAt.After(rows[j].CreatedAt)
-		}
-		return rows[i].ID > rows[j].ID
-	})
+// ListFailureRowsByIDs 回查时仍应用租户、业务、人员等基础范围限制。
+func (dao *taskRecordDao) ListFailureRowsByIDs(kt *kit.Kit, filter *TaskRecordBaseFilter,
+	ids []uint64) ([]*TaskFailureRow, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var rows []*TaskFailureRow
+	err := dao.batchTaskQuery(kt, filter).Select(failureRowColumns).Where("r.id IN ?", ids).Find(&rows).Error
+	return rows, err
 }
 
 // ListFailurePayloads implements TaskRecord.
@@ -334,6 +399,9 @@ func (dao *taskRecordDao) batchSideQuery(kit *kit.Kit, filter *TaskRecordBaseFil
 	if len(filter.BizIDs) > 0 {
 		db = db.Where("b.biz_id IN ?", filter.BizIDs)
 	}
+	if len(filter.BatchIDs) > 0 {
+		db = db.Where("b.id IN ?", filter.BatchIDs)
+	}
 	// 批次执行区间预筛：批次的 start_at / end_at 包住其下任务的执行时间，
 	// 先用批次起止区间与查询窗口求交，把历史批次挡在 join / EXISTS 之前。
 	// 否则统计时间窗只作用在 r 上（CASE 表达式无法走索引），MySQL 必须先把该业务
@@ -360,7 +428,7 @@ func (dao *taskRecordDao) taskRecordExistsQuery(kit *kit.Kit, filter *TaskRecord
 	sub := dao.genQ.TaskBatch.WithContext(skipTenantCtx).UnderlyingDB().Unscoped().
 		Table("task_records AS r").
 		Select("1").
-		Where("r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci").
+		Where("r.task_index = " + batchIDExpr).
 		Where("r.deleted_at IS NULL")
 	if filter.TaskIndexType != "" {
 		sub = sub.Where("r.task_index_type = ?", filter.TaskIndexType)
@@ -376,15 +444,8 @@ func (dao *taskRecordDao) taskRecordExistsQuery(kit *kit.Kit, filter *TaskRecord
 }
 
 // batchTaskQuery 构造「批次表驱动 + 任务记录 join」的基础查询，只服务需要任务记录行的失败明细。
-// join 用 CAST(b.id AS CHAR)：批次表先按租户、任务对象与批次终态收窄，再由批次主键
+// join 用 CAST(b.id AS CHAR CHARACTER SET ascii)：批次表先按租户、任务对象与批次终态收窄，再由批次主键
 // 驱动 task_records，task_index 侧因此能走 idx_task_index，一条 SQL 完成 join。
-// CAST 出来的字符串沿用连接默认排序规则，与 task_index 列比较时两端排序规则必须一致，否则报
-// Error 1267 Illegal mix of collations。正式库与任务框架建表的 task_index 都是
-// utf8mb4_general_ci；若写成 utf8mb4_unicode_ci，MySQL 会对索引列做排序规则转换，
-// 无法对 idx_task_index 做 ref 查找，统计 EXISTS 会退化成按 deleted_at 扫描并触发
-// 连接 readTimeout。这里显式 COLLATE 与列对齐，不再做运行时探测；换库后若复现 1267
-// 或 Warning 1739，应同步调整此处与库的排序规则。
-//
 // 时间窗按 applyTaskTimeRange 约束任务记录的有效起止时间。
 // 只需要批次引用时不要走这条 join（见 ListBatchRefs 的 EXISTS 半连接）。
 // 展开后的 SQL 形态：
@@ -392,7 +453,7 @@ func (dao *taskRecordDao) taskRecordExistsQuery(kit *kit.Kit, filter *TaskRecord
 //	SELECT r.id, r.created_at, r.task_id, r.task_index, ... , b.biz_id
 //	FROM task_batches AS b
 //	JOIN task_records AS r
-//	  ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci
+//	  ON r.task_index = CAST(b.id AS CHAR CHARACTER SET ascii)
 //	 AND r.task_index_type = 'task_batch'
 //	WHERE r.deleted_at IS NULL
 //	  AND b.tenant_id = 'default'
@@ -401,7 +462,7 @@ func (dao *taskRecordDao) taskRecordExistsQuery(kit *kit.Kit, filter *TaskRecord
 //	  AND (b.end_at IS NULL OR b.end_at >= <窗口起点>)
 //	  AND b.start_at <= <窗口终点>
 func (dao *taskRecordDao) batchTaskQuery(kit *kit.Kit, filter *TaskRecordBaseFilter) *gorm.DB {
-	joinCond := "JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci"
+	joinCond := "JOIN task_records AS r ON r.task_index = " + batchIDExpr
 	joinArgs := make([]interface{}, 0, 1)
 	if filter.TaskIndexType != "" {
 		joinCond += " AND r.task_index_type = ?"
@@ -448,7 +509,7 @@ func applyTaskTimeRange(db *gorm.DB, tableName string, start, end *time.Time) *g
 const aggregationColumns = "task_index, message, creator"
 
 // failureRowColumns 失败明细基础行所需列，带 join 别名。
-// task_index 用于还原批次 ID；id / created_at 只用于内存排序（见 sortFailureRows）；
+// task_index 用于还原批次 ID；id / created_at 只用于内存排序；
 // common_payload 不在基础扫描中读取，分页命中后按任务 ID 回填。
 // task_name、task_index_type、execution_time 不返回。
 const failureRowColumns = "r.id, r.created_at, r.task_id, r.task_index, r.status, r.message, " +

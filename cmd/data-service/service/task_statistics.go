@@ -13,15 +13,18 @@
 package service
 
 import (
+	"container/heap"
 	"context"
 	"encoding/json"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	itypes "github.com/Tencent/bk-bcs/bcs-common/common/task/types"
+	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/dao"
@@ -38,9 +41,18 @@ import (
 
 const (
 	// statisticsBatchChunk 单次 IN 查询携带的批次 ID 数量，避免 SQL 过长。
-	// 取 250：按每批次 200~400 条任务记录估算，单批失败行数在 5 万~10 万之间，
-	// 配合 statisticsFailureRowLimit 可以避免截断，同时把单批内存控制在 30~70MB。
 	statisticsBatchChunk = 250
+	// statisticsStatusBatchChunk 状态计数分片的批次数量。
+	// 状态计数只返回分组聚合结果、不占大内存，放宽到 1000 减少 SQL 往返；
+	// 10000 个批次时状态计数从 40 条 SQL 降到 10 条。
+	statisticsStatusBatchChunk = 1000
+	// statisticsBatchPageSize 批次引用按 ID 游标分页的每页数量。
+	// 每页只保留批次 ID 与业务 ID，10,000 条引用内存很小；相比逐条批次页查询，
+	// 可减少大时间范围下的批次引用 SQL 往返。
+	statisticsBatchPageSize = 10000
+	// statisticsQueryConcurrency 单次统计请求内并发执行的分片查询上限，
+	// 避免大范围统计同时占用过多数据库连接与内存。
+	statisticsQueryConcurrency = 4
 	// errorCodeTopN 错误码分布 Top N，其余归"其他"
 	errorCodeTopN = 10
 	// creatorTopN 人员分布 Top N，与原型一致固定为 3
@@ -57,17 +69,10 @@ const (
 	taskIndexTypeBatch = "task_batch"
 	// maxStatisticsCreators 人员筛选允许的最大人数，超出直接拒绝，避免 IN 列表过长
 	maxStatisticsCreators = 500
-	// maxStatisticsBatches 单次统计允许的批次上限，超出时要求调用方收窄时间范围
-	maxStatisticsBatches = 50000
 	// statisticsFailureRowLimit 单批（statisticsBatchChunk 个批次）失败记录的最大扫描行数，
 	// 超出时截断并记录日志。按 250 个批次、每批 400 条任务记录估算，单批最多 10 万行，
 	// 这里留 20% 余量取 12 万，单批内存峰值约 60~85MB。
 	statisticsFailureRowLimit = 120000
-	// maxFailureTaskRows 失败明细单次查询允许扫描的基础行数上限。
-	// 明细的扩展筛选与 filter_options 都基于基础范围（时间窗 + 创建人）的全量行计算，
-	// 无法只取分页那一页，因此与统计保持同一量级；超出时要求收窄范围，
-	// 不静默截断，避免总数与筛选选项不完整。
-	maxFailureTaskRows = 120000
 	// defaultFailureTaskLimit 失败明细默认分页条数
 	defaultFailureTaskLimit = 20
 	// failureNoErrorCodeOption 错误码筛选中表示「无错误码」的特殊选项
@@ -148,69 +153,232 @@ func (s *Service) TaskStatistics(ctx context.Context, req *pbds.TaskStatisticsRe
 			i18n.T(kt, "creators cannot exceed %d", maxStatisticsCreators))
 	}
 
-	batchRefs, err := s.listStatisticsBatchRefs(kt, req.GetCreators(), req.GetBizIds(), start, end)
+	batchFilter := statisticsTaskBaseFilter(kt, req.GetCreators(), req.GetBizIds(), start, end)
+	firstPage, err := s.listStatisticsBatchRefsPage(kt, batchFilter, 0)
+	if err != nil {
+		return nil, err
+	}
+	// 人员筛选项必须基于「业务 + 时间范围」的全部任务生成，不能叠加本次请求的 creators，
+	// 否则选中某个人员后，下拉列表中其他可选人员会消失。
+	// 未选人员时统计范围与筛选范围一致，可直接复用同一次扫描结果；已选人员时需单独汇总。
+	collectTaskCreators := len(req.GetCreators()) == 0
+	if len(firstPage) == 0 {
+		// 时间窗内没有符合条件的批次时直接返回空结果，避免退化成全表扫描
+		resp := emptyStatisticsResp()
+		if !collectTaskCreators {
+			taskCreators, creatorErr := s.collectStatisticsTaskCreators(kt, req.GetBizIds(), start, end)
+			if creatorErr != nil {
+				return nil, creatorErr
+			}
+			resp.TaskCreators = taskCreators
+		}
+		return resp, nil
+	}
+
+	agg, err := s.collectStatistics(kt, req.GetCreators(), start, end, batchFilter, firstPage,
+		collectTaskCreators)
 	if err != nil {
 		return nil, err
 	}
 
-	indexes := batchIndexes(batchRefs)
-	if len(indexes) == 0 {
-		// 时间窗内没有符合条件的批次时直接返回空结果，避免退化成全表扫描
-		return emptyStatisticsResp(), nil
-	}
+	bizNameMap := s.listBizNames(kt, agg.businesses)
 
-	taskCreators, err := s.listStatisticsTaskCreators(kt, req.GetBizIds(), start, end)
-	if err != nil {
-		logs.Errorf("list task creators failed, err: %v, rid: %s", err, kt.Rid)
-		return nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "list task creators failed, err: %v", err))
-	}
-
-	// 状态计数与失败聚合是两次独立查询，不是同一快照：两次查询之间若有新任务写入
-	// 或状态变更，概览失败数与图表数值可能存在少量偏差，此处按最终一致处理。
-	statusCounts, err := s.countStatisticsStatuses(kt, indexes, req.GetCreators(), start, end)
-	if err != nil {
-		logs.Errorf("count task status failed, err: %v, rid: %s", err, kt.Rid)
-		return nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "count task status failed, err: %v", err))
-	}
-
-	errorCodes, creators, businessCounts, err := s.aggregateStatisticsFailures(
-		kt, indexes, req.GetCreators(), start, end)
-	if err != nil {
-		logs.Errorf("list failed task for statistics failed, err: %v, rid: %s", err, kt.Rid)
-		return nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "list failed task for statistics failed, err: %v", err))
-	}
-
-	batchBizMap := batchBizIndex(batchRefs)
-	businesses := make(map[uint32]uint32, len(batchBizMap))
-	for taskIndex, count := range businessCounts {
-		if bizID, ok := batchBizMap[taskIndex]; ok {
-			businesses[bizID] += count
+	var taskCreators []string
+	if collectTaskCreators {
+		taskCreators = make([]string, 0, len(agg.taskCreatorSet))
+		for name := range agg.taskCreatorSet {
+			taskCreators = append(taskCreators, name)
+		}
+		sort.Strings(taskCreators)
+	} else {
+		taskCreators, err = s.collectStatisticsTaskCreators(kt, req.GetBizIds(), start, end)
+		if err != nil {
+			return nil, err
 		}
 	}
 
-	bizNameMap := s.listBizNames(kt, businesses)
-
 	return &pbds.TaskStatisticsResp{
-		Overview:     buildStatisticsOverview(statusCounts),
-		ErrorCodes:   buildChartItems(errorCodes, errorCodeTopN),
-		Creators:     buildChartItems(creators, creatorTopN),
-		Businesses:   buildChartItemsUint32(businesses, bizTopN, bizNameMap),
+		Overview:     buildStatisticsOverview(agg.statusCounts),
+		ErrorCodes:   buildChartItems(agg.errorCodes, errorCodeTopN),
+		Creators:     buildChartItems(agg.creators, creatorTopN),
+		Businesses:   buildChartItemsUint32(agg.businesses, bizTopN, bizNameMap),
 		TaskCreators: taskCreators,
 	}, nil
 }
 
+// statisticsAggregate 保存 TaskStatistics 并发扫描后的聚合结果。
+type statisticsAggregate struct {
+	statusCounts   map[string]int64
+	errorCodes     map[string]uint32
+	creators       map[string]uint32
+	businesses     map[uint32]uint32
+	taskCreatorSet map[string]struct{}
+}
+
+// collectStatistics 按批次引用分页扫描任务记录，分片查询并发执行并汇总统计结果。
+// 状态计数与失败聚合互不依赖，并行执行以缩短数据库等待；聚合更新仍由互斥锁串行化。
+func (s *Service) collectStatistics(kt *kit.Kit, creators []string, start, end *time.Time,
+	batchFilter *dao.TaskRecordBaseFilter, firstPage []*table.TaskBatch,
+	collectTaskCreators bool) (*statisticsAggregate, error) {
+	agg := &statisticsAggregate{
+		statusCounts:   make(map[string]int64),
+		errorCodes:     make(map[string]uint32),
+		creators:       make(map[string]uint32),
+		businesses:     make(map[uint32]uint32),
+		taskCreatorSet: make(map[string]struct{}),
+	}
+	var mu sync.Mutex
+
+	err := s.runStatisticsPages(kt, batchFilter, firstPage, func(kt *kit.Kit, g *errgroup.Group, page []*table.TaskBatch) {
+		gCtx := kt.Ctx
+		// 状态计数与任务创建人去重按同一分片查询，避免对全部批次做一次大范围 join + DISTINCT
+		for _, refChunk := range chunkTaskBatches(page, statisticsStatusBatchChunk) {
+			if gCtx.Err() != nil {
+				break
+			}
+			chunk := refChunk
+			g.Go(func() error {
+				if cancelErr := gCtx.Err(); cancelErr != nil {
+					return cancelErr
+				}
+				counts, names, queryErr := s.countStatisticsStatusChunk(kt, chunk, creators, start, end,
+					collectTaskCreators)
+				if queryErr != nil {
+					return queryErr
+				}
+				mu.Lock()
+				for status, count := range counts {
+					agg.statusCounts[status] += count
+				}
+				for _, name := range names {
+					agg.taskCreatorSet[name] = struct{}{}
+				}
+				mu.Unlock()
+				return nil
+			})
+		}
+
+		// 失败聚合按批次引用分片，聚合后只保留计数，不保留任务记录
+		for _, refChunk := range chunkTaskBatches(page, statisticsBatchChunk) {
+			if gCtx.Err() != nil {
+				break
+			}
+			chunk := refChunk
+			g.Go(func() error {
+				if cancelErr := gCtx.Err(); cancelErr != nil {
+					return cancelErr
+				}
+				codes, creatorCounts, businessCounts, queryErr := s.aggregateFailureChunk(
+					kt, chunk, creators, start, end)
+				if queryErr != nil {
+					return queryErr
+				}
+				mu.Lock()
+				for code, count := range codes {
+					agg.errorCodes[code] += count
+				}
+				for creator, count := range creatorCounts {
+					agg.creators[creator] += count
+				}
+				for bizID, count := range businessCounts {
+					agg.businesses[bizID] += count
+				}
+				mu.Unlock()
+				return nil
+			})
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	return agg, nil
+}
+
+// runStatisticsPages 让游标查询和各分片共享取消信号。游标先失败时保留其错误，
+// 分片先失败时由 Wait 返回触发取消的分片错误。
+func (s *Service) runStatisticsPages(kt *kit.Kit, filter *dao.TaskRecordBaseFilter, page []*table.TaskBatch,
+	schedule func(*kit.Kit, *errgroup.Group, []*table.TaskBatch)) error {
+	ctx, cancel := context.WithCancel(kt.Ctx)
+	defer cancel()
+	g, gCtx := errgroup.WithContext(ctx)
+	g.SetLimit(statisticsQueryConcurrency)
+	groupKit := kt.Clone()
+	groupKit.Ctx = gCtx
+	var pageErr error
+	for gCtx.Err() == nil && len(page) > 0 {
+		schedule(groupKit, g, page)
+		if gCtx.Err() != nil || len(page) < statisticsBatchPageSize {
+			break
+		}
+		cursor := page[len(page)-1].ID
+		if cursor == 0 {
+			break
+		}
+		next, err := s.listStatisticsBatchRefsPage(groupKit, filter, cursor)
+		if err != nil {
+			if gCtx.Err() == nil {
+				pageErr = err
+				cancel()
+			}
+			break
+		}
+		page = next
+	}
+	err := g.Wait()
+	if pageErr != nil {
+		return pageErr
+	}
+	if err != nil {
+		return err
+	}
+	return kt.Ctx.Err()
+}
+
+// countStatisticsStatusChunk 统计一个批次分片的状态计数与任务创建人。
+func (s *Service) countStatisticsStatusChunk(kt *kit.Kit, chunk []*table.TaskBatch, creators []string,
+	start, end *time.Time, collectTaskCreators bool) (map[string]int64, []string, error) {
+	indexes := batchIndexes(chunk)
+	counts, err := s.countStatisticsStatuses(kt, indexes, creators, start, end)
+	if err != nil {
+		logs.Errorf("count task status failed, err: %v, rid: %s", err, kt.Rid)
+		return nil, nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "count task status failed, err: %v", err))
+	}
+	if !collectTaskCreators {
+		// 人员筛选开启时批次范围已被收窄，任务创建人改由不含人员条件的范围单独汇总
+		return counts, nil, nil
+	}
+	names, err := s.listStatisticsTaskCreators(kt, indexes, start, end)
+	if err != nil {
+		logs.Errorf("list task creators failed, err: %v, rid: %s", err, kt.Rid)
+		return nil, nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "list task creators failed, err: %v", err))
+	}
+	return counts, names, nil
+}
+
+// aggregateFailureChunk 聚合一个批次分片的失败任务分布。
+func (s *Service) aggregateFailureChunk(kt *kit.Kit, chunk []*table.TaskBatch, creators []string,
+	start, end *time.Time) (map[string]uint32, map[string]uint32, map[uint32]uint32, error) {
+	codes, creatorCounts, businessCounts, err := s.aggregateStatisticsFailures(
+		kt, chunk, creators, start, end)
+	if err != nil {
+		logs.Errorf("list failed task for statistics failed, err: %v, rid: %s", err, kt.Rid)
+		return nil, nil, nil, errf.Errorf(errf.DBOpFailed, "%s",
+			i18n.T(kt, "list failed task for statistics failed, err: %v", err))
+	}
+	return codes, creatorCounts, businessCounts, nil
+}
+
 // TaskFailureTasks implements pbds.DataServer.
-// 批次表做驱动表并 join 任务记录表：批次一条对应任务多条，先取批次 ID 再 IN 回查会
-// 放大成多轮查询，交给数据库一次 join 更简单。
-//
 // 筛选分两层：
 //  1. 基础范围（time_range_start/time_range_end + creators）在 SQL 侧收敛，同时决定 filter_options；
 //     time_range_start / time_range_end 约束任务记录的有效起止时间，缺失时按 DAO 规则回退；
 //  2. 扩展筛选（任务 ID、状态、业务、时间、错误码、失败信息）在内存中按行计算——
 //     错误码与失败原因需要解析 message，无法下推到 SQL；且 filter_options 必须基于
-//     基础范围生成（选择某个维度后其他维度不能收缩），因此只扫描一次基础行集，
-//     行序由 DAO 在内存中按 created_at DESC、id DESC 排好（按记录创建时间而非 start 排序，
-//     避免 start 为零值哨兵的未执行任务沉底），分页在内存中完成。
+//     基础范围生成（选择某个维度后其他维度不能收缩），因此首轮扫描全部基础行。
+//
+// 基础失败行不再一次性加载：批次引用按 ID 游标分页，页内按批次分片（statisticsBatchChunk）
+// 并发查询失败行，用互斥锁顺序送入流式聚合器，累计筛选选项、扩展筛选命中数与
+// 分页排序键（created_at DESC、id DESC）。仅当前页回查明细及 common_payload。
 //
 // 筛选口径与 TaskStatistics 一致：业务必选，时间范围决定范围，人员可选；
 // 业务为空时返回空结果。
@@ -246,8 +414,7 @@ func (s *Service) TaskFailureTasks(ctx context.Context, req *pbds.TaskFailureTas
 		return nil, errf.Errorf(errf.InvalidParameter, "%s", i18n.T(kt, "validate page parameters failed, err: %v", err))
 	}
 
-	// 多取一条用于判断是否超出扫描上限，避免把截断后的行集当成全量
-	rows, err := s.dao.TaskRecord().ListFailureRows(kt, &dao.TaskRecordBaseFilter{
+	baseFilter := &dao.TaskRecordBaseFilter{
 		TenantID:        kt.TenantID,
 		TaskIndexType:   taskIndexTypeBatch,
 		TaskObjects:     statisticsTaskObjects,
@@ -258,38 +425,123 @@ func (s *Service) TaskFailureTasks(ctx context.Context, req *pbds.TaskFailureTas
 		RecordCreators:  req.GetCreators(),
 		BizIDs:          req.GetBizIds(),
 		ExcludeStatuses: nonFailedStatuses,
-	}, maxFailureTaskRows+1)
+	}
+
+	// 不再一次性拉取全部失败行：按批次 ID 游标分页读取批次引用，页内再按批次分片并发查询失败行，
+	// 流式累计筛选选项、扩展筛选命中数和分页排序键，避免单条 SQL 超时与全量行内存膨胀。
+	pageRefs, err := s.listStatisticsBatchRefsPage(kt, baseFilter, 0)
 	if err != nil {
-		logs.Errorf("list failed task detail failed, err: %v, rid: %s", err, kt.Rid)
-		return nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "list failed task detail failed, err: %v", err))
-	}
-	if len(rows) > maxFailureTaskRows {
-		return nil, errf.Errorf(errf.InvalidParameter, "%s", i18n.T(kt,
-			"too many failure tasks in the time range, max %d, please narrow it down", maxFailureTaskRows))
+		return nil, err
 	}
 
-	bizNameMap := s.listFailureBizNames(kt, rows)
-	// filter_options 只依赖基础范围，保证选择扩展条件后其他维度选项不收缩
-	filterOptions := buildFailureFilterOptions(rows, bizNameMap)
-
-	filtered := make([]*dao.TaskFailureRow, 0, len(rows))
-	for _, row := range rows {
-		if matchFailureSearch(row, search, bizNameMap) {
-			filtered = append(filtered, row)
+	bizNameMap := make(map[uint32]string)
+	if len(pageRefs) > 0 {
+		bizIDs := make(map[uint32]uint32, len(req.GetBizIds()))
+		for _, bizID := range req.GetBizIds() {
+			bizIDs[bizID] = bizID
 		}
+		bizNameMap = s.listBizNames(kt, bizIDs)
 	}
 
-	page := pageFailureRows(filtered, opt.Start, opt.Limit)
+	aggregate, err := s.scanFailureTasks(kt, baseFilter, search, bizNameMap, opt, pageRefs)
+	if err != nil {
+		return nil, err
+	}
+
+	page, err := s.failurePageRows(kt, baseFilter, aggregate.pageIDs())
+	if err != nil {
+		return nil, err
+	}
 	list, err := s.buildFailureTaskItems(kt, page, bizNameMap)
 	if err != nil {
 		return nil, err
 	}
 
 	return &pbds.TaskFailureTasksResp{
-		Count:         uint32(len(filtered)),
+		Count:         uint32(aggregate.matched),
 		List:          list,
-		FilterOptions: filterOptions,
+		FilterOptions: aggregate.filterOptions(bizNameMap),
 	}, nil
+}
+
+// failurePageWindow 限制单次扫描保留的排序键数量，20 万个键约 6.1 MiB。
+const failurePageWindow = 200000
+
+// scanFailureTasks 超深分页按排序键分窗口推进，只有首轮收集选项、计算总数。
+// 越界空页无需再次扫描。重复扫描延用统计接口的最终一致性语义。
+func (s *Service) scanFailureTasks(kt *kit.Kit, baseFilter *dao.TaskRecordBaseFilter,
+	search *failureSearch, bizNameMap map[uint32]string, opt *types.BasePage,
+	pageRefs []*table.TaskBatch) (*failureRowAggregator, error) {
+	aggregate := newFailureRowAggregator(opt.Start, opt.Limit)
+	var aggregateMu sync.Mutex
+	schedule := func(kt *kit.Kit, g *errgroup.Group, pageRefs []*table.TaskBatch) {
+		gCtx := kt.Ctx
+		for _, refChunk := range chunkTaskBatches(pageRefs, statisticsBatchChunk) {
+			if gCtx.Err() != nil {
+				break
+			}
+			chunk := refChunk
+			g.Go(func() error {
+				if cancelErr := gCtx.Err(); cancelErr != nil {
+					return cancelErr
+				}
+				batchIDs := make([]uint32, 0, len(chunk))
+				for _, ref := range chunk {
+					batchIDs = append(batchIDs, ref.ID)
+				}
+				chunkFilter := *baseFilter
+				chunkFilter.BatchIDs = batchIDs
+				queryErr := s.dao.TaskRecord().ScanFailureRows(kt, &chunkFilter, func(row *dao.TaskFailureRow) {
+					aggregateMu.Lock()
+					aggregate.addRow(row, search, bizNameMap)
+					aggregateMu.Unlock()
+				})
+				if queryErr != nil {
+					logs.Errorf("list failed task detail failed, err: %v, rid: %s", queryErr, kt.Rid)
+					return errf.Errorf(errf.DBOpFailed, "%s",
+						i18n.T(kt, "list failed task detail failed, err: %v", queryErr))
+				}
+				return nil
+			})
+		}
+	}
+	for {
+		if err := s.runStatisticsPages(kt, baseFilter, pageRefs, schedule); err != nil {
+			return nil, err
+		}
+		if uint64(opt.Start) >= uint64(aggregate.matched) || aggregate.start < failurePageWindow ||
+			aggregate.pageRows.Len() < failurePageWindow {
+			return aggregate, nil
+		}
+		boundary := aggregate.pageRows.rows[0]
+		aggregate.before = &boundary
+		aggregate.start -= failurePageWindow
+		aggregate.pageRows.rows = aggregate.pageRows.rows[:0]
+		aggregate.pageRows.limit = failureHeapLimit(aggregate.start, opt.Limit)
+	}
+}
+
+// failurePageRows 仅回查当前页，并按堆选出的顺序恢复 SQL IN 的无序结果。
+func (s *Service) failurePageRows(kt *kit.Kit, filter *dao.TaskRecordBaseFilter,
+	ids []uint64) ([]*dao.TaskFailureRow, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := s.dao.TaskRecord().ListFailureRowsByIDs(kt, filter, ids)
+	if err != nil {
+		return nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "list failed task detail failed, err: %v", err))
+	}
+	byID := make(map[uint64]*dao.TaskFailureRow, len(rows))
+	for _, row := range rows {
+		byID[row.ID] = row
+	}
+	page := make([]*dao.TaskFailureRow, 0, len(ids))
+	for _, id := range ids {
+		if row := byID[id]; row != nil {
+			page = append(page, row)
+		}
+	}
+	return page, nil
 }
 
 // failureSearch 失败明细扩展筛选条件（解析态）。
@@ -548,29 +800,6 @@ func matchFailureSearch(row *dao.TaskFailureRow, search *failureSearch, bizNames
 	return true
 }
 
-// pageFailureRows 在内存中对已排序的失败行分页，越界时返回空页。
-func pageFailureRows(rows []*dao.TaskFailureRow, start uint32, limit uint) []*dao.TaskFailureRow {
-	if int(start) >= len(rows) {
-		return nil
-	}
-	end := int(start) + int(limit)
-	if end > len(rows) || end < 0 {
-		end = len(rows)
-	}
-	return rows[start:end]
-}
-
-// listFailureBizNames 查询基础结果集涉及的业务名称映射，映射失败时降级为空。
-func (s *Service) listFailureBizNames(kt *kit.Kit, rows []*dao.TaskFailureRow) map[uint32]string {
-	bizIDs := make(map[uint32]uint32, len(rows))
-	for _, row := range rows {
-		if row.BizID > 0 {
-			bizIDs[row.BizID] = row.BizID
-		}
-	}
-	return s.listBizNames(kt, bizIDs)
-}
-
 // buildFailureTaskItems 组装当前页明细。common_payload 只对本页任务回填，避免全量扫描大字段。
 func (s *Service) buildFailureTaskItems(kt *kit.Kit, rows []*dao.TaskFailureRow,
 	bizNames map[uint32]string) ([]*pbtb.FailureTaskItem, error) {
@@ -610,60 +839,258 @@ func (s *Service) buildFailureTaskItems(kt *kit.Kit, rows []*dao.TaskFailureRow,
 	return list, nil
 }
 
+// failureRowOrder 用于失败明细的全局倒序（created_at DESC, id DESC）比较。
+type failureRowOrder struct {
+	createdAt time.Time
+	rowID     uint64
+}
+
+func failureRowOrderOf(row *dao.TaskFailureRow) failureRowOrder {
+	return failureRowOrder{createdAt: row.CreatedAt, rowID: row.ID}
+}
+
+func failureRowOrderBefore(a, b failureRowOrder) bool {
+	if !a.createdAt.Equal(b.createdAt) {
+		return a.createdAt.Before(b.createdAt)
+	}
+	return a.rowID < b.rowID
+}
+
+func failureRowOrderNewer(a, b failureRowOrder) bool {
+	return failureRowOrderBefore(b, a)
+}
+
+// failurePageHeap 只保存创建时间和主键，避免持有消息正文。
+// 堆顶为当前保留行中最旧的一条（created_at、id 最小），便于新行替换或丢弃。
+type failurePageHeap struct {
+	limit int
+	rows  []failureRowOrder
+}
+
+func (h failurePageHeap) Len() int { return len(h.rows) }
+
+func (h failurePageHeap) Less(i, j int) bool {
+	return failureRowOrderBefore(h.rows[i], h.rows[j])
+}
+
+func (h failurePageHeap) Swap(i, j int) { h.rows[i], h.rows[j] = h.rows[j], h.rows[i] }
+
+func (h *failurePageHeap) Push(x any) {
+	h.rows = append(h.rows, x.(failureRowOrder))
+}
+
+func (h *failurePageHeap) Pop() any {
+	old := h.rows
+	n := len(old)
+	item := old[n-1]
+	h.rows = old[:n-1]
+	return item
+}
+
+func (h *failurePageHeap) add(row failureRowOrder) {
+	if h.limit <= 0 {
+		return
+	}
+	if h.Len() < h.limit {
+		heap.Push(h, row)
+		return
+	}
+	if !failureRowOrderNewer(row, h.rows[0]) {
+		return
+	}
+	h.rows[0] = row
+	heap.Fix(h, 0)
+}
+
+// failureTaskIDOption 是任务 ID 选项及其所在行的全局排序键。
+type failureTaskIDOption struct {
+	taskID string
+	order  failureRowOrder
+}
+
+// failureTaskIDTop 只保留全局最新的 maxFailureTaskIDOptions 个不同任务 ID。
+type failureTaskIDTop struct {
+	limit    int
+	selected map[string]struct{}
+	items    []failureTaskIDOption // 按 order 升序，末尾最新
+}
+
+func (t *failureTaskIDTop) add(row *dao.TaskFailureRow) {
+	if t.limit <= 0 || row.TaskID == "" {
+		return
+	}
+	if _, ok := t.selected[row.TaskID]; ok {
+		return
+	}
+	order := failureRowOrderOf(row)
+	if len(t.items) >= t.limit && !failureRowOrderNewer(order, t.items[0].order) {
+		return
+	}
+	idx := sort.Search(len(t.items), func(i int) bool {
+		return !failureRowOrderBefore(t.items[i].order, order)
+	})
+	t.items = append(t.items, failureTaskIDOption{})
+	copy(t.items[idx+1:], t.items[idx:])
+	t.items[idx] = failureTaskIDOption{taskID: row.TaskID, order: order}
+	t.selected[row.TaskID] = struct{}{}
+	if len(t.items) > t.limit {
+		oldest := t.items[0]
+		t.items = t.items[1:]
+		delete(t.selected, oldest.taskID)
+	}
+}
+
+func (t *failureTaskIDTop) sortedIDs() []string {
+	ids := make([]string, 0, len(t.items))
+	for _, item := range t.items {
+		ids = append(ids, item.taskID)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+// failureStringTop 只保留字典序最大的 maxFailureTimeOptions 个不同时间字符串。
+// 时间格式定长且 UTC，字典序与时间序一致，与 latestChoices 的截断口径保持一致。
+type failureStringTop struct {
+	limit int
+	items []string // 升序，末尾最新
+}
+
+func (t *failureStringTop) add(value string) {
+	if t.limit <= 0 || value == "" {
+		return
+	}
+	if len(t.items) >= t.limit && value <= t.items[0] {
+		return
+	}
+	idx := sort.SearchStrings(t.items, value)
+	if idx < len(t.items) && t.items[idx] == value {
+		return
+	}
+	t.items = append(t.items, "")
+	copy(t.items[idx+1:], t.items[idx:])
+	t.items[idx] = value
+	if len(t.items) > t.limit {
+		t.items = t.items[1:]
+	}
+}
+
+// failureRowAggregator 流式聚合失败明细：筛选选项覆盖全部基础行，分页只保留当前窗口的排序键。
+type failureRowAggregator struct {
+	start      uint32
+	before     *failureRowOrder
+	pageRows   failurePageHeap
+	taskIDs    *failureTaskIDTop
+	creators   map[string]struct{}
+	statuses   map[string]struct{}
+	bizNames   map[string]struct{}
+	bizIDs     map[uint32]struct{}
+	startTimes failureStringTop
+	endTimes   failureStringTop
+	errorCodes map[string]struct{}
+	matched    int
+}
+
+func failureHeapLimit(start uint32, limit uint) int {
+	if start >= failurePageWindow {
+		return failurePageWindow
+	}
+	return int(start) + int(limit)
+}
+
+func newFailureRowAggregator(start uint32, limit uint) *failureRowAggregator {
+	return &failureRowAggregator{
+		start:    start,
+		pageRows: failurePageHeap{limit: failureHeapLimit(start, limit)},
+		taskIDs: &failureTaskIDTop{
+			limit:    maxFailureTaskIDOptions,
+			selected: make(map[string]struct{}, maxFailureTaskIDOptions),
+		},
+		creators:   make(map[string]struct{}),
+		statuses:   make(map[string]struct{}),
+		bizNames:   make(map[string]struct{}),
+		bizIDs:     make(map[uint32]struct{}),
+		startTimes: failureStringTop{limit: maxFailureTimeOptions},
+		endTimes:   failureStringTop{limit: maxFailureTimeOptions},
+		errorCodes: make(map[string]struct{}),
+	}
+}
+
+func (a *failureRowAggregator) addRow(row *dao.TaskFailureRow, search *failureSearch,
+	bizNames map[uint32]string) {
+	order := failureRowOrderOf(row)
+	if a.before == nil {
+		a.addOptions(row, bizNames)
+	} else if !failureRowOrderBefore(order, *a.before) {
+		return
+	}
+	if !matchFailureSearch(row, search, bizNames) {
+		return
+	}
+	if a.before == nil {
+		a.matched++
+	}
+	a.pageRows.add(order)
+}
+
+func (a *failureRowAggregator) addOptions(row *dao.TaskFailureRow, bizNames map[uint32]string) {
+	a.taskIDs.add(row)
+	a.creators[failureCreatorOf(row.Creator)] = struct{}{}
+	if row.Status != "" {
+		a.statuses[row.Status] = struct{}{}
+	}
+	if row.BizID > 0 {
+		a.bizIDs[row.BizID] = struct{}{}
+	}
+	// 业务名称缺失时回落业务 ID，保证 CMDB 映射失败也能产出可选项
+	if name := failureBizName(row.BizID, bizNames); name != "" {
+		a.bizNames[name] = struct{}{}
+	}
+	// 哨兵值（1970-01-01）不是真实执行时间，不作为筛选选项输出
+	if !taskTimeUnset(row.Start) {
+		a.startTimes.add(row.Start.UTC().Format(failureTimeOptionLayout))
+	}
+	if !taskTimeUnset(row.End) {
+		a.endTimes.add(row.End.UTC().Format(failureTimeOptionLayout))
+	}
+	a.errorCodes[errorCodeKeyOf(row.Message)] = struct{}{}
+}
+
+// pageIDs 堆顶最旧，逆序弹出当前页即可，无需复制和排序整个堆。
+func (a *failureRowAggregator) pageIDs() []uint64 {
+	if uint64(a.start) >= uint64(a.pageRows.Len()) {
+		return nil
+	}
+	ids := make([]uint64, a.pageRows.Len()-int(a.start))
+	for i := len(ids) - 1; i >= 0; i-- {
+		ids[i] = heap.Pop(&a.pageRows).(failureRowOrder).rowID
+	}
+	return ids
+}
+
+func (a *failureRowAggregator) filterOptions(bizNames map[uint32]string) *pbtb.TaskFailureFilterOptions {
+	return &pbtb.TaskFailureFilterOptions{
+		TaskIds:    choicesOf(a.taskIDs.sortedIDs()),
+		Creators:   sortedChoices(a.creators),
+		Statuses:   sortedChoices(a.statuses),
+		BizNames:   sortedChoices(a.bizNames),
+		BizIds:     sortedBizIDChoices(a.bizIDs, bizNames),
+		StartTimes: choicesOf(a.startTimes.items),
+		EndTimes:   choicesOf(a.endTimes.items),
+		ErrorCodes: errorCodeChoices(a.errorCodes),
+	}
+}
+
 // buildFailureFilterOptions 基于基础范围（未应用扩展筛选）的行生成各维度可选项。
 // 开始/结束时间以 UTC 返回并保留小数秒，只保留最新的 maxFailureTimeOptions 个；任务 ID 只取最新的
-// maxFailureTaskIDOptions 个（行已按 created_at 倒序），避免响应超过 gRPC 接收上限。
+// maxFailureTaskIDOptions 个，避免响应超过 gRPC 接收上限。
 func buildFailureFilterOptions(rows []*dao.TaskFailureRow,
 	bizNames map[uint32]string) *pbtb.TaskFailureFilterOptions {
-	taskIDs := make([]string, 0, maxFailureTaskIDOptions)
-	taskIDSeen := make(map[string]struct{}, maxFailureTaskIDOptions)
-	creators := make(map[string]struct{}, len(rows))
-	statuses := make(map[string]struct{}, len(rows))
-	bizNameOptions := make(map[string]struct{}, len(rows))
-	bizIDOptions := make(map[uint32]struct{}, len(rows))
-	startTimes := make(map[string]struct{}, len(rows))
-	endTimes := make(map[string]struct{}, len(rows))
-	errorCodes := make(map[string]struct{}, len(rows))
-
+	aggregate := newFailureRowAggregator(0, 0)
 	for _, row := range rows {
-		if row.TaskID != "" {
-			if _, ok := taskIDSeen[row.TaskID]; !ok && len(taskIDs) < maxFailureTaskIDOptions {
-				taskIDSeen[row.TaskID] = struct{}{}
-				taskIDs = append(taskIDs, row.TaskID)
-			}
-		}
-		creators[failureCreatorOf(row.Creator)] = struct{}{}
-		if row.Status != "" {
-			statuses[row.Status] = struct{}{}
-		}
-		if row.BizID > 0 {
-			bizIDOptions[row.BizID] = struct{}{}
-		}
-		// 业务名称缺失时回落业务 ID，保证 CMDB 映射失败也能产出可选项
-		if name := failureBizName(row.BizID, bizNames); name != "" {
-			bizNameOptions[name] = struct{}{}
-		}
-		// 哨兵值（1970-01-01）不是真实执行时间，不作为筛选选项输出
-		if !taskTimeUnset(row.Start) {
-			startTimes[row.Start.UTC().Format(failureTimeOptionLayout)] = struct{}{}
-		}
-		if !taskTimeUnset(row.End) {
-			endTimes[row.End.UTC().Format(failureTimeOptionLayout)] = struct{}{}
-		}
-		errorCodes[errorCodeKeyOf(row.Message)] = struct{}{}
+		aggregate.addOptions(row, bizNames)
 	}
-	sort.Strings(taskIDs)
-
-	return &pbtb.TaskFailureFilterOptions{
-		TaskIds:    choicesOf(taskIDs),
-		Creators:   sortedChoices(creators),
-		Statuses:   sortedChoices(statuses),
-		BizNames:   sortedChoices(bizNameOptions),
-		BizIds:     sortedBizIDChoices(bizIDOptions, bizNames),
-		StartTimes: latestChoices(startTimes, maxFailureTimeOptions),
-		EndTimes:   latestChoices(endTimes, maxFailureTimeOptions),
-		ErrorCodes: errorCodeChoices(errorCodes),
-	}
+	return aggregate.filterOptions(bizNames)
 }
 
 // failureCreatorOf 创建人为空时统一归 "-"，与人员分布口径一致。
@@ -711,16 +1138,6 @@ func sortedChoices(values map[string]struct{}) []*pbtb.Choice {
 	}
 	sort.Strings(keys)
 	return choicesOf(keys)
-}
-
-// latestChoices 将字符串集合转为按字典序升序的选项列表，只保留最新的 limit 个。
-// 时间选项使用 UTC，同一秒内省略尾随的零也保持字典序与时间序一致。
-func latestChoices(values map[string]struct{}, limit int) []*pbtb.Choice {
-	choices := sortedChoices(values)
-	if len(choices) > limit {
-		choices = choices[len(choices)-limit:]
-	}
-	return choices
 }
 
 // choicesOf 将已排序的字符串列表转为选项列表，id 与 name 相同。
@@ -787,14 +1204,10 @@ func stringSet(values []string) map[string]struct{} {
 	return result
 }
 
-// listStatisticsBatchRefs 查询参与统计的批次引用。
-// 统计范围按调用方传入的业务列表（bizIDs）收窄，同时按任务执行时间、人员、任务对象与批次终态过滤；
-// bizIDs 为空时不按业务过滤，保留 data-service 旧调用方的平台级口径。
-// 时间窗落在 task_records.start / end 上，因此先从「批次 × 任务记录」的 join 里取批次引用，
-// 再按 statisticsBatchChunk 分批查询任务记录并在内存聚合。
-func (s *Service) listStatisticsBatchRefs(kt *kit.Kit, creators []string, bizIDs []uint32, start, end *time.Time) (
-	[]*table.TaskBatch, error) {
-	filter := &dao.TaskRecordBaseFilter{
+// statisticsTaskBaseFilter 构造统计与明细共用的基础筛选条件。
+// 时间窗落在任务记录的有效起止时间上，业务、批次终态、任务对象与人员同时作用在批次侧和任务记录侧。
+func statisticsTaskBaseFilter(kt *kit.Kit, creators []string, bizIDs []uint32, start, end *time.Time) *dao.TaskRecordBaseFilter {
+	return &dao.TaskRecordBaseFilter{
 		TenantID:       kt.TenantID,
 		TaskIndexType:  taskIndexTypeBatch,
 		TaskObjects:    statisticsTaskObjects,
@@ -805,35 +1218,77 @@ func (s *Service) listStatisticsBatchRefs(kt *kit.Kit, creators []string, bizIDs
 		RecordCreators: creators,
 		BizIDs:         bizIDs,
 	}
+}
 
-	// 多取一条用于判断是否超限，避免把截断后的批次当成全量
-	refs, err := s.dao.TaskRecord().ListBatchRefs(kt, filter, maxStatisticsBatches+1)
+// listStatisticsBatchRefsPage 查询一页参与统计的批次引用。
+// 批次引用按批次 ID 倒序游标分页，避免大时间范围内一次取回全部批次；
+// 时间窗与筛选条件落在「批次 × 任务记录」的 EXISTS 半连接里，
+// 后续再按 statisticsStatusBatchChunk / statisticsBatchChunk 分片查询任务记录并在内存聚合。
+func (s *Service) listStatisticsBatchRefsPage(kt *kit.Kit, filter *dao.TaskRecordBaseFilter,
+	cursor uint32) ([]*table.TaskBatch, error) {
+	refs, err := s.dao.TaskRecord().ListBatchRefsPage(kt, filter, cursor, statisticsBatchPageSize)
 	if err != nil {
 		logs.Errorf("list task batch refs failed, err: %v, rid: %s", err, kt.Rid)
 		return nil, errf.Errorf(errf.DBOpFailed, "%s", i18n.T(kt, "list task batch refs failed, err: %v", err))
 	}
-	if len(refs) > maxStatisticsBatches {
-		return nil, errf.Errorf(errf.InvalidParameter, "%s",
-			i18n.T(kt, "too many task batches in the time range, max %d, please narrow it down", maxStatisticsBatches))
-	}
-
 	return refs, nil
 }
 
-// listStatisticsTaskCreators 查询统计范围内全部任务记录的创建人（去重），用于响应返回人员列表。
-// 人员范围由所选业务与时间范围确定，不受请求 creators 筛选影响。
-func (s *Service) listStatisticsTaskCreators(kt *kit.Kit, bizIDs []uint32, start, end *time.Time) (
+// collectStatisticsTaskCreators 汇总「所选业务 + 时间范围」内全部任务记录的创建人（去重、按字典序排序），
+// 用于前端人员筛选下拉选项。范围不包含人员筛选条件，避免选中某个人员后其他可选人员消失。
+func (s *Service) collectStatisticsTaskCreators(kt *kit.Kit, bizIDs []uint32, start, end *time.Time) (
 	[]string, error) {
-	filter := &dao.TaskRecordBaseFilter{
-		TenantID:      kt.TenantID,
+	filter := statisticsTaskBaseFilter(kt, nil, bizIDs, start, end)
+	creatorSet := make(map[string]struct{})
+
+	page, err := s.listStatisticsBatchRefsPage(kt, filter, 0)
+	if err != nil {
+		return nil, err
+	}
+	for len(page) > 0 {
+		for _, refChunk := range chunkTaskBatches(page, statisticsStatusBatchChunk) {
+			names, queryErr := s.listStatisticsTaskCreators(kt, batchIndexes(refChunk), start, end)
+			if queryErr != nil {
+				logs.Errorf("list task creators failed, err: %v, rid: %s", queryErr, kt.Rid)
+				return nil, errf.Errorf(errf.DBOpFailed, "%s",
+					i18n.T(kt, "list task creators failed, err: %v", queryErr))
+			}
+			for _, name := range names {
+				creatorSet[name] = struct{}{}
+			}
+		}
+		if len(page) < statisticsBatchPageSize {
+			break
+		}
+		cursor := page[len(page)-1].ID
+		if cursor == 0 {
+			break
+		}
+		page, err = s.listStatisticsBatchRefsPage(kt, filter, cursor)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	result := make([]string, 0, len(creatorSet))
+	for name := range creatorSet {
+		result = append(result, name)
+	}
+	sort.Strings(result)
+	return result, nil
+}
+
+// listStatisticsTaskCreators 查询一个批次分片内全部任务记录的创建人（去重），用于响应返回人员列表。
+// 人员范围由所选业务与时间范围确定，不受请求 creators 筛选影响；
+// 按批次分片直查任务记录表，避免对全部批次做一次大范围 join + DISTINCT 超过连接读超时。
+func (s *Service) listStatisticsTaskCreators(kt *kit.Kit, indexes []string, start, end *time.Time) (
+	[]string, error) {
+	names, err := s.dao.TaskRecord().ListCreators(kt, &dao.TaskRecordFilter{
 		TaskIndexType: taskIndexTypeBatch,
-		TaskObjects:   statisticsTaskObjects,
-		BatchStatuses: finishedBatchStatuses,
+		TaskIndexes:   indexes,
 		StartTime:     start,
 		EndTime:       end,
-		BizIDs:        bizIDs,
-	}
-	names, err := s.dao.TaskRecord().ListTaskCreators(kt, filter)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -860,7 +1315,7 @@ func (s *Service) listStatisticsTaskCreators(kt *kit.Kit, bizIDs []uint32, start
 func (s *Service) countStatisticsStatuses(kt *kit.Kit, indexes []string, creators []string,
 	start, end *time.Time) (map[string]int64, error) {
 	result := make(map[string]int64)
-	for _, chunk := range chunkStrings(indexes, statisticsBatchChunk) {
+	for _, chunk := range chunkStrings(indexes, statisticsStatusBatchChunk) {
 		counts, err := s.dao.TaskRecord().StatusCount(kt, &dao.TaskRecordFilter{
 			TaskIndexes:   chunk,
 			TaskIndexType: taskIndexTypeBatch,
@@ -878,48 +1333,81 @@ func (s *Service) countStatisticsStatuses(kt *kit.Kit, indexes []string, creator
 	return result, nil
 }
 
-// aggregateStatisticsFailures 分片扫描失败任务并聚合图表数据。
-// 返回错误码分布、人员分布与按批次维度累加的失败数；每批记录聚合后即丢弃，只保留计数。
+// aggregateStatisticsFailures 聚合一页中的一个失败任务分片。
+// 返回错误码分布、人员分布与按业务维度累加的失败数；记录聚合后即丢弃，只保留计数。
 // 时间条件与批次引用查询保持一致，保证概览与图表的时间口径相同。
-func (s *Service) aggregateStatisticsFailures(kt *kit.Kit, indexes []string, creators []string,
-	start, end *time.Time) (map[string]uint32, map[string]uint32, map[string]uint32, error) {
+func (s *Service) aggregateStatisticsFailures(kt *kit.Kit, refs []*table.TaskBatch, creators []string,
+	start, end *time.Time) (map[string]uint32, map[string]uint32, map[uint32]uint32, error) {
 	errorCodes := make(map[string]uint32)
 	creatorCounts := make(map[string]uint32)
-	businessCounts := make(map[string]uint32)
+	businessCounts := make(map[uint32]uint32)
+	if len(refs) == 0 {
+		return errorCodes, creatorCounts, businessCounts, nil
+	}
 
-	for _, chunk := range chunkStrings(indexes, statisticsBatchChunk) {
-		records, err := s.dao.TaskRecord().ListForStatistics(kt, &dao.TaskRecordFilter{
-			TaskIndexes:     chunk,
-			TaskIndexType:   taskIndexTypeBatch,
-			Creators:        creators,
-			StartTime:       start,
-			EndTime:         end,
-			ExcludeStatuses: nonFailedStatuses,
-		}, statisticsFailureRowLimit)
+	indexes := batchIndexes(refs)
+	batchBiz := batchBizIndex(refs)
+	filter := &dao.TaskRecordFilter{
+		TaskIndexes:     indexes,
+		TaskIndexType:   taskIndexTypeBatch,
+		Creators:        creators,
+		StartTime:       start,
+		EndTime:         end,
+		ExcludeStatuses: nonFailedStatuses,
+	}
+	// 先无序扫描，未超过行数上限时直接聚合，避免为 message 等 text 列做无谓排序；
+	// 超限时再按创建时间倒序重查，保证被截断的分布仍取最新记录。
+	records, err := s.dao.TaskRecord().ListForStatisticsUnordered(
+		kt, filter, statisticsFailureRowLimit+1)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if len(records) > statisticsFailureRowLimit {
+		logs.Errorf("failure aggregation truncated at %d rows for one batch chunk, rid: %s",
+			statisticsFailureRowLimit, kt.Rid)
+		records, err = s.dao.TaskRecord().ListForStatistics(
+			kt, filter, statisticsFailureRowLimit)
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		if len(records) >= statisticsFailureRowLimit {
-			// 单批失败记录已到上限，后续批次仍会继续统计，但该批的错误码/人员分布可能偏少
-			logs.Errorf("failure aggregation truncated at %d rows for one batch chunk, rid: %s",
-				statisticsFailureRowLimit, kt.Rid)
+	}
+
+	for _, record := range records {
+		// 没有错误码（含错误码为 0）的失败不进入错误码分布
+		if key := errorCodeKeyOf(record.Message); key != "" {
+			errorCodes[key]++
 		}
 
-		for _, record := range records {
-			// 没有错误码（含错误码为 0）的失败不进入错误码分布
-			if key := errorCodeKeyOf(record.Message); key != "" {
-				errorCodes[key]++
-			}
-
-			creator := record.Creator
-			if creator == "" {
-				creator = "-"
-			}
-			creatorCounts[creator]++
-			businessCounts[record.TaskIndex]++
+		creator := record.Creator
+		if creator == "" {
+			creator = "-"
+		}
+		creatorCounts[creator]++
+		if bizID, ok := batchBiz[record.TaskIndex]; ok {
+			businessCounts[bizID]++
 		}
 	}
 	return errorCodes, creatorCounts, businessCounts, nil
+}
+
+// chunkTaskBatches 按固定大小切分批次引用分片。
+// 空输入返回 nil，避免调用方拼出空的 IN 条件。
+func chunkTaskBatches(refs []*table.TaskBatch, size int) [][]*table.TaskBatch {
+	if len(refs) == 0 {
+		return nil
+	}
+	if size <= 0 || len(refs) <= size {
+		return [][]*table.TaskBatch{refs}
+	}
+	chunks := make([][]*table.TaskBatch, 0, (len(refs)+size-1)/size)
+	for start := 0; start < len(refs); start += size {
+		end := start + size
+		if end > len(refs) {
+			end = len(refs)
+		}
+		chunks = append(chunks, refs[start:end])
+	}
+	return chunks
 }
 
 // chunkStrings 按固定大小切分切片，避免单条 SQL 的 IN 列表过长。

@@ -44,6 +44,7 @@ func TestFailureDetailQueryJoinByBatch(t *testing.T) {
 		StartTime:       &start,
 		EndTime:         &end,
 		Creators:        []string{"admin"},
+		BatchIDs:        []uint32{1001, 1002},
 		ExcludeStatuses: []string{"SUCCESS", "IGNORED"},
 	})
 
@@ -56,13 +57,14 @@ func TestFailureDetailQueryJoinByBatch(t *testing.T) {
 
 	got := db.Statement.SQL.String()
 	for _, want := range []string{
-		"JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci" +
+		"JOIN task_records AS r ON r.task_index = CAST(b.id AS CHAR CHARACTER SET ascii)" +
 			" AND r.task_index_type = ?",
 		"r.deleted_at IS NULL",
 		"b.tenant_id IN",
 		"b.task_object IN",
 		"b.status IN",
 		"b.creator IN",
+		"b.id IN",
 		// 批次执行区间预筛：先挡掉时间窗外的历史批次，避免全量历史 task_records 参与 join
 		"(b.end_at IS NULL OR b.end_at >= ?)",
 		"b.start_at <= ?",
@@ -75,7 +77,7 @@ func TestFailureDetailQueryJoinByBatch(t *testing.T) {
 	}
 
 	requireTaskTimeRangeSQL(t, got, "r")
-	for _, unwanted := range []string{"task_index IN", "b.created_at", "utf8mb4_unicode_ci"} {
+	for _, unwanted := range []string{"task_index IN", "b.created_at", "COLLATE"} {
 		if strings.Contains(got, unwanted) {
 			t.Fatalf("sql should not contain %q, got: %s", unwanted, got)
 		}
@@ -116,7 +118,7 @@ func requireTaskTimeRangeSQL(t *testing.T, sql, table string) {
 }
 
 // newDryRunQueryTxWithSQLCapture 在 dry-run 连接上挂 Query 回调捕获最终 SQL。
-// ListBatchRefs / ListFailureRows / StatusCount / ListForStatistics 内部自行执行查询，
+// ListBatchRefs / ScanFailureRows / StatusCount / ListForStatistics 内部自行执行查询，
 // 外部拿不到 *gorm.DB，只能通过回调拿到 Statement.SQL 做形态断言，
 // 这样测试断言的是方法实现，而不是测试里复制出来的查询。
 func newDryRunQueryTxWithSQLCapture(t *testing.T) (*gen.QueryTx, *[]string) {
@@ -131,6 +133,13 @@ func newDryRunQueryTxWithSQLCapture(t *testing.T) (*gen.QueryTx, *[]string) {
 		})
 	if err != nil {
 		t.Fatalf("register capture sql callback failed: %v", err)
+	}
+	err = tx.Query.TaskBatch.WithContext(context.Background()).UnderlyingDB().
+		Callback().Row().After("gorm:row").Register("test:capture_rows", func(db *gorm.DB) {
+		queries = append(queries, db.Statement.SQL.String())
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	return tx, &queries
 }
@@ -225,6 +234,103 @@ func TestListForStatisticsAppliesTaskTimeRange(t *testing.T) {
 	)
 }
 
+// TestListForStatisticsUnorderedSkipsOrderBy 常规聚合分片不排序，避免对 message 等
+// text 列做 filesort；超限时调用方再走带排序的 ListForStatistics 重查最新记录。
+func TestListForStatisticsUnorderedSkipsOrderBy(t *testing.T) {
+	tx, queries := newDryRunQueryTxWithSQLCapture(t)
+	d := &taskRecordDao{genQ: tx.Query}
+
+	start := time.Now().Add(-24 * time.Hour)
+	end := time.Now()
+	records, err := d.ListForStatisticsUnordered(kit.New(), &TaskRecordFilter{
+		TaskIndexType:   "task_batch",
+		TaskIndexes:     []string{"1001"},
+		StartTime:       &start,
+		EndTime:         &end,
+		ExcludeStatuses: []string{"SUCCESS", "IGNORED"},
+	}, 10)
+	if err != nil {
+		t.Fatalf("build statistics sql failed: %v", err)
+	}
+	if len(records) != 0 {
+		t.Fatalf("dry run should not return rows, got: %v", records)
+	}
+
+	got := latestSQL(t, *queries)
+	requireTaskTimeRangeSQL(t, got, "task_records")
+	requireSQLContains(t, got,
+		"status NOT IN",
+		"task_index, message, creator",
+		"LIMIT",
+	)
+	requireSQLNotContains(t, got, "ORDER BY")
+}
+
+// TestListCreatorsAppliesFilterAndSoftDelete 创建人去重按批次分片直查任务记录表：
+// 必须走 task_index IN 与软删除过滤，不能退化成对全部批次做一次 join + DISTINCT。
+func TestListCreatorsAppliesFilterAndSoftDelete(t *testing.T) {
+	tx, queries := newDryRunQueryTxWithSQLCapture(t)
+	d := &taskRecordDao{genQ: tx.Query}
+
+	start := time.Now().Add(-24 * time.Hour)
+	end := time.Now()
+	names, err := d.ListCreators(kit.New(), &TaskRecordFilter{
+		TaskIndexType: "task_batch",
+		TaskIndexes:   []string{"1001", "1002"},
+		StartTime:     &start,
+		EndTime:       &end,
+	})
+	if err != nil {
+		t.Fatalf("build creators sql failed: %v", err)
+	}
+	if len(names) != 0 {
+		t.Fatalf("dry run should not return rows, got: %v", names)
+	}
+
+	got := latestSQL(t, *queries)
+	requireTaskTimeRangeSQL(t, got, "task_records")
+	requireSQLContains(t, got,
+		"DISTINCT creator",
+		"`task_records`.`deleted_at` IS NULL",
+		"creator <> ''",
+		"task_index IN",
+	)
+	requireSQLNotContains(t, got, "JOIN task_records")
+}
+
+// TestListBatchRefsPageUsesIDCursor 批次引用分页必须用批次 ID 游标继续沿用 EXISTS 半连接：
+// 第一页（cursor=0）不加 ID 条件，后续页只取 b.id < cursor，避免 OFFSET 深分页重复扫描。
+func TestListBatchRefsPageUsesIDCursor(t *testing.T) {
+	tx, queries := newDryRunQueryTxWithSQLCapture(t)
+	d := &taskRecordDao{genQ: tx.Query}
+	start := time.Now().Add(-24 * time.Hour)
+	end := time.Now()
+	filter := &TaskRecordBaseFilter{
+		TenantID:      "default",
+		TaskIndexType: "task_batch",
+		StartTime:     &start,
+		EndTime:       &end,
+	}
+
+	if _, err := d.ListBatchRefsPage(kit.New(), filter, 12345, 10000); err != nil {
+		t.Fatalf("build batch refs page sql failed: %v", err)
+	}
+	got := latestSQL(t, *queries)
+	requireSQLContains(t, got,
+		"EXISTS (SELECT 1 FROM task_records AS r",
+		"b.id < ?",
+		"ORDER BY b.id DESC",
+		"LIMIT",
+	)
+
+	if _, err := d.ListBatchRefsPage(kit.New(), filter, 0, 10); err != nil {
+		t.Fatalf("build first batch refs page sql failed: %v", err)
+	}
+	got = latestSQL(t, *queries)
+	requireSQLContains(t, got, "EXISTS (SELECT 1 FROM task_records AS r", "ORDER BY b.id DESC", "LIMIT")
+	requireSQLNotContains(t, got, "b.id < ?")
+}
+
 // TestListBatchRefsUsesExistsSemiJoin 统计的批次引用按批次收敛，且必须用 EXISTS 半连接：
 // join + DISTINCT 会把批次下的全部任务记录都取出来再去重，大时间窗下会跑过连接读超时，
 // 驱动直接返回 invalid connection。这里直接调用 ListBatchRefs，保证断言覆盖方法实现本身。
@@ -255,7 +361,7 @@ func TestListBatchRefsUsesExistsSemiJoin(t *testing.T) {
 		"SELECT b.id, b.biz_id",
 		"FROM task_batches AS b",
 		"EXISTS (SELECT 1 FROM task_records AS r",
-		"CAST(b.id AS CHAR) COLLATE utf8mb4_general_ci",
+		"CAST(b.id AS CHAR CHARACTER SET ascii)",
 		"ORDER BY b.id DESC",
 		"LIMIT",
 		// 批次侧条件留在外层，避免把批次表扫全后再由 EXISTS 过滤
@@ -267,7 +373,7 @@ func TestListBatchRefsUsesExistsSemiJoin(t *testing.T) {
 	)
 	// 不再 join + DISTINCT：同一批次命中一条任务记录即可短路
 	requireSQLNotContains(t, got, "DISTINCT", "JOIN task_records", "task_index IN", "b.created_at",
-		"utf8mb4_unicode_ci")
+		"COLLATE")
 }
 
 // TestListBatchRefsExistsSubquerySkipsTenantFilter task_records 没有 tenant_id 列，
@@ -323,50 +429,33 @@ func TestListBatchRefsWithoutLimit(t *testing.T) {
 	requireSQLNotContains(t, got, "LIMIT", "CASE WHEN")
 }
 
-// TestListFailureRowsLimitAndMemorySort 失败明细 SQL 不再带 ORDER BY：message 是 text 列，
-// 放进 SQL 排序会让大结果集走 filesort 并撑过连接 readTimeout（驱动返回 invalid connection），
-// 改为内存排序；SQL 仍透传 limit 作为扫描上限，并选出排序需要的 id / created_at。
-func TestListFailureRowsLimitAndMemorySort(t *testing.T) {
+func TestScanFailureRowsUnsorted(t *testing.T) {
 	tx, queries := newDryRunQueryTxWithSQLCapture(t)
 	d := &taskRecordDao{genQ: tx.Query}
 
-	rows, err := d.ListFailureRows(kit.New(), &TaskRecordBaseFilter{
+	err := d.ScanFailureRows(kit.New(), &TaskRecordBaseFilter{
 		TenantID:        "default",
 		TaskIndexType:   "task_batch",
 		TaskObjects:     []string{"process"},
 		BatchStatuses:   []string{"failed"},
 		Creators:        []string{"admin"},
 		ExcludeStatuses: []string{"SUCCESS", "IGNORED"},
-	}, 7)
-	if err != nil {
-		t.Fatalf("build failure rows sql failed: %v", err)
+	}, func(*TaskFailureRow) {})
+	if err != gorm.ErrDryRunModeUnsupported {
+		t.Fatalf("unexpected dry run result: %v", err)
 	}
-	if len(rows) != 0 {
-		t.Fatalf("dry run should not return rows, got: %v", rows)
-	}
-
 	got := latestSQL(t, *queries)
 	requireSQLContains(t, got,
 		"r.id, r.created_at",
 		"r.status NOT IN",
 		"b.creator IN",
-		"LIMIT",
 	)
-	requireSQLNotContains(t, got, "ORDER BY", "b.created_at", "r.created_at >=")
-
-	older := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	newer := older.Add(time.Hour)
-	list := []*TaskFailureRow{
-		{ID: 1, CreatedAt: older, TaskID: "old"},
-		{ID: 2, CreatedAt: newer, TaskID: "new"},
-		{ID: 3, CreatedAt: newer, TaskID: "newer-id"},
+	requireSQLNotContains(t, got, "LIMIT", "ORDER BY", "common_payload", "b.created_at", "r.created_at >=")
+	_, err = d.ListFailureRowsByIDs(kit.New(), &TaskRecordBaseFilter{BizIDs: []uint32{2}}, []uint64{5, 6})
+	if err != nil {
+		t.Fatal(err)
 	}
-	sortFailureRows(list)
-	gotIDs := []uint64{list[0].ID, list[1].ID, list[2].ID}
-	wantIDs := []uint64{3, 2, 1}
-	if !reflect.DeepEqual(gotIDs, wantIDs) {
-		t.Fatalf("sorted ids = %v, want %v", gotIDs, wantIDs)
-	}
+	requireSQLContains(t, latestSQL(t, *queries), "r.id IN", "b.biz_id IN", "r.deleted_at IS NULL")
 }
 
 // TestBatchTaskQueryWithoutTimeRange 未传时间窗时不生成任何时间条件，
@@ -407,13 +496,13 @@ func TestStatisticsFiltersByBizAndRecordCreator(t *testing.T) {
 	got := latestSQL(t, *queries)
 	requireSQLContains(t, got, "b.creator IN", "b.biz_id IN", "r.creator IN")
 
-	if _, err := d.ListFailureRows(kit.New(), &TaskRecordBaseFilter{
+	if err := d.ScanFailureRows(kit.New(), &TaskRecordBaseFilter{
 		TenantID:       "default",
 		TaskIndexType:  "task_batch",
 		Creators:       []string{"alice"},
 		RecordCreators: []string{"alice"},
 		BizIDs:         []uint32{2},
-	}, 10); err != nil {
+	}, func(*TaskFailureRow) {}); err != gorm.ErrDryRunModeUnsupported {
 		t.Fatalf("build failure rows sql failed: %v", err)
 	}
 	got = latestSQL(t, *queries)

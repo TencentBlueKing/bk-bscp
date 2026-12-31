@@ -16,6 +16,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,12 +28,12 @@ import (
 
 	"github.com/TencentBlueKing/bk-bscp/internal/dal/dao"
 	"github.com/TencentBlueKing/bk-bscp/internal/task"
-	"github.com/TencentBlueKing/bk-bscp/pkg/criteria/errf"
 	"github.com/TencentBlueKing/bk-bscp/pkg/dal/table"
 	"github.com/TencentBlueKing/bk-bscp/pkg/kit"
 	pbtb "github.com/TencentBlueKing/bk-bscp/pkg/protocol/core/task_batch"
 	pbds "github.com/TencentBlueKing/bk-bscp/pkg/protocol/data-service"
 	"github.com/TencentBlueKing/bk-bscp/pkg/taskerr"
+	"github.com/TencentBlueKing/bk-bscp/pkg/types"
 )
 
 func TestErrorCodeOf(t *testing.T) {
@@ -491,15 +493,18 @@ func TestBuildFailureFilterOptionsFallsBackToBizID(t *testing.T) {
 	assert.Empty(t, options.GetEndTimes())
 }
 
-// TestPageFailureRows 覆盖内存分页边界。
-func TestPageFailureRows(t *testing.T) {
-	rows := []*dao.TaskFailureRow{{TaskID: "t1"}, {TaskID: "t2"}, {TaskID: "t3"}}
-
-	assert.Len(t, pageFailureRows(rows, 0, 2), 2)
-	assert.Equal(t, "t3", pageFailureRows(rows, 2, 2)[0].TaskID)
-	assert.Empty(t, pageFailureRows(rows, 3, 2))
-	assert.Len(t, pageFailureRows(rows, 1, 100), 2)
-	assert.Empty(t, pageFailureRows(nil, 0, 10))
+func TestFailurePageIDs(t *testing.T) {
+	for _, tc := range []struct {
+		start uint32
+		want  []uint64
+	}{{0, []uint64{3, 2}}, {2, []uint64{1}}, {3, nil}, {^uint32(0), nil}} {
+		agg := newFailureRowAggregator(tc.start, 2)
+		for _, id := range []uint64{1, 3, 2} {
+			agg.addRow(&dao.TaskFailureRow{ID: id}, &failureSearch{}, nil)
+		}
+		assert.Equal(t, tc.want, agg.pageIDs())
+		assert.LessOrEqual(t, agg.pageRows.limit, failurePageWindow)
+	}
 }
 
 // TestBuildStatisticsTimeRangeDefault 未传时间范围时默认最近 7 天；
@@ -589,74 +594,157 @@ func choiceIDs(choices []*pbtb.Choice) []string {
 // fakeTaskRecord 是统计链路 TaskRecord DAO 的假实现：记录调用次数与入参，
 // 用于断言「人员未选择不下发查询」「概览与图表同一时间窗」「上限校验」等无法靠纯函数测试覆盖的行为。
 type fakeTaskRecord struct {
+	mu           sync.Mutex
 	statusCounts map[string]int64
 
-	statusCountCalls   int
-	statusCountFilters []*dao.TaskRecordFilter
-	listStatFilters    []*dao.TaskRecordFilter
-	listStatLimits     []int
-	batchRefsCalls     int
-	batchRefsLimits    []int
-	batchRefsFilters   []*dao.TaskRecordBaseFilter
-	taskCreatorFilters []*dao.TaskRecordBaseFilter
-	taskCreatorsFn     func() ([]string, error)
-	failureRowLimits   []int
-	failureRowFilters  []*dao.TaskRecordBaseFilter
+	statusCountCalls     int
+	statusFn             func(*kit.Kit) error
+	statusCountFilters   []*dao.TaskRecordFilter
+	listStatFilters      []*dao.TaskRecordFilter
+	listStatLimits       []int
+	listStatOrdered      []bool
+	batchRefsCalls       int
+	batchRefsCursors     []uint32
+	batchRefsLimits      []int
+	batchRefsFilters     []*dao.TaskRecordBaseFilter
+	taskCreatorFilters   []*dao.TaskRecordFilter
+	taskCreatorsFn       func() ([]string, error)
+	taskCreatorsFilterFn func(filter *dao.TaskRecordFilter) ([]string, error)
+	scanFn               func(*kit.Kit, *dao.TaskRecordBaseFilter, func(*dao.TaskFailureRow)) error
+	pageFn               func([]uint64) []*dao.TaskFailureRow
+	rows                 []*dao.TaskFailureRow
+	failureRowFilters    []*dao.TaskRecordBaseFilter
 
-	batchRefsFn   func(limit int) ([]*table.TaskBatch, error)
-	failureRowsFn func(limit int) ([]*dao.TaskFailureRow, error)
+	batchRefs         []*table.TaskBatch
+	batchRefsPageFn   func(cursor uint32, limit int) ([]*table.TaskBatch, error)
+	batchRefsFilterFn func(filter *dao.TaskRecordBaseFilter, cursor uint32) ([]*table.TaskBatch, error)
+	listStatFn        func(limit int) ([]*task.Record, error)
+	listStatOrderedFn func(limit int) ([]*task.Record, error)
 }
 
 var _ dao.TaskRecord = (*fakeTaskRecord)(nil)
 
 // StatusCount 记录状态计数的入参，返回预置计数。
-func (f *fakeTaskRecord) StatusCount(_ *kit.Kit, filter *dao.TaskRecordFilter) (map[string]int64, error) {
+func (f *fakeTaskRecord) StatusCount(k *kit.Kit, filter *dao.TaskRecordFilter) (map[string]int64, error) {
+	f.mu.Lock()
 	f.statusCountCalls++
 	f.statusCountFilters = append(f.statusCountFilters, filter)
+	f.mu.Unlock()
+	if f.statusFn != nil {
+		return nil, f.statusFn(k)
+	}
 	if f.statusCounts == nil {
 		return map[string]int64{}, nil
 	}
 	return f.statusCounts, nil
 }
 
-// ListForStatistics 记录图表聚合的入参与 limit，返回空记录集（服务层只关心口径与上限）。
+// ListForStatistics 记录带排序的图表聚合调用（超限重查），返回预置结果。
 func (f *fakeTaskRecord) ListForStatistics(_ *kit.Kit, filter *dao.TaskRecordFilter, limit int) (
 	[]*task.Record, error) {
-	f.listStatFilters = append(f.listStatFilters, filter)
-	f.listStatLimits = append(f.listStatLimits, limit)
+	f.recordListStat(filter, limit, true)
+	if f.listStatOrderedFn != nil {
+		return f.listStatOrderedFn(limit)
+	}
 	return nil, nil
 }
 
-// ListBatchRefs 默认返回一个批次引用，使统计主流程可以继续往下走。
-func (f *fakeTaskRecord) ListBatchRefs(_ *kit.Kit, filter *dao.TaskRecordBaseFilter, limit int) (
-	[]*table.TaskBatch, error) {
-	f.batchRefsCalls++
-	f.batchRefsLimits = append(f.batchRefsLimits, limit)
-	f.batchRefsFilters = append(f.batchRefsFilters, filter)
-	if f.batchRefsFn != nil {
-		return f.batchRefsFn(limit)
+// ListForStatisticsUnordered 记录常规无序图表聚合调用，返回预置结果。
+func (f *fakeTaskRecord) ListForStatisticsUnordered(_ *kit.Kit, filter *dao.TaskRecordFilter, limit int) (
+	[]*task.Record, error) {
+	f.recordListStat(filter, limit, false)
+	if f.listStatFn != nil {
+		return f.listStatFn(limit)
 	}
-	return []*table.TaskBatch{{ID: 1, Attachment: &table.TaskBatchAttachment{BizID: 2}}}, nil
+	return nil, nil
 }
 
-// ListTaskCreators 记录统计范围内全部任务创建人的过滤条件。
-func (f *fakeTaskRecord) ListTaskCreators(_ *kit.Kit, filter *dao.TaskRecordBaseFilter) ([]string, error) {
+func (f *fakeTaskRecord) recordListStat(filter *dao.TaskRecordFilter, limit int, ordered bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.listStatFilters = append(f.listStatFilters, filter)
+	f.listStatLimits = append(f.listStatLimits, limit)
+	f.listStatOrdered = append(f.listStatOrdered, ordered)
+}
+
+// ListBatchRefs 兼容非分页接口，内部复用分页实现。
+func (f *fakeTaskRecord) ListBatchRefs(_ *kit.Kit, filter *dao.TaskRecordBaseFilter, limit int) (
+	[]*table.TaskBatch, error) {
+	return f.ListBatchRefsPage(nil, filter, 0, limit)
+}
+
+// ListBatchRefsPage 默认按游标返回预置批次引用；未预置时返回一个批次引用，
+// 使统计主流程可以继续往下走。
+func (f *fakeTaskRecord) ListBatchRefsPage(_ *kit.Kit, filter *dao.TaskRecordBaseFilter, cursor uint32,
+	limit int) ([]*table.TaskBatch, error) {
+	f.mu.Lock()
+	f.batchRefsCalls++
+	f.batchRefsCursors = append(f.batchRefsCursors, cursor)
+	f.batchRefsLimits = append(f.batchRefsLimits, limit)
+	f.batchRefsFilters = append(f.batchRefsFilters, filter)
+	f.mu.Unlock()
+	if f.batchRefsFilterFn != nil {
+		return f.batchRefsFilterFn(filter, cursor)
+	}
+	if f.batchRefsPageFn != nil {
+		return f.batchRefsPageFn(cursor, limit)
+	}
+	if f.batchRefs == nil {
+		if cursor > 0 {
+			return nil, nil
+		}
+		return []*table.TaskBatch{{ID: 1, Attachment: &table.TaskBatchAttachment{BizID: 2}}}, nil
+	}
+	page := make([]*table.TaskBatch, 0, limit)
+	for _, ref := range f.batchRefs {
+		if cursor > 0 && ref.ID >= cursor {
+			continue
+		}
+		page = append(page, ref)
+		if limit > 0 && len(page) >= limit {
+			break
+		}
+	}
+	return page, nil
+}
+
+// ListCreators 记录统计范围内分片任务创建人的过滤条件。
+func (f *fakeTaskRecord) ListCreators(_ *kit.Kit, filter *dao.TaskRecordFilter) ([]string, error) {
+	f.mu.Lock()
 	f.taskCreatorFilters = append(f.taskCreatorFilters, filter)
+	f.mu.Unlock()
+	if f.taskCreatorsFilterFn != nil {
+		return f.taskCreatorsFilterFn(filter)
+	}
 	if f.taskCreatorsFn != nil {
 		return f.taskCreatorsFn()
 	}
 	return nil, nil
 }
 
-// ListFailureRows 记录明细基础扫描的 limit 与过滤条件，默认返回空结果集。
-func (f *fakeTaskRecord) ListFailureRows(_ *kit.Kit, filter *dao.TaskRecordBaseFilter, limit int) (
-	[]*dao.TaskFailureRow, error) {
-	f.failureRowLimits = append(f.failureRowLimits, limit)
-	f.failureRowFilters = append(f.failureRowFilters, filter)
-	if f.failureRowsFn != nil {
-		return f.failureRowsFn(limit)
-	}
+// ListTaskCreators 保留旧接口实现，统计主流程已改用分片 ListCreators。
+func (f *fakeTaskRecord) ListTaskCreators(_ *kit.Kit, _ *dao.TaskRecordBaseFilter) ([]string, error) {
 	return nil, nil
+}
+
+func (f *fakeTaskRecord) ScanFailureRows(k *kit.Kit, filter *dao.TaskRecordBaseFilter, visit func(*dao.TaskFailureRow)) error {
+	f.mu.Lock()
+	f.failureRowFilters = append(f.failureRowFilters, filter)
+	f.mu.Unlock()
+	if f.scanFn != nil {
+		return f.scanFn(k, filter, visit)
+	}
+	for _, row := range f.rows {
+		visit(row)
+	}
+	return nil
+}
+
+func (f *fakeTaskRecord) ListFailureRowsByIDs(_ *kit.Kit, _ *dao.TaskRecordBaseFilter, ids []uint64) ([]*dao.TaskFailureRow, error) {
+	if f.pageFn != nil {
+		return f.pageFn(ids), nil
+	}
+	return f.rows, nil
 }
 
 // ListFailurePayloads 用于明细分页回填，本层测试不涉及。
@@ -695,20 +783,90 @@ func TestTaskStatisticsAppliesBizAndCreators(t *testing.T) {
 	})
 	assert.NoError(t, err)
 
-	if !assert.Len(t, record.batchRefsFilters, 1) || !assert.Len(t, record.statusCountFilters, 1) ||
+	if !assert.Len(t, record.batchRefsFilters, 2) || !assert.Len(t, record.statusCountFilters, 1) ||
 		!assert.Len(t, record.listStatFilters, 1) {
 		return
 	}
+	// 统计范围同时下推业务与人员过滤
 	assert.Equal(t, []uint32{1, 2}, record.batchRefsFilters[0].BizIDs)
 	assert.Equal(t, []string{"alice"}, record.batchRefsFilters[0].Creators)
 	assert.Equal(t, []string{"alice"}, record.batchRefsFilters[0].RecordCreators)
+	// 人员筛选项范围只由业务与时间范围决定，不叠加人员过滤
+	assert.Equal(t, []uint32{1, 2}, record.batchRefsFilters[1].BizIDs)
+	assert.Empty(t, record.batchRefsFilters[1].Creators)
+	assert.Empty(t, record.batchRefsFilters[1].RecordCreators)
 	assert.Equal(t, []string{"alice"}, record.statusCountFilters[0].Creators)
 	assert.Equal(t, []string{"alice"}, record.listStatFilters[0].Creators)
 	if assert.Len(t, record.taskCreatorFilters, 1) {
-		assert.Equal(t, []uint32{1, 2}, record.taskCreatorFilters[0].BizIDs)
+		assert.Equal(t, []string{"1"}, record.taskCreatorFilters[0].TaskIndexes)
+		assert.Equal(t, taskIndexTypeBatch, record.taskCreatorFilters[0].TaskIndexType)
 		assert.Empty(t, record.taskCreatorFilters[0].Creators)
-		assert.Empty(t, record.taskCreatorFilters[0].RecordCreators)
 	}
+}
+
+// TestTaskStatisticsCreatorOptionsIgnoreCreatorsFilter 选中人员后，人员筛选项仍需返回
+// 所选业务与时间范围内其他可选人员，否则前端下拉无法继续选择或切换。
+func TestTaskStatisticsCreatorOptionsIgnoreCreatorsFilter(t *testing.T) {
+	record := &fakeTaskRecord{
+		batchRefsFilterFn: func(filter *dao.TaskRecordBaseFilter, cursor uint32) (
+			[]*table.TaskBatch, error) {
+			if cursor > 0 {
+				return nil, nil
+			}
+			if len(filter.Creators) > 0 {
+				// 人员筛选只命中批次 10
+				return []*table.TaskBatch{{ID: 10, Attachment: &table.TaskBatchAttachment{BizID: 2}}}, nil
+			}
+			// 不含人员筛选时覆盖全部批次
+			return []*table.TaskBatch{
+				{ID: 10, Attachment: &table.TaskBatchAttachment{BizID: 2}},
+				{ID: 9, Attachment: &table.TaskBatchAttachment{BizID: 2}},
+			}, nil
+		},
+		taskCreatorsFilterFn: func(filter *dao.TaskRecordFilter) ([]string, error) {
+			names := make([]string, 0, len(filter.TaskIndexes))
+			for _, index := range filter.TaskIndexes {
+				switch index {
+				case "10":
+					names = append(names, "alice")
+				case "9":
+					names = append(names, "bob")
+				}
+			}
+			return names, nil
+		},
+	}
+
+	resp, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(),
+		&pbds.TaskStatisticsReq{Creators: []string{"alice"}, BizIds: []uint32{2}})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"alice", "bob"}, resp.GetTaskCreators())
+}
+
+// TestTaskStatisticsCreatorOptionsWhenFilteredBatchesEmpty 选中人员后统计批次为空时，
+// 概览与图表返回空结果，但人员筛选项仍需按不含人员的范围返回。
+func TestTaskStatisticsCreatorOptionsWhenFilteredBatchesEmpty(t *testing.T) {
+	record := &fakeTaskRecord{
+		batchRefsFilterFn: func(filter *dao.TaskRecordBaseFilter, cursor uint32) (
+			[]*table.TaskBatch, error) {
+			if cursor > 0 || len(filter.Creators) > 0 {
+				return nil, nil
+			}
+			return []*table.TaskBatch{{ID: 9, Attachment: &table.TaskBatchAttachment{BizID: 2}}}, nil
+		},
+		taskCreatorsFilterFn: func(*dao.TaskRecordFilter) ([]string, error) {
+			return []string{"bob"}, nil
+		},
+	}
+
+	resp, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(),
+		&pbds.TaskStatisticsReq{Creators: []string{"alice"}, BizIds: []uint32{2}})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"bob"}, resp.GetTaskCreators())
+	assert.EqualValues(t, 0, resp.GetOverview().GetTotal())
+	assert.Empty(t, resp.GetErrorCodes())
+	assert.Empty(t, resp.GetCreators())
+	assert.Empty(t, resp.GetBusinesses())
 }
 
 // TestTaskStatisticsBizEmptyCreatorsQueriesAll 按业务统计时人员为空表示不过滤人员，
@@ -767,7 +925,7 @@ func TestTaskStatisticsBizRequiredSkipsQuery(t *testing.T) {
 	assert.Equal(t, 0, record.batchRefsCalls)
 	assert.Equal(t, 0, record.statusCountCalls)
 	assert.Empty(t, record.listStatLimits)
-	assert.Empty(t, record.failureRowLimits)
+	assert.Empty(t, record.failureRowFilters)
 	assert.Empty(t, record.taskCreatorFilters)
 
 	if assert.NotNil(t, resp.GetOverview()) {
@@ -780,22 +938,68 @@ func TestTaskStatisticsBizRequiredSkipsQuery(t *testing.T) {
 	assert.Empty(t, resp.GetTaskCreators())
 }
 
-// TestTaskStatisticsBatchLimitExceeded 批次超过上限时返回 InvalidParameter，要求调用方收窄时间范围。
-func TestTaskStatisticsBatchLimitExceeded(t *testing.T) {
+// TestTaskStatisticsLargeBatchRangePaginates 超过原 50000 批次上限时不再拒绝，
+// 而是按批次 ID 游标分页读取全部批次并分片聚合。
+func TestTaskStatisticsLargeBatchRangePaginates(t *testing.T) {
+	const total = 50001
+	refs := make([]*table.TaskBatch, 0, total)
+	for id := total; id >= 1; id-- {
+		refs = append(refs, &table.TaskBatch{
+			ID:         uint32(id),
+			Attachment: &table.TaskBatchAttachment{BizID: 2},
+		})
+	}
 	record := &fakeTaskRecord{
-		batchRefsFn: func(limit int) ([]*table.TaskBatch, error) {
-			return make([]*table.TaskBatch, limit), nil
+		batchRefs:    refs,
+		statusCounts: map[string]int64{itypes.TaskStatusSuccess: 1},
+	}
+
+	resp, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(),
+		&pbds.TaskStatisticsReq{Creators: []string{"admin"}, BizIds: []uint32{1}})
+	require.NoError(t, err)
+
+	// 统计与人员筛选项各扫描一次，均按每页 10000 批次分 6 页，游标为上一页最后一条批次 ID
+	expectedCursors := []uint32{0, 40002, 30002, 20002, 10002, 2}
+	assert.Equal(t, append(append([]uint32(nil), expectedCursors...), expectedCursors...),
+		record.batchRefsCursors)
+	for _, limit := range record.batchRefsLimits {
+		assert.Equal(t, statisticsBatchPageSize, limit)
+	}
+	// 状态计数按 1000 分片、失败聚合按 250 分片，人员筛选场景下任务创建人由单独扫描按 1000 分片查询
+	assert.Equal(t, 51, record.statusCountCalls)
+	assert.Len(t, record.taskCreatorFilters, 51)
+	assert.Len(t, record.listStatFilters, 201)
+	assert.EqualValues(t, 51, resp.GetOverview().GetSuccess())
+	assert.EqualValues(t, 51, resp.GetOverview().GetTotal())
+}
+
+// TestTaskStatisticsAggregatesBusinessAcrossBatchChunk 业务失败分布按批次 ID 映射到 biz_id，
+// 分片并发聚合后仍需合并到同一业务计数。
+func TestTaskStatisticsAggregatesBusinessAcrossBatchChunk(t *testing.T) {
+	record := &fakeTaskRecord{
+		batchRefs: []*table.TaskBatch{
+			{ID: 10, Attachment: &table.TaskBatchAttachment{BizID: 2}},
+			{ID: 9, Attachment: &table.TaskBatchAttachment{BizID: 3}},
+		},
+		listStatFn: func(int) ([]*task.Record, error) {
+			return []*task.Record{
+				{TaskIndex: "10", Creator: "admin", Message: "failed"},
+				{TaskIndex: "9", Creator: "admin", Message: "failed"},
+			}, nil
 		},
 	}
 
-	_, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(),
-		&pbds.TaskStatisticsReq{Creators: []string{"admin"}, BizIds: []uint32{1}})
+	resp, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(),
+		&pbds.TaskStatisticsReq{Creators: []string{"admin"}, BizIds: []uint32{2, 3}})
+	require.NoError(t, err)
 
-	var bscpErr *errf.ErrorF
-	if assert.ErrorAs(t, err, &bscpErr) {
-		assert.EqualValues(t, errf.InvalidParameter, bscpErr.Code)
-	}
-	assert.Equal(t, maxStatisticsBatches+1, record.batchRefsLimits[0])
+	items := resp.GetBusinesses()
+	require.Len(t, items, 2)
+	assert.Equal(t, "2", items[0].GetKey())
+	assert.Equal(t, "2", items[0].GetName())
+	assert.EqualValues(t, 1, items[0].GetValue())
+	assert.Equal(t, "3", items[1].GetKey())
+	assert.EqualValues(t, 1, items[1].GetValue())
 }
 
 // TestTaskStatisticsTimeRangeConsistent 概览计数与图表聚合是两次独立查询，
@@ -822,8 +1026,45 @@ func TestTaskStatisticsTimeRangeConsistent(t *testing.T) {
 	}
 	assert.True(t, statusFilter.StartTime.Equal(*statFilter.StartTime))
 	assert.True(t, statusFilter.EndTime.Equal(*statFilter.EndTime))
-	// 单批扫描上限一并锁定，避免聚合静默少算
-	assert.Equal(t, statisticsFailureRowLimit, record.listStatLimits[0])
+	// 单批扫描先多取一条判断是否超限，常规分片不排序
+	assert.Equal(t, statisticsFailureRowLimit+1, record.listStatLimits[0])
+	assert.Equal(t, []bool{false}, record.listStatOrdered)
+}
+
+// TestTaskStatisticsFailureAggregationRetriesOrdered 失败聚合分片超过行数上限时，
+// 丢弃无序结果并按创建时间倒序重查，保证截断后的分布仍取最新记录。
+func TestTaskStatisticsFailureAggregationRetriesOrdered(t *testing.T) {
+	record := &fakeTaskRecord{
+		listStatFn: func(limit int) ([]*task.Record, error) {
+			return make([]*task.Record, limit), nil
+		},
+	}
+	_, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(),
+		&pbds.TaskStatisticsReq{Creators: []string{"admin"}, BizIds: []uint32{1}})
+	assert.NoError(t, err)
+
+	require.Len(t, record.listStatLimits, 2)
+	assert.Equal(t, statisticsFailureRowLimit+1, record.listStatLimits[0])
+	assert.Equal(t, statisticsFailureRowLimit, record.listStatLimits[1])
+	assert.Equal(t, []bool{false, true}, record.listStatOrdered)
+}
+
+// TestTaskStatisticsStatusCountChunks 状态计数使用更大的分片，减少 SQL 往返条数。
+func TestTaskStatisticsStatusCountChunks(t *testing.T) {
+	refs := make([]*table.TaskBatch, 2001)
+	for i := range refs {
+		refs[i] = &table.TaskBatch{ID: uint32(i + 1), Attachment: &table.TaskBatchAttachment{BizID: 2}}
+	}
+	record := &fakeTaskRecord{
+		batchRefs: refs,
+	}
+	_, err := newStatisticsTestService(record).TaskStatistics(statisticsTestCtx(),
+		&pbds.TaskStatisticsReq{Creators: []string{"admin"}, BizIds: []uint32{1}})
+	assert.NoError(t, err)
+
+	// 2001 个批次按 1000 分片应为 3 次状态计数；失败聚合仍按 250 分片。
+	assert.Equal(t, 3, record.statusCountCalls)
+	assert.Len(t, record.listStatFilters, 9)
 }
 
 // TestTaskFailureTasksBizRequiredSkipsQuery 未选择业务时明细接口同样不下发查询。
@@ -833,31 +1074,119 @@ func TestTaskFailureTasksBizRequiredSkipsQuery(t *testing.T) {
 		&pbds.TaskFailureTasksReq{Creators: []string{"admin"}})
 	assert.NoError(t, err)
 
-	assert.Empty(t, record.failureRowLimits)
+	assert.Empty(t, record.failureRowFilters)
 	assert.EqualValues(t, 0, resp.GetCount())
 	assert.Empty(t, resp.GetList())
 }
 
-// TestTaskFailureTasksRowLimitExceeded 基础行数超过扫描上限时返回 InvalidParameter，
-// 不能静默截断，否则总数与筛选选项都会不完整。
-func TestTaskFailureTasksRowLimitExceeded(t *testing.T) {
+// 同一创建时间下按 ID 倒序。单个批次超过 12 万行，末页和越界页仍统计全部记录。
+func TestTaskFailureTasksStreamsBeyondOldLimit(t *testing.T) {
+	const total = 150000
+	rowOf := func(id uint64) *dao.TaskFailureRow {
+		return &dao.TaskFailureRow{ID: id, TaskID: fmt.Sprint(id), Creator: "admin", Message: strings.Repeat("x", 1024)}
+	}
+	for _, start := range []uint32{0, total - 20, total} {
+		record := &fakeTaskRecord{
+			scanFn: func(_ *kit.Kit, _ *dao.TaskRecordBaseFilter, visit func(*dao.TaskFailureRow)) error {
+				for i := 1; i <= total; i++ {
+					visit(rowOf(uint64(i)))
+				}
+				return nil
+			},
+			pageFn: func(ids []uint64) []*dao.TaskFailureRow {
+				require.Len(t, ids, 20)
+				rows := make([]*dao.TaskFailureRow, len(ids))
+				for i, id := range ids {
+					rows[len(ids)-1-i] = rowOf(id)
+				}
+				return rows
+			},
+		}
+		resp, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(),
+			&pbds.TaskFailureTasksReq{Creators: []string{"admin"}, BizIds: []uint32{2}, Start: start, Limit: 20})
+		require.NoError(t, err)
+		assert.EqualValues(t, total, resp.GetCount())
+		assert.Len(t, resp.GetFilterOptions().GetTaskIds(), maxFailureTaskIDOptions)
+		require.Len(t, resp.GetList(), min(20, int(total-start)))
+		for i, item := range resp.GetList() {
+			assert.Equal(t, fmt.Sprint(total-int(start)-i), item.GetTaskId())
+		}
+	}
+}
+
+// TestTaskFailureTasksPaginatesAndMergesChunks 多个批次分片的命中行需要按全局
+// created_at DESC、id DESC 合并，不能只保留最后一批或按分片顺序截断。
+func TestTaskFailureTasksPaginatesAndMergesChunks(t *testing.T) {
+	refs := make([]*table.TaskBatch, 0, statisticsBatchChunk+1)
+	for id := statisticsBatchChunk + 1; id >= 1; id-- {
+		refs = append(refs, &table.TaskBatch{
+			ID:         uint32(id),
+			Attachment: &table.TaskBatchAttachment{BizID: 2},
+		})
+	}
+	base := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
+	oldRow := failureRow("old", "admin", itypes.TaskStatusFailure, 2, "boom", base, base)
+	oldRow.ID = 1
+	oldRow.CreatedAt = base
+	newRow := failureRow("new", "admin", itypes.TaskStatusFailure, 2, "boom", base, base)
+	newRow.ID = 2
+	newRow.CreatedAt = base.Add(time.Hour)
+
 	record := &fakeTaskRecord{
-		failureRowsFn: func(limit int) ([]*dao.TaskFailureRow, error) {
-			return make([]*dao.TaskFailureRow, limit), nil
+		batchRefs: refs, rows: []*dao.TaskFailureRow{oldRow, newRow},
+		scanFn: func(_ *kit.Kit, filter *dao.TaskRecordBaseFilter, visit func(*dao.TaskFailureRow)) error {
+			if filter.BatchIDs[0] == 1 {
+				visit(newRow)
+			} else {
+				visit(oldRow)
+			}
+			return nil
 		},
 	}
 
-	_, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(),
-		&pbds.TaskFailureTasksReq{Creators: []string{"admin"}, BizIds: []uint32{1}})
-
-	var bscpErr *errf.ErrorF
-	if assert.ErrorAs(t, err, &bscpErr) {
-		assert.EqualValues(t, errf.InvalidParameter, bscpErr.Code)
-	}
-	assert.Equal(t, maxFailureTaskRows+1, record.failureRowLimits[0])
+	resp, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(),
+		&pbds.TaskFailureTasksReq{Creators: []string{"admin"}, BizIds: []uint32{2}, Limit: 1})
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, resp.GetCount())
+	require.Len(t, resp.GetList(), 1)
+	assert.Equal(t, "new", resp.GetList()[0].GetTaskId())
 }
 
-// TestTaskFailureTasksReturnsPage 明细在内存中分页：count 是筛选后的全量，
+// TestTaskFailureTasksPaginatesBatchRefs 失败明细批次引用超过单页 10000 时按 ID 游标翻页，
+// 每页内继续按 250 批次分片查询失败行。
+func TestTaskFailureTasksPaginatesBatchRefs(t *testing.T) {
+	const total = statisticsBatchPageSize + 1
+	refs := make([]*table.TaskBatch, 0, total)
+	for id := total; id >= 1; id-- {
+		refs = append(refs, &table.TaskBatch{
+			ID:         uint32(id),
+			Attachment: &table.TaskBatchAttachment{BizID: 2},
+		})
+	}
+	record := &fakeTaskRecord{batchRefs: refs}
+
+	resp, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(),
+		&pbds.TaskFailureTasksReq{Creators: []string{"admin"}, BizIds: []uint32{2}})
+	require.NoError(t, err)
+
+	assert.Equal(t, []uint32{0, 2}, record.batchRefsCursors)
+	// 10000 个批次 40 片，最后 1 个批次 1 片
+	require.Len(t, record.failureRowFilters, 41)
+	seen := make(map[uint32]bool, total)
+	for _, filter := range record.failureRowFilters {
+		require.NotEmpty(t, filter.BatchIDs)
+		require.LessOrEqual(t, len(filter.BatchIDs), statisticsBatchChunk)
+		assert.Equal(t, nonFailedStatuses, filter.ExcludeStatuses)
+		for _, id := range filter.BatchIDs {
+			seen[id] = true
+		}
+	}
+	assert.Len(t, seen, total)
+	assert.EqualValues(t, 0, resp.GetCount())
+	assert.Empty(t, resp.GetList())
+}
+
+// TestTaskFailureTasksReturnsPage 明细流式分页：count 是筛选后的全量，
 // list 只返回当前页；未开始任务的 start 是框架哨兵值，不能当真实时间输出。
 func TestTaskFailureTasksReturnsPage(t *testing.T) {
 	sentinel := time.Unix(0, 0)
@@ -867,8 +1196,14 @@ func TestTaskFailureTasksReturnsPage(t *testing.T) {
 		failureRow("t2", "admin", itypes.TaskStatusFailure, 2, "boom", start, start),
 		failureRow("t3", "admin", itypes.TaskStatusFailure, 2, "boom", start, start),
 	}
+	rows[0].ID = 3
+	rows[0].CreatedAt = start.Add(3 * time.Hour)
+	rows[1].ID = 2
+	rows[1].CreatedAt = start.Add(2 * time.Hour)
+	rows[2].ID = 1
+	rows[2].CreatedAt = start.Add(time.Hour)
 	record := &fakeTaskRecord{
-		failureRowsFn: func(int) ([]*dao.TaskFailureRow, error) { return rows, nil },
+		rows: rows,
 	}
 
 	resp, err := newStatisticsTestService(record).TaskFailureTasks(statisticsTestCtx(),
@@ -879,5 +1214,120 @@ func TestTaskFailureTasksReturnsPage(t *testing.T) {
 	if assert.Len(t, resp.GetList(), 2) {
 		assert.Nil(t, resp.GetList()[0].GetStart())
 		assert.NotNil(t, resp.GetList()[0].GetEnd())
+		assert.Equal(t, "t1", resp.GetList()[0].GetTaskId())
+	}
+}
+
+func TestFailurePageAcrossWindow(t *testing.T) {
+	record := &fakeTaskRecord{scanFn: func(_ *kit.Kit, _ *dao.TaskRecordBaseFilter, visit func(*dao.TaskFailureRow)) error {
+		for i := failurePageWindow + 4; i >= 1; i-- {
+			creator := "alice"
+			if i == 1 {
+				creator = "bob"
+			}
+			visit(&dao.TaskFailureRow{ID: uint64(i), Creator: creator})
+		}
+		return nil
+	}}
+	agg, err := newStatisticsTestService(record).scanFailureTasks(kit.New(), &dao.TaskRecordBaseFilter{},
+		&failureSearch{creators: map[string]struct{}{"alice": {}}}, nil,
+		&types.BasePage{Start: failurePageWindow + 1, Limit: 3}, []*table.TaskBatch{{ID: 1}})
+	require.NoError(t, err)
+	assert.Len(t, record.failureRowFilters, 2)
+	assert.Equal(t, failurePageWindow+3, agg.matched)
+	assert.Contains(t, agg.creators, "bob")
+	assert.Equal(t, []uint64{3, 2}, agg.pageIDs())
+}
+
+func TestFailureScanCancellation(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		size int
+		want string
+	}{
+		{"chunk", statisticsBatchChunk + 1, "chunk failed"},
+		{"cursor", statisticsBatchPageSize, "cursor failed"},
+		{"parent", 1, "context canceled"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			refs := make([]*table.TaskBatch, tc.size)
+			for i := range refs {
+				refs[i] = &table.TaskBatch{ID: uint32(tc.size - i)}
+			}
+			kt := kit.New()
+			ctx, cancel := context.WithCancel(kt.Ctx)
+			defer cancel()
+			kt.Ctx = ctx
+			if tc.name == "parent" {
+				cancel()
+			}
+			started := make(chan struct{})
+			canceled := make(chan struct{})
+			record := &fakeTaskRecord{
+				scanFn: func(k *kit.Kit, f *dao.TaskRecordBaseFilter, _ func(*dao.TaskFailureRow)) error {
+					if f.BatchIDs[0] == uint32(tc.size) {
+						close(started)
+						select {
+						case <-k.Ctx.Done():
+							close(canceled)
+							return k.Ctx.Err()
+						case <-time.After(3 * time.Second):
+							return errors.New("cancellation timed out")
+						}
+					}
+					if tc.name == "chunk" {
+						<-started
+						return errors.New(tc.want)
+					}
+					return nil
+				},
+				batchRefsPageFn: func(uint32, int) ([]*table.TaskBatch, error) {
+					<-started
+					return nil, errors.New(tc.want)
+				},
+			}
+			agg, err := newStatisticsTestService(record).scanFailureTasks(kt, &dao.TaskRecordBaseFilter{},
+				&failureSearch{}, nil, &types.BasePage{Limit: 1}, refs)
+			require.ErrorContains(t, err, tc.want)
+			require.Nil(t, agg)
+			if tc.name != "parent" {
+				assert.NoError(t, kt.Ctx.Err())
+				select {
+				case <-canceled:
+				default:
+					t.Fatal("in-flight scan was not canceled")
+				}
+			}
+		})
+	}
+}
+
+func TestStatisticsFailureCancelsStatusCount(t *testing.T) {
+	started := make(chan struct{})
+	canceled := make(chan struct{})
+	record := &fakeTaskRecord{
+		statusFn: func(k *kit.Kit) error {
+			close(started)
+			select {
+			case <-k.Ctx.Done():
+				close(canceled)
+				return k.Ctx.Err()
+			case <-time.After(3 * time.Second):
+				return errors.New("cancellation timed out")
+			}
+		},
+		listStatFn: func(int) ([]*task.Record, error) {
+			<-started
+			return nil, errors.New("aggregation failed")
+		},
+	}
+	agg, err := newStatisticsTestService(record).collectStatistics(kit.New(), nil, nil, nil,
+		&dao.TaskRecordBaseFilter{}, []*table.TaskBatch{{ID: 1, Attachment: &table.TaskBatchAttachment{BizID: 2}}}, false)
+	require.ErrorContains(t, err, "aggregation failed")
+	assert.Nil(t, agg)
+	select {
+	case <-canceled:
+	default:
+		t.Fatal("status count was not canceled")
 	}
 }
